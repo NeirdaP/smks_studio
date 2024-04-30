@@ -392,10 +392,37 @@ class NukeContextTools(flow.Object):
         """
         Call when nuke is opened. Run on_nuke_load from NukeWork
         """
+        import nuke
+        from smks_studio.flow.common.dcc_scripts.nuke.settings import set_ocio_config
         try:
             self._work.on_nuke_load()
         except AttributeError as e:
             print(e)
+
+        # Setup color space
+        nuke_color_space = self._work.get_settings().image.color_space.nuke_color_space
+        if not nuke_color_space.active.get():
+            return
+
+        config_path = nuke_color_space.config_path.get()
+        color_space = nuke_color_space.color_space.get()
+        display = nuke_color_space.display.get()
+        view = nuke_color_space.view.get()
+        int_8_bit_files = nuke_color_space.color_space.get()
+        int_16_bit_files = nuke_color_space.color_space.get()
+        log_files = nuke_color_space.color_space.get()
+        float_files = nuke_color_space.color_space.get()
+
+        nuke.thisNode()["colorManagement"].setValue("OCIO")
+        nuke.thisNode()["OCIO_config"].setValue("custom")
+        nuke.thisNode()["customOCIOConfigPath"].setValue(config_path.replace("\\", "/"))
+        nuke.thisNode()["workingSpaceLUT"].setValue(color_space)
+        nuke.thisNode()["monitorLut"].setValue("{}/{}".format(display, view))
+        nuke.thisNode()["monitorOutLUT"].setValue("{} ({})".format(view, display))
+        nuke.thisNode()["int8Lut"].setValue(int_8_bit_files)
+        nuke.thisNode()["int16Lut"].setValue(int_16_bit_files)
+        nuke.thisNode()["logLut"].setValue(log_files)
+        nuke.thisNode()["floatLut"].setValue(float_files)
 
     def on_nuke_save(self):
         """

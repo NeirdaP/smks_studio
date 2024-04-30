@@ -36,10 +36,11 @@ class ColoredItemDelegate(QtWidgets.QItemDelegate):
         painter.drawRect(option.rect)
 
         # Get text background color
+        text_color = index.data(QtCore.Qt.TextColorRole)
         text_background_color = index.data(QtCore.Qt.BackgroundRole)
 
         # Draw text
-        draw_text(painter, option, text, text_background_color, text_margin)
+        draw_text(painter, option, text, text_color, text_background_color, text_margin)
 
         # Restore painter
         painter.restore()

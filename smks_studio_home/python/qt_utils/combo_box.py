@@ -45,8 +45,9 @@ class ColoredComboBox(QtWidgets.QComboBox):
 
         # Get background color
         text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
+        text_color = "#FFFFFF"
 
-        draw_text(painter, option, self.currentText(), text_background_color, text_margin)
+        draw_text(painter, option, self.currentText(), text_color, text_background_color, text_margin)
 
     def sizeHint(self):
         return QtCore.QSize(100, 35)

@@ -4,15 +4,17 @@ Module containing utils functions and classes for Qt
 from qtpy import QtGui, QtCore, QtWidgets
 
 from smks_studio.utils import color as color_utils
+DEFAULT_TEXT_COLOR = QtCore.Qt.white
 
 
-def draw_text(painter, option, text, background_color=None, text_margin=0):
+def draw_text(painter, option, text, text_color=None, background_color=None, text_margin=0):
     """
     Draws the given text with a background colored rounded rect if background_color is not None
     :param QPainter painter: painter that will draw the text
     :param QOption option: option to get the text area
     :param str text: text to draw
-    :param hex background_color: background of the text, can be None if you dont want a colored
+    :param hex text_color: text color, can be None if you don't want a colored text
+    :param hex background_color: background of the text, can be None if you don't want a colored background
     :param text_margin: margin to give to the text
     """
 
@@ -23,7 +25,8 @@ def draw_text(painter, option, text, background_color=None, text_margin=0):
     text_rect = QtCore.QRect(option.rect)
     text_rect.setLeft(text_margin)
 
-    text_color = QtCore.Qt.white
+    if not text_color:
+        text_color = DEFAULT_TEXT_COLOR
 
     if background_color:
         background_color = QtGui.QColor(background_color)
@@ -41,10 +44,11 @@ def draw_text(painter, option, text, background_color=None, text_margin=0):
         # Switch text color to black if luminance of text_background_color is too high
         background_luminance = background_color.lightness()/255.0
 
-        if background_luminance >= 0.8:
+        if background_luminance >= 0.8 and text_color == DEFAULT_TEXT_COLOR:
             text_color = QtCore.Qt.black
 
     # Draw text
+
     painter.setPen(text_color)
     painter.drawText(text_rect, QtCore.Qt.AlignVCenter, text)
 

@@ -102,6 +102,7 @@ class TrackedTask(SmksChoiceValue):
                             "Not connected to prod tracker".format(SECONDARY_COLOR)
 
         ui["editable"] = self.is_editable()
+        ui["display_overwrite"] = False
 
     def is_editable(self):
         """

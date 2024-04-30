@@ -6,6 +6,7 @@ import os
 from kabaret import flow
 
 from . import BaseSettings
+from smks_kabaret.values.choices import SmksChoiceValue
 
 
 class ImageExtensionValue(flow.values.ChoiceValue):
@@ -25,8 +26,7 @@ class ImageExtensionValue(flow.values.ChoiceValue):
     ]
 
 
-class RenderingSpaceChoice(flow.values.ChoiceValue):
-
+class ColorSpaceChoice(SmksChoiceValue):
     _settings = flow.Parent()
 
     @classmethod
@@ -34,21 +34,41 @@ class RenderingSpaceChoice(flow.values.ChoiceValue):
         return "ACES - ACEScg"
 
     def choices(self):
-        return [
-            "ACES - ACEScg",
-            "ACES - ACES2065 - 1",
-            "ACES - ACEScc",
-            "ACES - ACEScct",
-            "ACES - ACESproxy",
-            "Output - DCDM",
-            "Output - P3-D60",
-            "Output - P3D65",
-            "Output - Rec.2020",
-            "Output - Rec.709",
-            "Output - Rec.709 (D60 sim.)",
-            "Output - sRGB",
-            "Output - sRGB (D60 sim.)"
-        ]
+        import PyOpenColorIO as ocio
+        config = ocio.Config.CreateFromFile(self._settings.config_path.get())
+        color_spaces = list(config.getColorSpaceNames())
+        return color_spaces
+
+
+class DisplayChoices(SmksChoiceValue):
+    _settings = flow.Parent()
+
+    @classmethod
+    def default(cls):
+        return "ACES"
+
+    def choices(self):
+        import PyOpenColorIO as ocio
+        config = ocio.Config.CreateFromFile(self._settings.config_path.get())
+        displays = list(config.getDisplays())
+        return displays
+
+
+class ViewChoices(SmksChoiceValue):
+    _settings = flow.Parent()
+
+    @classmethod
+    def default(cls):
+        return "Rec.709"
+
+    def choices(self):
+        import PyOpenColorIO as ocio
+        config = ocio.Config.CreateFromFile(self._settings.config_path.get())
+        views = list(config.getViews(
+            self._settings.display.get(),
+            self._settings.color_space.get()
+        ))
+        return views
 
 
 class DeliverySpaceChoice(flow.values.ChoiceValue):
@@ -71,32 +91,60 @@ class DeliverySpaceChoice(flow.values.ChoiceValue):
                 'Rec.709', 'Rec.709 (D60 sim.)', 'sRGB (D60 sim.)', 'Raw', 'Log']
 
 
-class ColorspaceSettings(flow.Object):
+class ColorSpace(flow.Object):
+    active = flow.BoolParam(True)
+    config_path = flow.Param(r"R:\third_party\OpenColorIO-Configs\aces_1.2\config.ocio").watched()
+    color_space = flow.Param(ColorSpaceChoice.default(), ColorSpaceChoice).watched()
+    display = flow.Param(DisplayChoices.default(), DisplayChoices).watched()
+    view = flow.Param(ViewChoices.default(), ViewChoices)
 
-    ICON = "colorspace"
+    def child_value_changed(self, child_value):
 
-    active = flow.BoolParam(False)
-    config_path = flow.Param(r"R:\third_party\OpenColorIO-Configs")
-    config_name = flow.Param("aces_1.2")
-    rendering_space = flow.Param(RenderingSpaceChoice.default(), RenderingSpaceChoice)
-    monitor_space = flow.Param(DeliverySpaceChoice.default_monitor(), RenderingSpaceChoice)
-    delivery_space = flow.Param(DeliverySpaceChoice.default_delivery(), DeliverySpaceChoice)
+        if child_value is self.config_path:
+            self.color_space.touch()
+            self.display.touch()
+            self.view.touch()
+
+        if child_value is self.color_space:
+            self.display.touch()
+            self.view.touch()
+
+        if child_value is self.display:
+            self.view.touch()
+
+        self.touch()
+
+    def set_settings(self, settings):
+        self.color_space.set(settings.color_space.get())
+        self.display.set(settings.display.get())
+        self.view.set(settings.view.get())
 
     def as_dict(self):
         if not self.active.get():
             return dict(
-                ocio_config_file="",
-                rendering_color_space="",
-                monitor_color_space="sRGB gamma",
-                delivery_color_space="sRGB"
+                config_file="",
+                color_space="",
+                display="",
+                view=""
             )
 
         return dict(
-            ocio_config_file=os.path.join(self.config_path.get(), self.config_name.get(), "config.ocio"),
-            rendering_color_space=self.rendering_space.get(),
-            monitor_color_space=self.monitor_space.get(),
-            delivery_color_space=self.delivery_space.get()
+            config_file=self.config_path.get(),
+            color_space=self.color_space.get(),
+            display=self.display.get(),
+            view=self.view.get()
         )
+
+
+class ColorSpaceSettings(flow.Object):
+
+    ICON = "colorspace"
+    maya_color_space = flow.Child(ColorSpace).ui(icon="maya")
+    nuke_color_space = flow.Child(ColorSpace).ui(icon="nuke")
+
+    def set_settings(self, settings):
+        self.maya_color_space.set_settings(settings.maya_color_space)
+        self.nuke_color_space.set_settings(settings.nuke_color_space)
 
 
 class BlenderEngineValue(flow.values.ChoiceValue):
@@ -129,7 +177,7 @@ class ImageSettings(BaseSettings):
     frame_rate = flow.Param(25)
     width = flow.Param(1920)
     height = flow.Param(1080)
-    color_space = flow.Child(ColorspaceSettings)  # type: ColorspaceSettings
+    color_space = flow.Child(ColorSpaceSettings)  # type: ColorSpaceSettings
 
     def reset(self):
         self.frame_rate.set(25)
@@ -145,13 +193,15 @@ class ImageSettings(BaseSettings):
             width=self.width.get(),
             height=self.height.get(),
         )
-        ret.update(self.color_space.as_dict())
+        ret.update(self.color_space.nuke_colorspace.as_dict())
         return ret
 
     def set_settings(self, image_settings):
+        self.color_space.set_settings(image_settings.color_space)
         self.frame_rate.set(image_settings.frame_rate.get())
         self.width.set(image_settings.width.get())
         self.height.set(image_settings.height.get())
+
 
     def get_render_colorspace(self):
         return self.color_space.rendering_space.get()

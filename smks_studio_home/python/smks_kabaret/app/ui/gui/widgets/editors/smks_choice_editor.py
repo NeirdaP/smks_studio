@@ -6,6 +6,8 @@ from qtpy import QtWidgets, QtCore, QtGui
 from qt_utils.item_delegate import ColoredItemDelegate
 from qt_utils.utils import draw_text
 
+from smks_studio.utils import color as color_utils
+
 
 class SmksChoiceEditor(ChoiceValueEditor):
     """
@@ -21,6 +23,8 @@ class SmksChoiceEditor(ChoiceValueEditor):
         self.installEventFilter(self)
         self.view().setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
         self.setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
+
+        self.options = options
 
     def eventFilter(self, source, event):
         if event.type() == QtCore.QEvent.Wheel:
@@ -64,12 +68,12 @@ class SmksChoiceEditor(ChoiceValueEditor):
         Your code should call self._on_updated() at the end.
         """
         value, choices = self.fetch_value()  # this is because needs_choices() returns True
-
         if self._sorted:
             choices.sort()
 
         self.clear()
         choice_undefined = True
+
         for i, choice in enumerate(choices):
             if choice is None:
                 label = ''
@@ -92,6 +96,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
                 color = self._choice_colors.get(choice)
             except IndexError:
                 color = None
+
             self.setItemData(i, label, QtCore.Qt.DisplayRole)
             self.setItemData(i, color, QtCore.Qt.BackgroundRole)
 
@@ -104,11 +109,12 @@ class SmksChoiceEditor(ChoiceValueEditor):
             logger = logging.getLogger("kabaret")
             logger.debug("Warning : Default value has been set automatically. \n"
                          "You should define the default value")
-
         self._on_updated()
 
     def apply_options(self, options):
         super(SmksChoiceEditor, self).apply_options(options)
+
+        self.options = options
         self._choice_colors = options.get("choice_colors") or dict()
         if options.get("placeholder"):
             try:
@@ -135,10 +141,16 @@ class SmksChoiceEditor(ChoiceValueEditor):
         # Draw combo box
         painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
 
-        # Get background color
+        # Get text and background color
         if option.currentText:
+            text = option.currentText
+            text_color = None
             text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
-            draw_text(painter, option, option.currentText, text_background_color, text_margin)
+            is_default_value = self.options.get("default_value") == text
+            if not is_default_value and self.options.get("display_overwrite"):
+                text_color = color_utils.INFO_COLOR
+
+            draw_text(painter, option, text, text_color, text_background_color, text_margin)
         else:
             try:
                 placeholder = self.placeholderText()

@@ -52,6 +52,14 @@ class SmksChoiceValue(flow.values.ChoiceValue):
 
     def _fill_ui(self, ui):
         ui["choice_colors"] = self.colors()
+        ui["default_value"] = self._default_value
+        ui["display_overwrite"] = True
+
+    def set_default_value(self, value):
+        if value is None:
+            if self.choices():
+                value = self.choices()[0]
+        super().set_default_value(value)
 
     def colors(self):
         """

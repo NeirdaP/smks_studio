@@ -1467,7 +1467,7 @@ class MayaContext(SmksObject):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         work = self.get_work()
-
+        logger = logging.getLogger("kabaret.smks_studio.maya")
         current_scene = maya_utils.current_scene_name()
         if not current_scene or current_scene.endswith("untitled.ma"):
             try:
@@ -1479,6 +1479,34 @@ class MayaContext(SmksObject):
                 maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
             else:
                 maya_utils.open_scene(file_path)
+
+        # Set color management
+        maya_color_space = self.get_task().get_entity().get_settings().image.color_space.maya_color_space
+        config_path = maya_color_space.config_path.get()
+        rendering_space = maya_color_space.color_space.get()
+        display = maya_color_space.display.get()
+        view = maya_color_space.view.get()
+
+        try:
+            maya_utils.cmds.colorManagementPrefs(e=True, configFilePath=config_path)
+        except RuntimeError as e:
+            logger.warning(e)
+        try:
+            maya_utils.cmds.colorManagementPrefs(e=True, renderingSpaceName=rendering_space)
+        except RuntimeError as e:
+            print(maya_color_space.color_space.get())
+            logger.warning(e)
+        try:
+            maya_utils.cmds.colorManagementPrefs(e=True, displayName=display)
+        except RuntimeError as e:
+            print(maya_color_space.display.get())
+            logger.warning(e)
+
+        try:
+            maya_utils.cmds.colorManagementPrefs(e=True, viewName=view)
+        except RuntimeError as e:
+            print(maya_color_space.view.get())
+            logger.warning(e)
 
         try:
             self._parent.on_maya_load()

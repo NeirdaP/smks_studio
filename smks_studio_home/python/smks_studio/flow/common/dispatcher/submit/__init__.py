@@ -161,7 +161,7 @@ class ColorSpaceValue(SettingChoiceValue):
 
     def choices(self):
         image_settings = self.get_image_settings()
-        return [""] + image_settings.color_space.rendering_space.choices()
+        return [""] + image_settings.color_space.color_space.choices()
 
     def get_image_settings(self):
         return self._parent.get_dispatcher_group().get_image_settings()
@@ -178,7 +178,7 @@ class ColorSpaceValue(SettingChoiceValue):
         if not hasattr(image_settings.color_space, "active"):
             return ""
 
-        return image_settings.color_space.rendering_space.get() if image_settings.color_space.active.get() else ""
+        return image_settings.color_space.color_space.get() if image_settings.color_space.active.get() else ""
 
 
 class WidthValue(ImageSettingsValue):

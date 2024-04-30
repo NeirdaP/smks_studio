@@ -29,7 +29,7 @@ class InitializeScriptAction(flow.Action):
         image_settings = self._task.get_settings().image
         color_space = ''
         if image_settings.color_space.active.get():
-            color_space = image_settings.color_space.rendering_space.get().split('-', 1)[-1].strip()
+            color_space = image_settings.color_space.color_space.get().split('-', 1)[-1].strip()
         return dict(
             duration=self._task.get_duration(),
             width=image_settings.width.get(),
