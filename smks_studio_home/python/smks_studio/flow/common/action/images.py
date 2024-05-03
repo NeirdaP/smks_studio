@@ -4,8 +4,10 @@ import glob
 import os
 import shutil
 import logging
+import re
 
 import kabaret.flow as flow
+from smks_studio.utils.file import get_image_sequences_from_dir
 
 # smks_studio.flow.neopipe imports
 from smks_studio.flow.common.action.edit_action import EditAction, ExploreEditAction, \
@@ -359,32 +361,14 @@ class RVPlayerVersions(RVPlayer):
         if self.version.get_default_value() and self.version.get():
             return folder.get_version_path(version=self.version.get(), in_repo=True)
         return ''
-    
-    def get_img_seqs_from_dir(self, path):
-        # Given a directory of images, parse out the image sequences and return as list
-        import re
-        if not os.path.isdir(path):
-            return
-        frame_ranges = {}
-        extensions = ["exr", "png", "jpg", "jpeg", "tiff", "tga", "hdr", "sgi", "dpx"]
-        
-        # Get all the files matching name.frame.ext
-        pattern = ".*\.([0-9]+)\.({0})$".format("|".join(extensions))    
-        frames = [f for f in os.listdir(path) if re.search(pattern, f)]
-        for frame in frames:
-            basename = ".".join(frame.split(".")[:-2])
-            # Add unique img sequences to dict
-            if basename not in frame_ranges:
-                frame_ranges[basename] = os.path.join(path, re.sub("\.([0-9]+)\.", ".#.", frame))
-        return frame_ranges.values()
-    
+
     def _get_command_args(self, button):
         '''
         Override command args to get image sequences in 
         '''
         filename = os.path.normpath(self._get_edited_path(button))
         if os.path.isdir(filename):
-            filenames = self.get_img_seqs_from_dir(filename)
+            filenames = [re.sub("\.([0-9]+)\.", ".#.", frame) for frame in get_image_sequences_from_dir(filename)]
         else:
             filenames = [filename]
 
