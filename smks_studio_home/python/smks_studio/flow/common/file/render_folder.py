@@ -10,6 +10,7 @@ import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import find_attr_in_parents
+from smks_studio.utils.file import get_image_sequences_from_dir
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.reviewable import ReviewableFolder, ExportSequenceAction
@@ -154,7 +155,7 @@ class RenderFolderNukePlayer(NukePlayer):
 
     def _get_edited_path(self, button):
         from smks_studio.flow.common.file import get_nuke_sequence_pattern
-        return get_nuke_sequence_pattern(list(self._open_with.get_versioned_images())[0])
+        return get_nuke_sequence_pattern(self._open_with.get_versioned_images()[0])
 
     def get_frames_range(self):
         images = self._open_with.get_images()
@@ -165,7 +166,7 @@ class RenderFolderDJVPlayer(DJVPlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        return list(self._open_with.get_versioned_images())[0]
+        return self._open_with.get_versioned_images()[0]
     
 class RenderFolderRVPlayer(RVPlayer):
     _open_with = flow.Parent()
@@ -190,7 +191,7 @@ class RenderFolderMRViewer(MrViewer):
 
     def _get_edited_path(self, button):
         from smks_studio.utils.file import get_ffmpeg_sequence_pattern
-        return get_ffmpeg_sequence_pattern(list(self._open_with.get_versioned_images())[0])
+        return get_ffmpeg_sequence_pattern(self._open_with.get_versioned_images()[0])
 
     def get_environment_dict(self, button, for_rendering=False):
         env_dict = super(RenderFolderMRViewer, self).get_environment_dict(button, for_rendering)
@@ -254,26 +255,8 @@ class OpenRenderWith(SmksAction):
         except AttributeError:
             return find_attr_in_parents(self._shot_task, "get_settings")()
 
-    def get_img_seqs_from_dir(self, path):
-        # Given a directory of images, parse out the image sequences and return as list
-        import re
-        if not os.path.isdir(path):
-            return
-        frame_ranges = {}
-        extensions = ["exr", "png", "jpg", "jpeg", "tiff", "tga", "hdr", "sgi", "dpx"]
-        
-        # Get all the files matching name.frame.ext
-        pattern = ".*\.([0-9]+)\.({0})$".format("|".join(extensions))    
-        frames = [f for f in os.listdir(path) if re.search(pattern, f)]
-        for frame in frames:
-            basename = ".".join(frame.split(".")[:-2])
-            # Add unique img sequences to dict
-            if basename not in frame_ranges:
-                frame_ranges[basename] = os.path.join(path, frame)
-        return frame_ranges.values()
-
     def get_versioned_images(self):
-        return self.get_img_seqs_from_dir(self.version)
+        return get_image_sequences_from_dir(self.version)
 
     def get_images(self):
         products = self._layer.products(direct_path=True, update=True, ensure_version=False)
