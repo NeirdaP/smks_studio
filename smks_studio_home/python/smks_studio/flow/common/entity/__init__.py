@@ -1,6 +1,7 @@
 import os
 
 from kabaret import flow
+from smks_studio.flow.burrow.project.casting import Casting
 from ..settings.montage import Montage
 
 from ..task import Task
@@ -134,7 +135,7 @@ class EntityWithMontage(Entity):
     """
     Base class for Shot and Set since they need a montage
     """
-
+    casting = flow.Child(Casting).ui(show_filter=True)
     montage = flow.Child(Montage)
 
     def get_montage(self):
@@ -142,6 +143,15 @@ class EntityWithMontage(Entity):
 
     def get_cameras(self):
         return []
+
+    def get_casting_info(self, base_casting=None):
+        '''
+        Return a dict of:
+             casted_id -> [bank, asset_type, name, index, namespace, for_anim]
+
+        Used by some clients with client.cmds.Projects.call()
+        '''
+        return self.get_casting().get_casting_info(base_casting)
 
     def set_montage(self, montage):
         self.montage.first.set(montage.first.get())

@@ -57,6 +57,20 @@
       "initial_state": true
     },
     {
+      "name": "Textures Names",
+      "tasks": ["Shading"],
+      "category": "Nomenclature",
+      "parent": "",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.check_textures_names",
+        "fix":""
+      },
+      "description": "Check if textures are correctly named.",
+      "set_name": "textures_names",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
       "name": "Shape Names",
       "tasks": ["Mod", "Rig"],
       "category": "Nomenclature",
@@ -230,20 +244,6 @@
       "exclude_contexts": [{"project": "jobs", "tags": ["shopping"]}]
     },
     {
-      "name": "Rendering Meshes",
-      "tasks": ["Rig"],
-      "category": "Output",
-      "parent": "Homonyms",
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.rendering_mesh_fnc",
-        "fix":""
-      },
-      "description": "Check for any rendering meshes that are not contained in the bake output set.\nRendering meshes are object of type 'mesh' that are intended for rendering, which the name contains the '_msh' suffix and, by extension, their shapes name contains the '_mshShape' suffix.",
-      "set_name": "rendering_meshes",
-      "mandatory": false,
-      "initial_state": true
-    },
-    {
       "name": "Geometry Meshes",
       "tasks": ["Rig"],
       "category": "Output",
@@ -402,6 +402,20 @@
         "fix":""
       },
       "description": "Check for shape nodes that doesn't have any connections.",
+      "set_name": "",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Asset Name in Prefix",
+      "tasks": ["Mod"],
+      "category": "Nomenclature",
+      "parent": "",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.check_transform_prefix_fnc",
+        "fix":""
+      },
+      "description": "Check that every transform node starts with the name of the asset.",
       "set_name": "",
       "mandatory": true,
       "initial_state": true

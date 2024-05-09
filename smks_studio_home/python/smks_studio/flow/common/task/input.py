@@ -23,7 +23,6 @@ class UpdateInputsFromCastingAction(SmksAction):
 class CastingInputs(Inputs):
     _task = flow.Parent()  # type: ProductTask
 
-    # _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
     update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(
         label="Update From Casting"
     )
@@ -48,10 +47,9 @@ class CastingInputs(Inputs):
 
     def _add_inputs_from_casting(self):
         """
-        Use parent casting to add ActorInput in inputs
+        Use parent casting to add inputs
         """
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
-
         casting_inputs = set()
         existing = set(self.mapped_names())
 
@@ -65,12 +63,16 @@ class CastingInputs(Inputs):
                 if isinstance(input, SetActorInput):
                     input.update_actors_casting()
             else:
-                try:
-                    casting_inputs.add(
-                        self._add_input_from_asset(item.casted.get(), item.cast_id.get()).name()
-                    )
-                except (ValueError, KeyError):
-                    pass
+
+                if item.is_variation():
+                    self._add_variation_input_from_casting_item(item)
+                else:
+                    try:
+                        casting_inputs.add(
+                            self._add_input_from_asset(item.casted.get(), item.cast_id.get()).name()
+                        )
+                    except (ValueError, KeyError):
+                        pass
         return casting_inputs
 
     def update_from_casting(self):
@@ -79,8 +81,7 @@ class CastingInputs(Inputs):
         :return:
         """
         existing = set(self.mapped_names())
-        if self._task.enabled_casting_actor_types():
-            existing -= self._add_inputs_from_casting()
+        existing -= self._add_inputs_from_casting()
 
         for name in existing:
             if isinstance(self.get_mapped(name), AssetActorInput):
@@ -169,6 +170,20 @@ class CastingInputs(Inputs):
             if not existing:
                 inputs.append(self._add_input_from_asset(asset, cast_id))
         return inputs
+
+    def _add_variation_input_from_casting_item(self, casting_item):
+        from smks_studio.flow.burrow.project.casting.variation_input import VariationInput
+        input_name = casting_item.namespace.get()
+        casted = casting_item.casted.get()
+        cast_id = casting_item.cast_id.get()
+
+        variation_input = self.add(input_name, VariationInput)
+        variation_input.namespace.set(input_name)
+        variation_input.cast_id.set(cast_id)
+        variation_input.asset.set(casted)
+
+        for item in casting_item.casting.mapped_items():
+            variation_input.casting.add(item.casted.get(), item.cast_id.get())
 
     def _add_input_from_asset(self, asset, cast_id=None):
         """

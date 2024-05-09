@@ -25,6 +25,7 @@ from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWor
 from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.burrow.project.asset.actors import MayaSmoothedUSD
+from smks_kabaret.flow import SmksAction
 
 
 class ShadingBlenderProduct(BlenderProduct):
@@ -98,6 +99,22 @@ class MayaShadingRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendShadingToProdTracker)
 
 
+class GenerateShadingAction(SmksAction):
+    ICON = "factory"
+    _task = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        work = self._task.get_default_work(create=True)
+        work.initialize(
+            force=True, do_publish=True, do_validate=True
+        )
+
+
 class MayaShadingTask(AssetDispatcherTask):
     ICON = "shading"
     TYPENAME = "Shading"
@@ -106,9 +123,14 @@ class MayaShadingTask(AssetDispatcherTask):
 
     _asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
+    generate_shading_action = flow.Child(GenerateShadingAction).ui(label="Generate Shading")
 
     maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
     maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        return [MayaRenderActor]
 
     def available_work_types(self):
         return [MayaShadingWork]
@@ -311,25 +333,25 @@ class MayaDisplayShader(MayaProduct):
         Assignation is also saved in an Extra Attribute for each shader listing the objects for which the material
         is assigned.
         """
-        from smks_core.utils.maya.surfacing import shading
+        from third_party.smks_core.api.smks_studio import get_shaders_assignations
         from smks_studio.flow.common.dcc_scripts.maya import utils
         import maya.cmds as cmds
         import logging
 
         logger = logging.getLogger("kabaret.smks_studio.shading")
 
-        casting = self._asset.casting.mapped_items()
+        inputs = self._task.inputs.mapped_items()
 
         output_set = self.get_asset().get_render_actor_set_name()
         maya_objects = utils.filter_set_content(output_set)
 
         # exclude casting obj from research
-        for source in casting:
+        for source in inputs:
             namespace = source.namespace.get() + ':'
             maya_objects = [o for o in maya_objects if namespace not in o]
 
         # dict() with shader as key, and list of object with shader as assigned material
-        assignation = shading.get_shaders_assignations(maya_objects)[0]
+        assignation = get_shaders_assignations(maya_objects)[0]
 
         # assignation.keys() contains shader only (not SG)
         shader_list = list(assignation.keys())
@@ -378,22 +400,23 @@ class MayaDisplayShader(MayaProduct):
 
         job.set_progress(0, 100, "Initialize")
 
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
 
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
+        self.pre_configure_scene(job, worker)
         # Remove link between SG and render shader
-        for shadingGroup in cmds.ls(type = 'shadingEngine'):
-            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source = True, plugs = True)
+        for shadingGroup in cmds.ls(type="shadingEngine"):
+            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source=True, plugs=True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
-            connection = cmds.listConnections(shadingGroup + ".displacementShader", source = True, plugs = True)
+            connection = cmds.listConnections(shadingGroup + ".displacementShader", source=True, plugs=True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
 
         shader_list = self.get_shader()
-
+        self.post_configure_scene(job, worker)
         utils.export_scene(self.file.path(), shader_list)
 
         if job.do_publish.get():
@@ -407,6 +430,13 @@ class MayaDisplayShader(MayaProduct):
             self.file.touch()
 
         self.update_rig_actors()
+
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().pre_configure_scene(job, worker)
+        utils.reap_references()
+        utils.remove_all_namespaces()
+
 
 class MayaBifrostActor(MayaActor):
     SET_SUFFIX = "_bifrost_output"

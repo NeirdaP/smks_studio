@@ -1314,6 +1314,25 @@ def filter_objects(content, all_descendants=True, object_types=None):
     return result
 
 
+def remove_all_namespaces():
+    from smks_studio.flow.common.dcc_scripts.maya import utils
+
+    # Set root namespace
+    utils.cmds.namespace(setNamespace=':')
+
+    # Collect all namespaces except for the Maya built ins.
+    all_namespaces = [x for x in utils.cmds.namespaceInfo(
+        listOnlyNamespaces=True, recurse=True) if x != "UI" and x != "shared"]
+
+    if all_namespaces:
+        # Sort by hierarchy, deepest first.
+        all_namespaces.sort(key=len, reverse=True)
+        for namespace in all_namespaces:
+            # When a deep namespace is removed, it also removes the root. So check here to see if these still exist.
+            if utils.cmds.namespace(exists=namespace) is True:
+                utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
+
+
 def ensure_group_exists(group_path, messenger=None):
     if not messenger:
         messenger = print_message
@@ -1917,6 +1936,22 @@ def get_all_references():
     return cmds.ls(type="reference")
 
 
+def remove_invalid_references():
+    """
+    Removes all references that point on a file that does not exist.
+    """
+    messenger = print_message
+    for ref in cmds.ls(type="reference"):
+        try:
+            file_path = cmds.referenceQuery(ref, filename=True)
+        except RuntimeError as e:
+            messenger("Skipped removing ref {} due to error: {}".format(ref, e))
+        else:
+            if not os.path.exists(file_path):
+                cmds.file(file_path, removeReference=True)
+
+
+
 def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload=False, messager=None):
     messager = messager or print_message
 
@@ -2249,8 +2284,51 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
     return new_nodes
 
 
+def get_connected_nodes_recursively(
+        current_node,
+        node_type=None,
+        source=True,
+        destination=True,
+        node_list=None,
+        skip_node_list=None
+):
+    if node_list is None:
+        node_list = []
+    if skip_node_list is None:
+        skip_node_list = []
+
+    connected_nodes = cmds.listConnections(
+        current_node,
+        source=source,
+        destination=destination,
+        skipConversionNodes=True
+    )
+    if not connected_nodes:
+        return node_list
+
+    for node in connected_nodes:
+        if node in skip_node_list:
+            continue
+        if node_type:
+            if cmds.objectType(node) == node_type:
+                node_list.append(node)
+        else:
+            node_list.append(node)
+        skip_node_list.append(node)
+        node_list = get_connected_nodes_recursively(
+            node,
+            node_type,
+            source,
+            destination,
+            node_list,
+            skip_node_list
+        )
+
+    return node_list
+
+
 def handle_baked_assignations(messager):
-    from smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
+    from third_party.smks_core.api.smks_studio import assign_from_baked_assignations
     assign_from_baked_assignations(None)
 
 
@@ -2432,6 +2510,10 @@ def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
 def remove_smooth_preview():
     for object in cmds.ls("*"):
         cmds.displaySmoothness(object, polygonObject=0)
+
+
+def remove_foster_parents():
+    cmds.delete(cmds.ls(type="fosterParent"))
 
 
 def make_transforms(transform_path):
@@ -3044,7 +3126,7 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
-    from smks_core.utils.maya.surfacing import shading
+    from third_party.smks_core.api.smks_studio import get_shaders_from_objects, assign_shader
 
     if not messager:
         messager = print_message
@@ -3058,11 +3140,11 @@ def fix_broken_shader(messager=None):
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
 
     for my_referenced_object in cmds.ls(type='mesh'):
-        shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
+        shadingGrps = get_shaders_from_objects([my_referenced_object])
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
             try:
-                shading.assign_shader(material, [my_referenced_object])
+                assign_shader(material, [my_referenced_object])
             except Exception as e:
                 messager("\tCannot fix it ! %r" % e)
 

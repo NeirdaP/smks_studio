@@ -594,7 +594,7 @@ class ShadAnim(AssetTask):
                         bksn_static_set_name, static_cache_write_path,
                         after_reap_script, also_validate, all_render_cache_path):
 
-        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+        from third_party.smks_core.api.smks_studio import remove_all_anim_curves
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
         from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
