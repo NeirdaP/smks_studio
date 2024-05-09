@@ -535,7 +535,6 @@ class MayaAnimActor(MayaActor):
         from smks_core.api.smks_studio import DEFAULT_NAMING_CONVENTION
         from third_party.smks_core.api.smks_studio import RigElements
 
-
         super(MayaAnimActor, self).post_configure_scene(job, worker)
 
         naming_convention = DEFAULT_NAMING_CONVENTION
