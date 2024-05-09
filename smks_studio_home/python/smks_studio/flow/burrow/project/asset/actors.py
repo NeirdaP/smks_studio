@@ -616,7 +616,7 @@ class MayaActor(MayaProduct):
         utils.fix_broken_shader()
         utils.unload_useless_plugins()
         self.clean_eyes()
-        self.repath_textures_to_low(worker)
+        # self.repath_textures_to_low(worker)
         utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
 
