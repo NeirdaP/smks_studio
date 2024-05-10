@@ -1087,8 +1087,6 @@ class AssetsSection(QtWidgets.QWidget):
             # Set asset pos
             self.set_asset_position(namespace, center_pos)
 
-
-
             # Remove edited asset
             utils.cmds.delete([edit_group])
             utils.cmds.delete(objects)
@@ -1160,6 +1158,12 @@ class AssetsSection(QtWidgets.QWidget):
         return message
 
     def set_asset_position(self, namespace, position):
+        """
+        Sets the asset related to the given namespace to the given position
+        Args:
+            namespace(str): namespace of the asset
+            position(list[float, float, float]): new position of the asset
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
         from smks_core.rigging.elements import RigElements
@@ -1173,22 +1177,35 @@ class AssetsSection(QtWidgets.QWidget):
         utils.cmds.xform("{}:{}".format(namespace, first_controller_name), t=position, ws=True)
 
     def edit_asset(self):
+        """
+        Makes the selected asset editable
+        It will unload the reference of this asset, and will import the modeling work in the scene.
+        The imported scene is moved so that it matches the asset's previous position.
+        Applies a blue material to the meshes of the imported scene to show it's currently being edited.
+        """
         from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import maya_functions
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
+        logger = logging.getLogger("kabaret.smks_studio")
         references = maya_functions.get_reference(selection=True)
         for ref in references:
             try:
                 namespace = utils.cmds.referenceQuery(ref, namespace=True)
-            except RuntimeError:
-                continue
-            if not utils.cmds.referenceQuery(ref, isLoaded=True):
+            except RuntimeError as e:
+                logger.debug(
+                    "Failed to query namespace of reference {}:{}\n" +
+                    "Skipping asset editing for this reference".format(ref, e)
+                )
                 continue
 
-            if namespace.startswith(':'):
+            if not utils.cmds.referenceQuery(ref, isLoaded=True):
+                logger.debug("Reference {} not loaded, skipping".format(ref))
+                continue
+
+            if namespace.startswith(":"):
                 namespace = namespace[1:]
-            namespace = namespace.split(':')[0]
-            if namespace.startswith('CM_'):
+            namespace = namespace.split(":")[0]
+            if namespace.startswith("CM_"):
                 continue
             try:
                 asset_name, asset_id = namespace.rsplit('_id', 1)
@@ -1210,6 +1227,10 @@ class AssetsSection(QtWidgets.QWidget):
                 )
                 continue
 
+            # Here we disable the casting item corresponding to the asset being edited,
+            # as we don't want the reference to be reloaded in case there's an update input.
+            # We'll re-enable this casting item later when the edits will be applied by the user.
+
             casted.enabled.set(False)
 
             meshes = utils.filter_objects(ref, object_types=["mesh"])
@@ -1223,13 +1244,6 @@ class AssetsSection(QtWidgets.QWidget):
             asset = casted.casted.get()
             mod_task = asset.get_task_of_type(ModTask)
             edit_group = utils.cmds.group(w=True, em=True, n="{}_edit_group".format(namespace))
-
-            # mod_alembic = mod_task.get_product_of_type(MayaModAlembic)
-            #
-            # utils.import_alembic(
-            #     mod_alembic.file.path(),
-            #     parent=edit_group
-            # )
 
             mod_work = mod_task.get_default_work()
             utils.import_file(mod_work.get_direct_read_path(), parent=edit_group)
@@ -1305,7 +1319,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
         forbidden_names = []
         for obj in selected_objects:
             if obj.endswith("|msh_grp"):
-                forbidden_names.append("mesh_grp")
+                forbidden_names.append(obj)
 
         if forbidden_names:
             forbidden_names_str = ", ".join(forbidden_names)
@@ -1916,46 +1930,29 @@ class AssetInfos(QtWidgets.QWidget):
 
         self.connected.setText(connected)
 
-        # Look for anim actor and gpu actor
-        rig_task = asset.get_task_of_type(RigTask)
-        if not rig_task:
-            self.anim_actor.setText(not_valid.format("No"))
-            self.gpu_actor.setText(not_valid.format("No"))
-        else:
-            anim_actor = rig_task.get_product_of_type(MayaAnimActor)
-            if not anim_actor:
-                self.anim_actor.setText(not_valid.format("No"))
-            else:
-                filepath = anim_actor.file.get_direct_read_path()
-                if not os.path.exists(filepath):
-                    self.anim_actor.setText(not_valid.format("No"))
-                else:
-                    self.anim_actor.setText(valid.format("Yes"))
+        # Look for anim actor, gpu actor and render actor availability
 
-            gpu_actor = rig_task.get_product_of_type(MayaGPUActor)
-            if not gpu_actor:
-                self.gpu_actor.setText(not_valid.format("No"))
-            else:
-                filepath = gpu_actor.file.get_direct_read_path()
-                if not os.path.exists(filepath):
-                    self.gpu_actor.setText(not_valid.format("No"))
-                else:
-                    self.gpu_actor.setText(valid.format("Yes"))
+        anim_actor_availability_display = \
+            "Yes" if self.get_product_availability(asset, RigTask, MayaAnimActor) else "No"
+        gpu_actor_availability_display = \
+            "Yes" if self.get_product_availability(asset, RigTask, MayaGPUActor) else "No"
+        render_actor_availability_display = \
+            "Yes" if self.get_product_availability(asset, MayaShadingTask, MayaRenderActor) else "No"
+        self.anim_actor.setText(anim_actor_availability_display)
+        self.gpu_actor.setText(gpu_actor_availability_display)
+        self.render_actor.setText(render_actor_availability_display)
 
-        # Look for render actor
-        shading_task = asset.get_task_of_type(MayaShadingTask)
-        if not shading_task:
-            self.render_actor.setText(not_valid.format("No"))
-        else:
-            render_actor = shading_task.get_product_of_type(MayaRenderActor)
-            if not render_actor:
-                self.render_actor.setText(not_valid.format("No"))
-            else:
-                filepath = render_actor.file.path()
-                if not os.path.exists(filepath):
-                    self.render_actor.setText(not_valid.format("No"))
-                else:
-                    self.render_actor.setText(valid.format("Yes"))
+    def get_product_availability(self, asset, task_type, product_type):
+        task = asset.get_task_of_type(task_type)
+        if not task:
+            return False
+        product = task.get_product_of_type(product_type)
+        if not product:
+            return False
+        file_path = product.file.path()
+        if not os.path.exists(file_path):
+            return False
+        return True
 
     def set_preview_icon(self, path):
         width = self.preview_image.width()

@@ -82,6 +82,7 @@ class AddTask(SmksAction):
 
     def get_label(self):
         return "task"
+
     def get_buttons(self):
         self.message.set("Add a task (separate with spaces to add several tasks):")
         return [self.CANCEL, self.OK, self.OK_N_CONTINUE]

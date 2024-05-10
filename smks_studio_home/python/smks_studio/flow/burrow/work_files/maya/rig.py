@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import logging
 
 from kabaret import flow
 
@@ -22,7 +23,6 @@ class ImportFacial(SmksAction):
     _scene = flow.Parent(2)
 
     def run(self, button):
-        import logging
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.asset.facial import MayaFacialWork
@@ -161,10 +161,11 @@ class MayaRigWork(MayaWork):
         import maya.cmds as cmds
 
         from smks_core.rigging.actor import actorize
+        logger = logging.getLogger("kabaret.smks_studio")
         try:
             from smks_core.naming_conventions import get_convention
         except ImportError as e:
-            print(e)
+            logger.debug(e)
             from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -178,9 +179,10 @@ class MayaRigWork(MayaWork):
         if world_ctrl:
             for ctrl in world_ctrl:
                 try:
-                    cmds.setAttr("%s.visibility" % ctrl, 1)
-                except RuntimeError:
-                    pass
+                    cmds.setAttr("{}.visibility".format(ctrl), 1)
+                except RuntimeError as e:
+                    logger.debug("Failed to change visibility attribute on {}: {}".format(ctrl, e))
+                    
             parent = world_ctrl[-1]
             new_meshes = []
             for mesh in meshes:

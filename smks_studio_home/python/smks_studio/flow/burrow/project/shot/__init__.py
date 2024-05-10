@@ -2716,7 +2716,8 @@ class Shots(Tasks):
             if ingest_cameras:
                 for shot in cam_shots:
                     cam_task = shot.get_task("Camera")
-                    if len(cam_task.inputs.mapped_names()) < 2:
+                    cam_task_minimum_input_count = 2
+                    if len(cam_task.inputs.mapped_names()) < cam_task_minimum_input_count:
                         if "Camera" not in handled:
                             handled["Camera"] = []
                         handled["Camera"].append("ERROR: missing one or more camera files for %s" % shot.name())
