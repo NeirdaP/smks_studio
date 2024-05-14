@@ -265,19 +265,15 @@ def pivot_point_fnc(set_list):
     """
     result = []
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
-
+    maya_round_threshold = 0.0004
     for obj in obj_in_set:
         if obj not in list_camera():
-            scale_pivot = cmds.getAttr(f'{obj}.scalePivot')
-            rotate_pivot = cmds.getAttr(f'{obj}.rotatePivot')
             world_scale_pivot = cmds.xform(obj, rotatePivot=True, worldSpace=True, query=True)
             world_rotation_pivot = cmds.xform(obj, scalePivot=True, worldSpace=True, query=True)
 
             if (
-                not all(-0.0004 <= value <= 0.0004 for value in scale_pivot[0])
-                or not all(-0.0004 <= value <= 0.0004 for value in rotate_pivot[0])
-                or not all(-0.0004 <= value <= 0.0004 for value in world_scale_pivot)
-                or not all(-0.0004 <= value <= 0.0004 for value in world_rotation_pivot)
+                not all(-maya_round_threshold <= value <= maya_round_threshold for value in world_scale_pivot)
+                or not all(-maya_round_threshold <= value <= maya_round_threshold for value in world_rotation_pivot)
             ):
                 result.append(obj)
 
@@ -289,13 +285,8 @@ def fix_pivot_point(result):
     """
     Fix pivot point : change position
     """
-    # origin = (0.0, 0.0, 0.0)
-    # for obj in result.found_items:
-    #     # cmds.xform(obj, pivots=origin)
-    #     cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
-    #     cmds.makeIdentity(apply=True)
-    #     cmds.deformer(type='ffd')
-    #     cmds.delete(constructionHistory=True)
+    from smks_studio.flow.common.dcc_scripts.maya import utils
+    utils.reset_pivots(result.found_items)
 
 
 def meshes_history_fnc(set_list):
