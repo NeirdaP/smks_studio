@@ -2187,10 +2187,10 @@ def import_render_layers(file_path):
         render_layer_encoding.append(layer.encode())
 
     with open(file_path, 'r') as file:
-        jdicts = json.load(file)
+        json_dicts = json.load(file)
 
-        for jdict in jdicts:
-            render_layer_encoding.append(jdict)
+        for json_dict in json_dicts:
+            render_layer_encoding.append(json_dict)
 
         renderSetup.instance().decode({'renderSetup': {'renderLayers': render_layer_encoding}},
                                       renderSetup.DECODE_AND_OVERWRITE, None)
