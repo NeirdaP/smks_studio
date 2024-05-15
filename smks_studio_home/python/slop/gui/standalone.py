@@ -45,7 +45,7 @@ def main(title='SLOP', argv=[]):
             sortby = SortKey.CUMULATIVE
             ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
             ps.print_stats()
-            profile_file = os.path.join("./.profiling", "vrak_%s_%s_.log" % (getpass.getuser(), int(time.time())))
+            profile_file = os.path.join("./.profiling", "vrak_%s_%s_.log" % (getpass.getuser().lower(), int(time.time())))
             with open(profile_file, 'w') as fd:
                 fd.write(s.getvalue())
     sys.exit(return_value)

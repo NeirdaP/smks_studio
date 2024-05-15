@@ -285,7 +285,8 @@ class EditAction(SmksAction):
             if isinstance(file_object, File):  # Can be none if we are in Appz
                 if file_object.is_versioned():  # Check if the file is versioned to get the user
                     lock_info = file_object.get_lock_info()[0]
-                    if lock_info and lock_info != getpass.getuser():  # Check if it's not lock by ourself
+                    if lock_info and lock_info != self.root().session().cmds.Flow.current_user()["account_name"]:
+                        # Check if it's not lock by ourself
                         self.set_warning_message("This file is locked by <b>{}</b>, are you"
                                          " sure to open it ?".format(lock_info))
                         return True

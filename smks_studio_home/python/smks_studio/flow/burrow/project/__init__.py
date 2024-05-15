@@ -129,7 +129,11 @@ class BurrowProject(SmksProject):
         return self.settings
 
     def get_user_away_path(self):
-        return os.path.join(self.path(), 'Users', getpass.getuser())
+        return os.path.join(
+            self.path(),
+            "Users",
+            self.root().session().cmds.Flow.current_user()["account_name"]
+        )
 
     def get_settings(self):
         return self.settings
