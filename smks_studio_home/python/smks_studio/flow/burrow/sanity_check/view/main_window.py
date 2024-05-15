@@ -1,8 +1,5 @@
 import os
 
-import maya.cmds as cmds
-from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
-
 from qtpy import QtWidgets, QtCore
 from qtpy.QtWidgets import QProgressDialog
 
@@ -11,7 +8,12 @@ from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view import (
     check_view, infos_view, mutual_widgets, utils
 )
-import time
+
+try:
+    import maya.cmds as cmds
+    from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
+except ImportError:
+    cmds = MayaQWidgetDockableMixin = None
 
 """The main sanity check's window that gather all the different parts together."""
 
