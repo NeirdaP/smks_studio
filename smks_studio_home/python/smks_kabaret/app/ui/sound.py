@@ -276,7 +276,7 @@ class SoundThemeComboBox(QtWidgets.QComboBox):
             -interprete.mp3
     """
 
-    DEFAULT_THEME = "kabaret"
+    DEFAULT_THEME = "kaamelott"
     ICON_EXTENSIONS = [".jpg", ".jpeg", ".png", ".svg", ".ico"]
 
     def __init__(self, parent):

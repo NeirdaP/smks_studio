@@ -282,7 +282,6 @@ class Run_Action(Cmd):
         traceback.print_exc()
 
     def _execute(self):
-        import getpass
         import sys
         import traceback
         import time
@@ -298,7 +297,7 @@ class Run_Action(Cmd):
         current_time = int(time.time() * 10)
         if isinstance(self.ANALYTICS_DATA[action_name]["usages"], dict):  # retro compatibility
             self.ANALYTICS_DATA[action_name]["usages"][current_time] = [
-                o.oid(), getpass.getuser(), "button" if is_button else "script",
+                o.oid(), self._cmds.current_user()["account_name"], "button" if is_button else "script",
                 "No error", os.path.basename(sys.executable)
             ]
 
@@ -423,11 +422,9 @@ class UsersRoot(Root):
         self._session = None
 
     def current_user(self):
-        if self.users.current_user.name() != getpass.getuser():
-            self.users.reset_current_user()
         return self.users.current_user
 
-    def find_user(self, login='', email='', full_name=''):
+    def find_user(self, login="", email="", full_name=""):
         """
         :param login:
         :param email:
@@ -440,9 +437,9 @@ class UsersRoot(Root):
             except flow.MappedNameError:
                 pass
         for user in self.users.mapped_items():
-            if email and email == user._email.get():
+            if email and email == user.get_email():
                 return user
-            if full_name and full_name == user._full_name.get():
+            if full_name and full_name == user.get_full_name():
                 return user
         return None
 
@@ -789,7 +786,7 @@ class SwitchDisplayAction(flow.Action):
         from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
-        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(
+        return current_user.type.get_level() >= UserType.get_level_of(
             UserType.PROD)
 
     def needs_dialog(self):
@@ -833,7 +830,7 @@ class SmksHome(flow.Object):
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
     go_to_workspace = flow.Child(GoToCurrentUser)
 
-    welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
+    welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser().lower())
     projects = flow.Child(SmksProjectMap).ui(expanded=True)  # type: SmksProjectMap
     home_settings = flow.Child(HomeSettings)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
@@ -849,7 +846,7 @@ class SmksHome(flow.Object):
         from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
-        ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
+        ui['editable'] = UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(UserType.LEAD_ARTIST)
         if self.use_custom_page.get():
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
@@ -910,7 +907,7 @@ class SettingsRoot(Root):
         from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
-        ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
+        ui['editable'] = current_user.type.get() >= UserType.get_level_of(UserType.LEAD_ARTIST)
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
@@ -1143,7 +1140,7 @@ class SmksFlow(Flow):
             ret.append((
                 user.oid(),
                 dict(
-                    name=user._full_name.get(),
+                    name=user.get_full_name(),
                     picture=user.picture(),
                     type=user.type.get(),
                 )
@@ -1351,12 +1348,12 @@ class MessageHandlerActor(Actor):
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
 
-        for dst in user.split(';'):
-            if current_user and ':' in dst:
-                key, value = dst.split(':', 1)
+        for destination_user in user.split(';'):
+            if current_user and ':' in destination_user:
+                key, value = destination_user.split(':', 1)
                 if current_user.get(key) == value:
                     log(data['content'], extra=dict(details=details))
-            elif dst == '*' or getpass.getuser() == dst:
+            elif destination_user == '*' or current_user["account_name"] == destination_user:
                 log(data['content'], extra=dict(details=details))
 
     def mute_sound(self):
@@ -1421,8 +1418,6 @@ class JobHandlerActor(Actor):
 
     def _on_job_finished(self, packet):
         import json
-        import getpass
-        import re
         try:
             from qtpy.QtCore import QCoreApplication
             from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
@@ -1430,8 +1425,8 @@ class JobHandlerActor(Actor):
             QCoreApplication = None
             JobStatusSoundPlayer = None
         main_window = self.session().main_window_manager
-        data = json.loads(packet['data'])
-        if 'user' not in data:
+        data = json.loads(packet["data"])
+        if "user" not in data:
             self.logger.debug("Cannot handle data %r" % data)
             return
 
@@ -1441,34 +1436,30 @@ class JobHandlerActor(Actor):
             if origin_pid != os.getpid():  # or not pid_exists(origin_pid)
                 return
 
-        user = data['user']
-
-        namespace = data.get('namespace')
+        user = data["user"]
+        namespace = data.get("namespace")
         if namespace:
             logger = logging.getLogger(namespace)
         else:
-            logger = logging.getLogger('kabaret.smks_studio.messenger')
+            logger = logging.getLogger("kabaret.smks_studio.messenger")
 
         current_user = self.session().cmds.Flow.current_user()
 
         # Logs
-        if data.get('type', 'info').lower() == 'error':
+        if data.get("type", "info").lower() == "error":
             log = logger.critical
 
-        elif data.get('type', 'info').startswith('warn'):
+        elif data.get("type", "info").startswith("warn"):
             log = logger.warning
 
         # Sound
         # TODO: should be a logging handler ?
-        # format user names as kabaret user names and windows user names have different formats
-        # when separating first name from last name, so we get get only letters and make them lower case
-        # to compare them
 
-        origin_user = re.sub("[\W_]+", "", data.get("user")).lower()
-        current_user = re.sub("[\W_]+", "", current_user.get("name")).lower()
+        origin_user = data.get("user").lower()
+
         run_sound = (
             JobStatusSoundPlayer
-            and origin_user == current_user
+            and origin_user == current_user["account_name"]
             and "python" in sys.executable
             and not self.get_is_sound_muted()
         )
@@ -1485,12 +1476,12 @@ class JobHandlerActor(Actor):
             elif "DONE" in data.get("message"):
                 media.play_valid()
 
-        for dst in user.split(';'):
-            if current_user and ':' in dst:
-                key, value = dst.split(':', 1)
+        for destination_user in user.split(';'):
+            if current_user and ':' in destination_user:
+                key, value = destination_user.split(':', 1)
                 if current_user.get(key) == value:
                     main_window.display_job(data)
-            elif dst == '*' or getpass.getuser() == dst:
+            elif destination_user == '*' or current_user["account_name"] == destination_user:
                 main_window.display_job(data)
 
     def mute_sound(self):

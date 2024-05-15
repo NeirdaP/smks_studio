@@ -245,9 +245,9 @@ class Environment(SmksObject):
             environ[key] = value
 
     def get_user_overrides(self):
-        import getpass
-        if self._users_override.has_key(getpass.getuser()):
-            return self._users_override.get_key(getpass.getuser())
+        current_user = self.root().session().cmds.Flow.current_user()["account_name"]
+        if self._users_override.has_key(current_user):
+            return self._users_override.get_key(current_user)
         return dict()
 
     def compute_child_value(self, child_value):
@@ -257,8 +257,6 @@ class Environment(SmksObject):
             super(Environment, self).compute_child_value(child_value)
 
     def child_value_changed(self, child_value):
-        import getpass
-
         if child_value is self.user_override:
             current_user_override = self.get_user_overrides()
             changed = False
@@ -267,7 +265,10 @@ class Environment(SmksObject):
                     current_user_override[key] = value
                     changed = True
             if changed:
-                self._users_override.set_key(getpass.getuser(), current_user_override)
+                self._users_override.set_key(
+                    self.root().session().cmds.Flow.current_user()["account_name"],
+                    current_user_override
+                )
                 self.touch()
 
     def get_value(self, param):
