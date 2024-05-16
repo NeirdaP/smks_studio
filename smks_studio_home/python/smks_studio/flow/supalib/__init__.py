@@ -20,7 +20,7 @@ class ChangeLibraryPath(flow.Action):
     CANCEL, OK = 'Cancel', 'Let me change this library !'
 
     def allow_context(self, context):
-        return getpass.getuser() in ('firegreen', 'dee', 'max', 'zwib')
+        return getpass.getuser().lower() in ('firegreen', 'dee', 'max', 'zwib')
 
     def needs_dialog(self):
         return True

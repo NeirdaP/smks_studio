@@ -10,6 +10,7 @@ from kabaret.app.session import KabaretSession
 from six import text_type as unicode
 
 from smks_kabaret.flow.actors import SmksFlow
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 from smks_studio.flow.common.jobs.local_job import AbortedError
 
 
@@ -76,7 +77,7 @@ class WorkerSession(KabaretSession):
                 logger.removeHandler(handler)
 
         self.debug_mode = True
-        self.cmds.Cluster.connect_from_env()
+        self.cmds.Cluster.supa_connect_from_env()
 
         self._orig_stdout = None
         self._stdout = None
@@ -108,6 +109,7 @@ class WorkerSession(KabaretSession):
         replace default ones.
         '''
         SmksFlow(self)
+        ClusterWithCredentials(self)
 
     def wait_for_threads(self):
         """
@@ -156,15 +158,9 @@ class WorkerSession(KabaretSession):
             self.job.start()
             namespace = globals()
             namespace['worker'] = self
-            if getpass.getuser() in ('firegreen',):
-                # TODO: find a better condition even if I know we will not do that
-                profile_file = os.path.join("./.profiling",
-                                            "%s_worker_%s_%s_.log" % (self._session_name, getpass.getuser(),
-                                                                      int(time.time())))
-                with profiling(profile_file):
-                    exec(script, namespace, namespace)
-            else:
-                exec(script, namespace, namespace)
+
+            exec(script, namespace, namespace)
+
         except AbortedError:
             self.logger.info("Aborted !")
         except Exception as err:

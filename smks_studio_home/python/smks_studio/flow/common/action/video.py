@@ -1051,7 +1051,7 @@ class ConvertVideo(object):
             sequence_duration = sequence.get("duration", 1)
             end = start + sequence_duration
 
-            args += ['-t', str(sequence_duration / frame_rate)]
+            args += ['-t', str(duration / frame_rate)]
 
             args += ['-f', 'image2']
             if frame_rate:

@@ -577,7 +577,7 @@ class KitsuClient(ProdTrackerClient):
     @handle_route_error
     def set_task_status(self, task_id, status):
         status = gazu.task.get_task_status_by_short_name(status)
-        gazu.task.add_comment(task_id, status, "%s change the status" % getpass.getuser())
+        gazu.task.add_comment(task_id, status, "%s change the status" % getpass.getuser().lower())
 
     def set_shot_task_status(self, sequence_name, shot_name, task_name, status):
         shot_id = self.find_shot_id(sequence_name, shot_name)

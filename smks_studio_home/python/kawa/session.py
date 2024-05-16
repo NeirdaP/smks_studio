@@ -112,7 +112,7 @@ if __name__ == '__main__':
     session_name, host, port, cluster_name, db, password, debug, remaining_args \
         = KawaSession.parse_command_line_args(argv)
     session = KawaSession(debug=debug)
-    session.cmds.Cluster.connect(host, port, cluster_name, db, password)
+    session.cmds.Cluster.smksconnect(host, port, cluster_name, db, password)
     return_code = session.exec_(remaining_args)
     session.close()
     exit(return_code)

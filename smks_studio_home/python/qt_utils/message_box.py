@@ -7,6 +7,7 @@ import traceback
 
 from kabaret.app import resources
 from qtpy import QtWidgets, QtCore, QtGui
+from smks_studio.utils import color
 
 
 class SmksMessageBox(QtWidgets.QDialog):
@@ -230,7 +231,6 @@ class SmksMessageBox(QtWidgets.QDialog):
     def setDetailedText(self, text):
         self.detail.setText(text)
         self.detail.adjustSize()
-        # self._detail_scroll_area.setVisible(len(text) > 0)
         self.auto_size()
 
     def addDetailedText(self, message):
@@ -298,13 +298,14 @@ class SmksMessageBox(QtWidgets.QDialog):
         self.update_buttons()
 
 
-def show_confirm_dialogue(text, informative_text="", window_title="", parent=None):
+def show_confirm_dialogue(text, informative_text="", window_title="", window_icon="", parent=None):
     """
     Displays a confirm dialogue with the given texts, and two buttons, Yes or No
 
     :param str text: text displayed when confirm dialogue is showed
     :param str informative_text: text displayed under a line under the main text (optional)
     :param str window_title: title of the confirm dialogue window
+    :param str window_icon: title of the icon from icons.flow
     :param QWidget parent: qt object to parent the confirm dialogue to
     :return: True if the save button is pressed, else False
     :rtype: bool
@@ -317,9 +318,15 @@ def show_confirm_dialogue(text, informative_text="", window_title="", parent=Non
     confirm_dialogue.setParent(parent)
     if window_title:
         confirm_dialogue.setWindowTitle(window_title)
-
+    if window_icon:
+        confirm_dialogue.setWindowIcon(resources.get_icon(("icons.flow", window_icon)))
     yes_button = QtWidgets.QPushButton("Yes")
     no_button = QtWidgets.QPushButton("No")
+    yes_button.setStyleSheet("background-color:{}".format(color.VALID_COLOR))
+    yes_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+    no_button.setStyleSheet("background-color:{}".format(color.ERROR_COLOR))
+    no_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+
     confirm_dialogue.addButton(no_button, QtWidgets.QMessageBox.RejectRole)
     confirm_dialogue.addButton(yes_button, QtWidgets.QMessageBox.ApplyRole)
 
