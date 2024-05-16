@@ -57,6 +57,20 @@
       "initial_state": true
     },
     {
+      "name": "Forbidden Names",
+      "tasks": ["Mod", "Rig", "Shading", "Facial"],
+      "category": "Nomenclature",
+      "parent": "Sets Output",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.forbidden_names_fnc",
+        "fix": ""
+      },
+      "description": "Check for forbidden names",
+      "set_name": "forbidden_names",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
       "name": "Shape Names",
       "tasks": ["Mod", "Rig"],
       "category": "Nomenclature",
