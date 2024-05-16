@@ -251,6 +251,7 @@ class UpdateDeliveryInformation(flow.Action):
         self._lock = False
         self.touch()
 
+
 class CopyAssetsAction(SmksAction):
 
     REPORT_STYLE = """
@@ -566,7 +567,7 @@ class Tasks(SmksMap, FolderMixin):
         row.update(dict(
             Title=task.name(),
             Type=task.TYPENAME,
-            Status=task.status.get(),
+            Status=task.status.get()
         ))
         if self._show_assigned:
             row["Assigned"] = task.assigned.summary()
@@ -574,6 +575,11 @@ class Tasks(SmksMap, FolderMixin):
     def _fill_row_style(self, style, task, row):
         style["color"] = self.TASK_COLORS.get(task.TYPENAME)
         style["icon"] = task.get_icon_ref()
+        try:
+            style["statuses"] = task.task_tracker.get_tracked_tasks()
+        except AttributeError:
+            # The task has no task tracker, for now it's the case for shots, assets and sets
+            pass
 
     def available_task_types(self):
         parent = self._mng.parent
