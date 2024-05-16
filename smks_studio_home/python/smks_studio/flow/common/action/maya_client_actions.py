@@ -842,7 +842,6 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
                 maya_utils.cmds.objectType(SanityCheckSetList.ROOT_SET_NAME) == "objectSet"
         ):
             set_content = maya_utils.list_set_content(SanityCheckSetList.ROOT_SET_NAME)
-            print(set_content)
             for obj in set_content:
                 if maya_utils.cmds.objectType(obj) == "objectSet":
                     maya_utils.cmds.delete(obj)
