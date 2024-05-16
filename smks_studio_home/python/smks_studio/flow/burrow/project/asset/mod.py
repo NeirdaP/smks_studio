@@ -281,20 +281,21 @@ class ModInputs(AssetInputs):
 
 class MayaModAlembic(MayaAlembicBaked):
     TYPENAME = "ModOutput"
-    SET_SUFFIX = "_mod_output"
+    SET_NAME = "mod_output"
     SMOOTH_ATTR = "subdivision_level"
 
     def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        bksn_set_name = self._asset.get_bksn_set_name()
+        bksn_set_name = maya_utils.find_backward_compatible_set(self._asset.get_bksn_set_name())
         mod_output_set_name = self.get_export_set_name()
         objects = maya_utils.list_set_content(bksn_set_name) + \
                   maya_utils.list_set_content(mod_output_set_name)
         return objects
 
     def get_export_set_name(self):
-        return self.get_asset().get_mod_output_set_name()
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        return maya_utils.find_backward_compatible_set(self.get_asset().get_mod_output_set_name())
 
 
 class MayaSmoothedModFBX(MayaModAlembic):
@@ -341,7 +342,7 @@ class MayaSmoothedModFBX(MayaModAlembic):
 
 
 class MayaSubstanceFBX(MayaSmoothedModFBX):
-    TYPENAME = "SubstanceOutput"
+    TYPENAME = "ForSubstanceOutput"
     SET_SUFFIX = "_substance_output"
 
     selection_set_name = flow.Param("")

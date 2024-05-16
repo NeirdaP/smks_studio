@@ -332,7 +332,7 @@ class MayaActor(MayaProduct):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+        from third_party.smks_core.api.smks_studio import remove_all_anim_curves
         super(MayaActor, self)._apply_open_hooks()
 
         utils.remove_smooth_preview()
@@ -454,7 +454,7 @@ class MayaActor(MayaProduct):
 
     def set_shaders_color_for_meshes(self, meshes, attribute, color, force_disconnect=True):
         import maya.cmds as cmds
-        from smks_core.utils.maya.shaders import get_assigned_shaders
+        from third_party.smks_core.api.smks_studio import get_assigned_shaders
 
         shaders = set()
         for object in cmds.ls(meshes, shapes=True):
@@ -515,7 +515,8 @@ class MayaActor(MayaProduct):
         utils.unload_useless_plugins()
         self.clean_eyes()
         self.repath_textures_to_low(worker)
-        utils.clean_shape_names()
+        if self.should_reap_references():
+            utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
 
         renamed = utils.search_and_replace("_mshShape", "_msh")
@@ -523,9 +524,10 @@ class MayaActor(MayaProduct):
             worker.warning("These transforms has been renamed: {}".format(', '.join(renamed)))
 
         if isinstance(self._asset, Asset):
+            posing_output_set_name = utils.find_backward_compatible_set(self._asset.get_posing_output_set_name())
             # Remove Pose Output content
             utils.cmds.delete(utils.list_set_content(
-                self._asset.get_posing_output_set_name())
+                posing_output_set_name)
             )
         super(MayaActor, self).post_configure_scene(job, worker)
 

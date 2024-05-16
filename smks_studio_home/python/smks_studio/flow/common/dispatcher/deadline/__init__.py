@@ -180,7 +180,7 @@ class Deadline(Dispatcher):
             "ExtraInfoKeyValue1=output_folder={}\n".format(destination_path),
             "Comment={}\n".format(comment),
             "OverrideJobFailureDetection=true\n",
-            "FailureDetectionJobErrors=2\n"
+            "FailureDetectionJobErrors=40\n"
         ]
 
         for i, folder in enumerate(job_path):

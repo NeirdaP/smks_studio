@@ -113,14 +113,14 @@ class Set(EntityWithMontage):
 
     def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
+        return MayaAlembicBaked.SET_NAME
 
     def get_gpu_controller_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
-        return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
+        return MayaGPUActor.CONTROLLER_SET_NAME
 
     def get_bksn_set_name(self):
-        return "{}_BKSN".format(self.name())
+        return "BKSN"
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
@@ -247,7 +247,7 @@ class SyncFromProdTracker(ProdTrackerAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
-        self._running.set(getpass.getuser())
+        self._running.set(self.root().session().cmds.Flow.current_user()["account_name"])
 
         prod_tracker_sets = prod_tracker.get_sets()
 

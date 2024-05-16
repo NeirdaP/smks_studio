@@ -38,11 +38,6 @@ class GlobalSettings(SmksObject):
     bake_samples = flow.Param(1)
     simulation_preroll = flow.Param(101)
 
-    auto_validate_bake = flow.BoolParam(True)
-    init_filmic_colorspace = flow.BoolParam(True).ui(
-        tooltip="When this param is activated, the compositing will"
-                " be initialized with filmic colorspace")
-
     def reset(self):
         self.shots_start_frame.set(None)
         self.bake_start_frame.set(None)

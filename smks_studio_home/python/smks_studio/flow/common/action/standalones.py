@@ -349,6 +349,22 @@ class OpenSubstanceAction(EditAction):
     def _get_edited_object(self):
         return None
 
+    def run(self, button):
+        from smks_studio.utils import file
+
+        preset_path = r"Documents\Adobe\Adobe Substance 3D Painter\assets\presets\materials"
+        source_path = self.root().project().common_resources.substance_export_preset.filename.get()
+
+        if os.path.exists(source_path):
+            file_name = "{}_export_preset.spexp".format(self.root().project().name())
+            file.copy_file(
+                source_path,
+                os.path.join(file.get_user_folder(), preset_path, file_name),
+                if_exists_behavior=file.UPDATE_IF_EXISTS,
+            )
+
+        super().run(button)
+
     @classmethod
     def get_default_executable(cls, button):
         return r''

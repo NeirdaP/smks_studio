@@ -161,7 +161,7 @@ class SendAnimaticToKitsu(SmksAction):
         os.makedirs(destination, exist_ok=True)
         base_export_name = "{}_Delivery-Cut-Animatic-{}[{}x{}].".format(
             film_name,
-            getpass.getuser(),
+            self.root().session().cmds.Flow.current_user()["account_name"],
             width,
             height
         )
@@ -176,7 +176,7 @@ class SendAnimaticToKitsu(SmksAction):
 
             export_name = "{}_Delivery-Cut-Animatic-{}_{}_{}[{}x{}].{:03d}.mov".format(
                 film_name,
-                getpass.getuser(),
+                self.root().session().cmds.Flow.current_user()["account_name"],
                 sequence.name(),
                 shot.name(),
                 width,

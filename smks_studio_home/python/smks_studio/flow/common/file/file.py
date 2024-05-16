@@ -1438,11 +1438,10 @@ class File(Versionable, FileMixin):
             self.local_pulled_dependencies.touch()
             progress_visitor(100, "Updated.")
 
-    @classmethod
-    def session_uid(cls):
+    def session_uid(self):
         import platform
         return '%s@%s' % (
-            getpass.getuser(),
+            self.root().session().cmds.Flow.current_user()["account_name"],
             platform.node()
         )
 

@@ -28,7 +28,7 @@ def __main__(job_plugin, *args):
     python_env = os.environ.copy()
     python_env["PYTHONPATH"] = smks_path
     cluster_args = job_plugin.GetPluginInfoEntryWithDefault(
-        "KabaretClusterArgs", '["", "", "", ""]'
+        "KabaretClusterArgs", '["", "", "", "", "", ""]'
     )
     cluster_args = json.loads(cluster_args)
     python_env.update(dict(
