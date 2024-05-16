@@ -322,10 +322,10 @@ class NukeWriteNodesChoices(SmksMultiChoice):
 
 
 class CompVersionChoice(VersionChoice):
-    _comp = flow.Parent(3)
+    _work = flow.Parent(3)  # type: NukeWork
 
     def get_versionable(self):
-        return self._comp.script
+        return self._work.file
 
 
 class NukeLocalRenderFromNukeGUIAction(SmksAction):
@@ -335,7 +335,8 @@ class NukeLocalRenderFromNukeGUIAction(SmksAction):
     rendering if possible.
     """
 
-    _comp = flow.Parent(2)
+    _comp = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.comp.CompTask
+    _work = flow.Parent(2)  # type: smks_studio.flow.burrow.work_files.nuke.NukeWork
 
     validate_scene = flow.BoolParam(True)  # type: flow.values.BoolValue
 
@@ -358,7 +359,7 @@ class NukeLocalRenderFromNukeGUIAction(SmksAction):
         if button == self.CANCEL:
             return
 
-        script_object = self._comp.script  # type: NukeScript
+        script_object = self._work.file
 
         if nuke.root().modified():
             nuke.scriptSave()
@@ -367,10 +368,10 @@ class NukeLocalRenderFromNukeGUIAction(SmksAction):
         if script_object.can_publish()[0]:
             script_object.do_publish("Publish before rendering", self.validate_scene.get())
 
-        start, end = self._comp.get_shot().get_montage().get_range()
+        start, end = self._work.get_shot().get_scene_range()
 
         script_object.render_local(
-            self._comp.layers, self.nodes.get(), start, end, self.version.get_version()
+            self._comp, self.nodes.get(), start, end, self.version.get_version()
         )
 
 
@@ -379,7 +380,7 @@ class NukeContextTools(flow.Object):
     _task = flow.Parent(4)
 
     library = flow.Child(NukeLibraryView).ui(hidden=True)
-    open_library = flow.Child(OpenLibraryBrowserAction)
+    # open_library = flow.Child(OpenLibraryBrowserAction)
     supa_save = flow.Child(SupaSaveAction)
     read_manager = flow.Child(ShowReadManagerAction)
     local_render = flow.Child(NukeLocalRenderFromNukeGUIAction)\

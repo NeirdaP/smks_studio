@@ -8,13 +8,14 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
+from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.common.action.environment import (
     Environment, PluginEnvironment, PluginEnvironments
 )
 
 
 class CustomPluginEnvironment(PluginEnvironment):
-    plugin_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/')  # type: flow.values.Value
+    plugin_root = flow.Param('M:/fabLibrary/TD/Maya/PLUGINS/')  # type: flow.values.Value
     plugin_version = flow.Param('')  # type: flow.values.Value
     plugin_module = flow.Param('module.mll')  # type: flow.values.Value
 
@@ -100,7 +101,7 @@ class CustomPluginEnvironment(PluginEnvironment):
 
 
 class VrayEnvironment(PluginEnvironment):
-    vray_root = flow.Param('I:/bin/_OFFICIALVRAY')  # type: flow.values.Value
+    vray_root = flow.Param('')  # type: flow.values.Value
     local_vray_root = flow.Param('C:/software/_OFFICIALVRAY')  # type: flow.values.Value
     vray_version = CustomizableParam("43000")  # type: CustomizableValue
     custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')  # type: flow.values.Value
@@ -188,6 +189,125 @@ class VrayEnvironment(PluginEnvironment):
         self.local_vray_root.set(other_env.local_vray_root.get())
         self.vray_version.set(other_env.vray_version.get())
         self.custom_plugins_path.set(other_env.custom_plugins_path.get())
+
+
+class MayaUSDVersionChoiceValue(SmksChoiceValue):
+    usd_env = flow.Parent()  # type: MayaUSDEnvironment
+
+    def choices(self):
+        maya_usd_root_path = self.usd_env.get_maya_usd_root_path()
+        found_versions = []
+        if os.path.exists(maya_usd_root_path):
+            found_versions = os.listdir(maya_usd_root_path)
+        if self.get() not in found_versions:
+            found_versions.append(self.get())
+        return found_versions
+
+
+class MayaUSDEnvironment(PluginEnvironment):
+    maya_env = flow.Parent(2)  # type: MayaEnvironment
+    maya_usd_root = flow.Param(r"C:\Program Files\Autodesk\MayaUSD\Maya{}").ui(hidden=True)
+    maya_usd_version = flow.Param("", MayaUSDVersionChoiceValue)
+
+    def get_maya_usd_root_path(self):
+        maya_version = self.maya_env.get_version()
+        return self.maya_usd_root.get().format(maya_version)
+
+    def get_maya_usd_version_path(self):
+        return "{}/{}".format(self.get_maya_usd_root_path(), self.maya_usd_version.get())
+
+    def _install_plugin(self, maya_version):
+        # Remove integrated usd
+        for key, value in list(os.environ.items()):
+            if "mayausd" in value.lower():
+                if ';' in value:
+                    new_value = []
+                    for v in value.split(';'):
+                        if "mayausd" not in v.lower() and os.path.isdir(v):
+                            new_value.append(v)
+                    os.environ[key] = ';'.join(new_value)
+                else:
+                    del os.environ[key]
+
+        sys.path = [p for p in sys.path if "mayausd" not in p.lower()]
+
+        # Add our own paths back
+        self.add_environment_paths("PATH", [
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD3/bin",
+            self.get_maya_usd_version_path() + "/mayausd/USD3/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD3/plugin/usd"
+        ])
+        self.add_environment_paths("PYTHONPATH", [
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/scripts",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/python",
+            self.get_maya_usd_version_path() + "/mayausd/USD3/lib/python",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/scripts"
+        ])
+
+        self.add_environment_paths("MAYA_SCRIPT_PATH", [
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/scripts",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/scripts",
+            self.get_maya_usd_version_path() + "/mayausd/USD3/lib/python",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/python"
+        ])
+
+        self.add_environment_paths("PXR_USD_WINDOWS_DLL_PATH", [
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD3/bin",
+            self.get_maya_usd_version_path() + "/mayausd/USD3/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD3/plugin/usd"
+        ])
+
+        self.add_environment_paths("XBMLANGPATH", [
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/icons",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/icons"
+        ])
+
+        self.add_environment_paths("PXR_MTLX_STDLIB_SEARCH_PATHS", [
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/libraries",
+            self.get_maya_usd_version_path() + "/mayausd/USD3/libraries"
+        ])
+
+        self.add_environment_path(
+            "MAYA_PLUG_IN_PATH",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/plugin"
+        )
+
+        self.add_environment_path(
+            "MAYA_PLUG_IN_RESOURCE_PATH",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/resources"
+        )
+
+        self.add_environment_path(
+            "MAYAUSD_LIB_LOCATION",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib"
+        )
+
+        self.add_environment_path(
+            "MAYA_PRESET_PATH",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/presets"
+        )
+
+        self.add_environment_path(
+            "PXR_PLUGINPATH_NAME",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/usd"
+        )
+
+        self.add_environment_path(
+            "USD_LOCATION",
+            self.get_maya_usd_version_path() + "/mayausd/USD3/")
+
+    def _load_plugin(self, maya_version):
+        self.load_plugin("mayaUsdPlugin")
+
+    def status(self, editor_version):
+        maya_usd_version_path = self.get_maya_usd_version_path()
+
+        if not maya_usd_version_path or not os.path.exists(maya_usd_version_path):
+            return False, "Cannot find {}".format(maya_usd_version_path)
+
+        return True, "Ready (Directory: {})".format(maya_usd_version_path)
 
 
 class ArnoldEnvironment(PluginEnvironment):
@@ -441,7 +561,7 @@ class RenderManEnvironment(PluginEnvironment):
     """
 
     renderman_version = CustomizableParam('24.4')  # type: CustomizableValue
-    license_path = CustomizableParam(r"I:\bin\Renderman\pixar.license")
+    license_path = CustomizableParam(r"")
 
     # custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
 
@@ -604,7 +724,7 @@ class VrayNextEnvironment(VrayEnvironment):
 
 
 class BCSEnvironment(PluginEnvironment):
-    bcs_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/DPK_BCS')
+    bcs_root = flow.Param('M:/fabLibrary/TD/Maya/PLUGINS/DPK_BCS')
     bcs_version = CustomizableParam('1.3.3')
 
     def _install_plugin(self, maya_version):
@@ -651,7 +771,7 @@ class BCSEnvironment(PluginEnvironment):
 
 
 class SOuPEnvironment(PluginEnvironment):
-    soup_root = CustomizableParam('T:/TOOLZ/SCRIPT/Maya/PLUGINS/SOuP')
+    soup_root = CustomizableParam('M:/fabLibrary/TD/Maya/PLUGINS/SOuP')
     soup_version = CustomizableParam("2016")
 
     def _install_plugin(self, maya_version):
@@ -744,8 +864,8 @@ class StickerFaceEnvironment(PluginEnvironment):
 
 class GolaemEnvironment(PluginEnvironment):
     golaem_version = CustomizableParam('7.3.11')
-    golaem_root = CustomizableParam('I:/bin/Golaem/')
-    license_server = CustomizableParam('4101@SUPAFARM01')
+    golaem_root = CustomizableParam("R:/third_party/Golaem/")
+    license_server = CustomizableParam('4101@win-srv01')
 
     def get_golaem_dir(self, maya_version):
         return os.path.join(self.golaem_root.get(), self.golaem_version.get(), "Maya%s" % maya_version)
@@ -801,9 +921,9 @@ class GolaemEnvironment(PluginEnvironment):
 
 
 class YetiEnvironment(PluginEnvironment):
-    yeti_root = CustomizableParam('I:/bin/Yeti')
+    yeti_root = CustomizableParam(r"R:\third_party\Yeti")
     yeti_version = CustomizableParam("2.0.25")
-    license_server = CustomizableParam('4101@SUPAFARM01')
+    license_server = CustomizableParam('4101@win-srv01')
 
     def _install_plugin(self, maya_version):
         import tempfile
@@ -883,6 +1003,7 @@ class PluginChoices(flow.values.ChoiceValue):
         "Yeti": YetiEnvironment,
         "SOuP": SOuPEnvironment,
         "Stickerface": StickerFaceEnvironment,
+        "MayaUSD": MayaUSDEnvironment,
         "Custom": CustomPluginEnvironment
     }
 

@@ -10,7 +10,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 
 class ModAlembic(Product):
-    SET_SUFFIX = "_mod_output"
+    SET_NAME = "mod_output"
     TYPENAME = "ModOutput"
 
     export_origin = flow.Param("Maya").ui(editable=False)
@@ -77,8 +77,8 @@ class ModAlembic(Product):
     def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        bksn_set_name = self._asset.get_bksn_set_name()
-        mod_output_set_name = "{}{}".format(self.get_asset().name(), self.SET_SUFFIX)
+        bksn_set_name = maya_utils.find_backward_compatible_set(self._asset.get_bksn_set_name())
+        mod_output_set_name = maya_utils.find_backward_compatible_set(self.SET_NAME)
         objects = maya_utils.list_set_content(bksn_set_name) + \
             maya_utils.list_set_content(mod_output_set_name)
         return objects

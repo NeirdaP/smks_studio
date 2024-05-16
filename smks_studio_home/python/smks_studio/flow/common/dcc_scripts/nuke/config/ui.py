@@ -20,6 +20,7 @@ from kabaret.app.ui.gui.embedded import KabaretSession
 from kabaret.app.ui.view import ViewMixin
 
 from smks_kabaret.flow.actors import SmksFlow
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
 from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowPage
 from smks_kabaret.flow.user import UserType
@@ -32,7 +33,11 @@ _TICK_TIMER = None
 
 
 class NukeMessageBoxLogger(MessageBoxLogger):
-    pass
+
+    def message_box(self, msg, info_level, namespace, details=''):
+        if "progress:" in msg:
+            return
+        return super().message_box(msg, info_level, namespace, details)
 
 
 class FlowObjectPanel(QtWidgets.QWidget, ViewMixin):
@@ -218,6 +223,7 @@ class SmksNukeSession(KabaretSession):
         replace default ones.
         '''
         SmksFlow(self)
+        ClusterWithCredentials(self)
 
     def _on_cluster_connected(self):
         '''
@@ -313,6 +319,7 @@ class SmksNukeSession(KabaretSession):
     def tick(self):
         super().tick()
         self.main_window_manager.show_messages()
+        self.main_window_manager.show_finished_jobs()
 
     def start(self):
         global _SESSION
@@ -347,7 +354,7 @@ def _init_session():
     i = 0
     while i < 3:
         try:
-            _SESSION.cmds.Cluster.connect_from_env()
+            _SESSION.cmds.Cluster.supa_connect_from_env()
         except Exception as e:
             logging.getLogger('kabaret.smks_studio.client').debug('Error while connecting Kabaret: %r' % e)
             time.sleep(1)

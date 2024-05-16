@@ -215,9 +215,9 @@ def profiling(profile_file=None):
         import io
 
     if not profile_file:
-        profile_file = os.path.join("./.profiling", "%s_%s.log" % (getpass.getuser(), int(time.time())))
+        profile_file = os.path.join("./.profiling", "%s_%s.log" % (getpass.getuser().lower(), int(time.time())))
     elif not profile_file.endswith('.log'):
-        profile_file += "_%s_%s.log" % (getpass.getuser(), int(time.time()))
+        profile_file += "_%s_%s.log" % (getpass.getuser().lower(), int(time.time()))
 
     profile_file = os.path.abspath(profile_file)
     try:
@@ -267,5 +267,5 @@ def get_python():
     import os
     python = sys.executable
     if "python" not in python:
-        python = os.path.join(os.getenv("PYTHONDIR", "I:/bin/Python3KBR"), "python")
+        python = os.path.join(os.getenv("PYTHONDIR", r"R:\third_party\Python3KBR"), "python")
     return python

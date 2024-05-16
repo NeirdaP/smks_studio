@@ -20,7 +20,7 @@ class AvailableJsonChoice(SmksChoiceValue):
 
 
 class AvailableAovs(AvailableJsonChoice):
-    ICON = "renderman"
+    ICON = "arnold"
 
 
 class AvailableRenderLayers(AvailableJsonChoice):
@@ -28,7 +28,7 @@ class AvailableRenderLayers(AvailableJsonChoice):
 
 
 class AvailableRenderSettings(AvailableJsonChoice):
-    ICON = "renderman"
+    ICON = "arnold"
 
 
 class ImportFromJson(SmksAction):

@@ -869,7 +869,6 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
 
         job_start_callback_oid = self.get_on_render_start_callback_oid()
         job_end_callback_oid = self.get_on_render_end_callback_oid()
-
         job_ids = self._submit_job(
             dispatcher, project_name, project_tools_path, dept,
             scene_object, render_folders, settings, environment,
@@ -884,7 +883,8 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
             task_statuses = project.admin.task_statuses
 
             prod_tracker.post_task_comment(
-                render_task_id, "Submit Render from {}".format(getpass.getuser()),
+                render_task_id,
+                "Submit Render from {}".format(self.root().session().cmds.Flow.current_user()["account_name"]),
                 status=task_statuses.to_render.get()
             )
         except RuntimeError as e:

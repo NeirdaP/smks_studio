@@ -52,7 +52,7 @@ class SmksNewsFeedActor(Actor):
 
     def on_session_connected(self):
         super(SmksNewsFeedActor, self).on_session_connected()
-        cluster = self.session().get_actor('Cluster')
+        cluster = self.session().get_actor('ClusterWithCredentials')
         db = cluster.get_db()
         cluster_name = cluster.get_cluster_name()
         self._news_list_value_store = RedisValueStore(db, cluster_name, self.NAMESPACE)
@@ -733,6 +733,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                     self.adjust_media_size()
 
     def _player_update(self):
+        return  # not used for now
         if self._animation_timer.state() == QtCore.QTimeLine.Running:
             if not self.isVisible() or \
                     not self.window().isVisible() or not self.window().isActiveWindow():

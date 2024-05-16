@@ -120,6 +120,7 @@ class SplitJob(MayaLocalJob):
         sequence_blast = self._layout.get_product_of_type(MayaAnimBlastProduct)
         blast_jobs = []
 
+        # get the list of shots according to the user selection
         shots_names = set(self.split_only_shots.get())
         if shots_names:
             shots = [
@@ -138,10 +139,12 @@ class SplitJob(MayaLocalJob):
 
         utils.open_scene(layout_scene, loadNoReferences=True, messager=worker.message)
 
+        # clean the sequence manager
         for shot in (cmds.sequenceManager(listShots=True) or []):
             cmds.lockNode(shot, l=False)
             cmds.delete(shot)
 
+        # clean all objects under the TRASH transform group
         trash_objects = cmds.ls("TRASH")
         worker.message("Deleting TRASH with {} objects".format(len(trash_objects)))
         for object in trash_objects:
@@ -150,6 +153,7 @@ class SplitJob(MayaLocalJob):
 
         # utils.repath_all_with_smart_paths()
 
+        # fetch all references of the scene
         reference_namespaces = set()
         for ref in cmds.ls(rf=True):
             print(ref)
@@ -163,8 +167,18 @@ class SplitJob(MayaLocalJob):
         task_type = self.destination.get_task_type()
         previous_shot = None
 
+        # start split
         for i, shot in enumerate(shots):
+            current_state = 'Split to {}'.format(shot.name())
+            worker.set_progress((i*2) + 1, nb_steps, current_state)
+
+            def messager(message):
+                worker.set_progress((i * 2) + 1, nb_steps, '{}:\n{}'.format(current_state, message))
+
+            # get the task which will receive the split (ConfoLayout or Animation)
             destination_task = shot.get_task_of_type(task_type, create=True)
+
+            # connect shots to prod tracker
             if sequence.is_connected_to_prod_tracker():
                 try:
                     shot.connect_to_prod_tracker()
@@ -172,6 +186,7 @@ class SplitJob(MayaLocalJob):
                     import traceback
                     self.logger.debug(traceback.format_exc())
                     self.logger.warning("Cannot update shot {} in kitsu".format(shot.name()))
+
             work = destination_task.default_work()
             destination_task.inputs.add_input_from_product(product)
             first, last = shot.montage.get_range()
@@ -184,30 +199,38 @@ class SplitJob(MayaLocalJob):
             shot_name = shot.name()
             shot_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
 
-            # saying if reference namespace should be loaded or unloaded
-            # shot_reference["CM_P020"] = false --> should unload reference with namespace CM_P020
+            # saying if reference namespace should be kept or not
+            # shot_reference["CM_P020"] = false --> should remove reference with namespace CM_P020
             shot_references = dict()  # type: dict[str, bool]
 
             worker.message("Casting of {}: {}".format(shot_name, shot_casting.keys()))
             for namespace in reference_namespaces:
+                if not namespace[0:-1].endswith('_id'):
+                    shot_references[namespace] = namespace + '_id1' in shot_casting
+                    continue
+
                 # Get the sequence camera if unique camera option activated otherwise get the shot camera
                 shot_references[namespace] = namespace in shot_casting or\
                                              shot_name in namespace or \
                                              sequence_name in namespace
 
-            current_state = 'Split to {}'.format(shot.name())
-            worker.set_progress((i*2) + 1, nb_steps, current_state)
-            work.file.add_to_versioning()
-
-            def messager(message):
-                worker.set_progress((i * 2) + 1, nb_steps, '{}:\n{}'.format(current_state, message))
-
             # shot.load_shot_sounds_in_maya() Disabled until prod need sound, maybe it will need some refacto
+
+            # get the objects who are referenced in the selection set with the shot name or the sequence name
             to_keep = list(set(utils.list_set_content(shot_name) + utils.list_set_content(sequence_name)))
+            print(shot_name, sequence_name, to_keep)
+            for ref_to_keep in cmds.ls(to_keep, type="reference"):
+                try:
+                    namespace = cmds.referenceQuery(ref_to_keep, namespace=True).replace(':', '')
+                except Exception as e:  # seems opening without references block getting namespaces
+                    namespace = ref_to_keep[:-2]
+                shot_references[namespace] = True
+
             preroll = shot.montage.get_preroll() or sequence.montage.get_preroll()
             if preroll and previous_shot:
                 preroll = min(preroll, previous_shot.montage.nb_frames.get())
 
+            work.file.add_to_versioning()
             rigging_anim.split_layout(
                 layout_scene, work.file.path(), shots_start_frame, first, last,
                 shot_references, original_first, original_last,

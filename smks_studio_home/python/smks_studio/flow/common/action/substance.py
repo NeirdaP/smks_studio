@@ -19,15 +19,16 @@ class SubstanceContext(flow.Object):
 
     def install_context(self, env):
         """
-        :param smks_studio.flow.common.action.environment.Environment env:
+        :param smks_studio.flow.common.action.environment.Environment env: callback called when the context
+        has been installed
         """
         logging.getLogger("kabaret.smks_studio.substance").debug("Nothing to install")
 
     def install_plugin(self, environment, plugin_folder, parameters=None):
         """
         :param smks_studio.flow.common.action.environment.substance_env.SubstanceEnvironment environment:
-        :param str parameters: parameters to send to the plugin
-        :param dict plugin_folder: plugin folder path
+        :param dict parameters: parameters to send to the plugin.
+        :param str plugin_folder: plugin folder path.
         """
         import shutil
 
@@ -71,5 +72,21 @@ class SubstanceEdit(EditAction):
 
             context.install_context(env)
         return context
+
+    def run(self, button):
+        from smks_studio.utils import file
+
+        preset_path = r"Documents\Adobe\Adobe Substance 3D Painter\assets\presets\materials"
+        source_path = self.root().project().common_resources.substance_export_preset.filename.get()
+
+        if os.path.exists(source_path):
+            file_name = "{}_export_preset.spexp".format(self.root().project().name())
+            file.copy_file(
+                source_path,
+                os.path.join(file.get_user_folder(), preset_path, file_name),
+                if_exists_behavior=file.UPDATE_IF_EXISTS,
+            )
+
+        super().run(button)
 
 

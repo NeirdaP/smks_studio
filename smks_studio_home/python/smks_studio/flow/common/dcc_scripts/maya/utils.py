@@ -117,6 +117,14 @@ def not_undoable():
         cmds.undoInfo(stateWithoutFlush=True)
 
 
+def reset_pivots(objects):
+    for obj in objects:
+        cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
+        cmds.makeIdentity(obj, apply=True)
+        cmds.deformer(obj, type='ffd')
+        cmds.delete(obj, constructionHistory=True)
+
+
 def remove_transforms(objects):
     for object in objects:
         for attr in AXES_TRANSFORM_ATTRS:
@@ -959,6 +967,33 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
                 break
 
             cmds.delete(to_delete)
+
+
+def find_backward_compatible_set(set_name, namespace=None):
+    """
+    Output sets used to have the asset name in there names, but it's not the case anymore
+    This function makes the old set names still compatible with the new system
+    :param str set_name: set name to find
+    :param str namespace: namespace that has the set
+    :return: backward compatible set name
+    :rtype: str
+    """
+    base_set_name = set_name
+    if namespace:
+        set_name = "{}:{}".format(namespace, set_name)
+
+    if not cmds.objExists(set_name):
+        sets = cmds.ls(type="objectSet")
+        for selection_set in sets:
+            if namespace:
+                if selection_set.startswith(namespace) and selection_set.endswith(base_set_name):
+                    set_name = selection_set
+                    break
+            else:
+                if selection_set.endswith(set_name):
+                    set_name = selection_set
+                    break
+    return set_name
 
 
 def get_smks_attribute(object, max_level=-1):
@@ -2282,7 +2317,7 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
 
 
 def handle_baked_assignations(messager):
-    from smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
+    from third_party.smks_core.api.smks_studio import assign_from_baked_assignations
     assign_from_baked_assignations(None)
 
 
@@ -3076,7 +3111,7 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
-    from smks_core.utils.maya.surfacing import shading
+    from third_party.smks_core.api.smks_studio import get_shaders_from_objects, assign_shader
 
     if not messager:
         messager = print_message
@@ -3090,11 +3125,11 @@ def fix_broken_shader(messager=None):
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
 
     for my_referenced_object in cmds.ls(type='mesh'):
-        shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
+        shadingGrps = get_shaders_from_objects([my_referenced_object])
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
             try:
-                shading.assign_shader(material, [my_referenced_object])
+                assign_shader(material, [my_referenced_object])
             except Exception as e:
                 messager("\tCannot fix it ! %r" % e)
 
@@ -3615,27 +3650,34 @@ def clean_maya_covid():
 
 
 def take_snapshot(file_path):
-    frame = cmds.currentTime(q=True)
-    path = cmds.playblast(
+    frame = int(cmds.currentTime(q=True))
+
+    if "." in os.path.basename(file_path):
+        file_path = file_path.rsplit(".", 1)[0]
+
+    padding = 4
+
+    snapshot_path = cmds.playblast(
         format="image",
         filename=file_path,
         clearCache=1,
-        startTime=frame, endTime=frame,
+        startTime=frame,
+        endTime=frame,
         viewer=0,
         showOrnaments=0,
         offScreen=True,
-        fp=4,
+        framePadding=padding,
         w=910, h=512,
         percent=100,
         compression="png",
         quality=100
     )
-    basename = os.path.basename(file_path)
-    matcher = re.compile(r"{}.\w+.png".format(basename))
-    for p in os.listdir(os.path.dirname(path)):
-        if matcher.match(p):
-            return os.path.join(os.path.dirname(file_path), p)
-    raise RuntimeError("Cannot find the created blast")
+
+    snapshot_path = snapshot_path.replace('#'*padding, str(frame).zfill(padding))
+
+    if os.path.isfile(snapshot_path):
+        return snapshot_path
+    raise RuntimeError("Cannot find the created blast {}".format(snapshot_path))
 
 
 def check_histories(objects=None):

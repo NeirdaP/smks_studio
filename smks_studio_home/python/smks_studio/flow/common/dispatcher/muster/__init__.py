@@ -135,7 +135,7 @@ class MusterConfig(flow.Object):
         elif os.path.isdir(r"C:\software\muster\9.0.12"):
             install_path = r"C:\software\muster\9.0.12"
         else:
-            install_path = r'I:\bin\MUSTER9\Muster9.0.12'
+            raise RuntimeError("Cannot find Muster")
         if child_value is self.install_path:
             self.install_path.set(install_path)
         elif child_value is self.sdk_path:
@@ -148,7 +148,8 @@ class MusterConfig(flow.Object):
             super(MusterConfig, self).compute_child_value(child_value)
 
     def get_user_and_password(self):
-        return str(getpass.getuser()), str(self.password_mode.get_password())
+        return (str(self.root().session().cmds.Flow.current_user()["account_name"]),
+                str(self.password_mode.get_password()))
 
 
 class OpenMusterConsoleAction(flow.Action):
@@ -265,7 +266,7 @@ class Muster(Dispatcher):
         return self.run_mpython(jobs_paths.__file__.replace('.pyc', '.py'), ids)
 
     def dict_to_env_str(self, env):
-        IS_MUSTER9 = True  # getpass.getuser() in ('zwib', 'dee')
+        IS_MUSTER9 = True
         if not IS_MUSTER9:
             # MUSTER8:
             env_str = ','.join(['%s=%s' % (k, v) for k, v in sorted(env.items())])

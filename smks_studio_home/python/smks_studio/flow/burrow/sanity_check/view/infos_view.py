@@ -1,11 +1,12 @@
 from qtpy import QtWidgets, QtCore
 from smks_studio.flow.burrow.sanity_check.view import mutual_widgets
-from smks_studio.flow.burrow.sanity_check.view.style import (icons,
-                                                             fonts)
+from smks_studio.flow.burrow.sanity_check.view.style import (
+    icons, fonts
+)
 
-"""
-Display all the information about the selected check or category
-(output log, item's information, options, etc).
+
+"""Display all the information about the selected check or category
+(output log, item's information, etc).
 """
 
 
@@ -24,9 +25,11 @@ class InfosView(QtWidgets.QWidget):
         self.item_font = fonts.FontsGUI()
 
         self.tabs = TabModel()
-        self.tabs.setObjectName("tabs_widget")
         self.rapport = RapportTabContentModel()
+        self.rapport.setAttribute(QtCore.Qt.WA_StyledBackground)
+
         self.rapport_scroll = QtWidgets.QScrollArea()
+        self.rapport_scroll.setObjectName("rapport-scrollArea")
         self.rapport_scroll.setFocusPolicy(QtCore.Qt.NoFocus)
         self.rapport_scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
         self.rapport_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
@@ -37,9 +40,9 @@ class InfosView(QtWidgets.QWidget):
 
         self.title = TitleModel()
         self.title.setObjectName("title")
+
         self.item_description = DescriptionModel("Select a check to see its description.")
         self.item_description.setObjectName("description")
-        self.header_spacer = QtWidgets.QSpacerItem(0, 10)
 
         self.select_all_button = mutual_widgets.ButtonModel("Select All",
                                                             icon=icons.IconGUI.select_all())
@@ -68,15 +71,16 @@ class InfosView(QtWidgets.QWidget):
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.title)
         self.header_layout.addWidget(self.item_description)
-        self.header_layout.addSpacerItem(self.header_spacer)
+        self.header_layout.addSpacerItem(QtWidgets.QSpacerItem(0, 10))
 
         self.header_widget.setLayout(self.header_layout)
 
         self.footer_layout.setContentsMargins(0, 0, 0, 0)
-        self.footer_layout.addWidget(self.select_all_button)
         self.footer_layout.addWidget(self.auto_fix_button)
+        self.footer_layout.addWidget(self.select_all_button)
 
         self.footer_widget.setLayout(self.footer_layout)
+        self.footer_widget.setVisible(False)
 
         self.main_layout.setContentsMargins(0, 5, 5, 5)
         self.main_layout.addWidget(self.header_widget)
@@ -85,6 +89,7 @@ class InfosView(QtWidgets.QWidget):
 
     def select_all(self):
         import maya.cmds as cmds
+
         cmds.select(self.check.result.found_items)
 
     def selected_item(self, name):
@@ -137,13 +142,13 @@ class RapportTabContentModel(QtWidgets.QWidget):
         Select item by its name in Maya's outliner panel
         """
         import maya.cmds as cmds
+
         # Help to select with focus
         cmds.outlinerEditor('outlinerPanel1', edit=True, showSelected=True)
         cmds.select(name)
-        cmds.select(name)
 
     def clean(self):
-        while True:
+        while self.layout.count():
             child = self.layout.takeAt(0)
             if not child:
                 break
@@ -157,6 +162,7 @@ class InfosTabContentModel(QtWidgets.QTextEdit):
 
     def __init__(self, text, parent=None):
         super().__init__(parent=parent)
+
         self.setText(text)
 
 
@@ -167,13 +173,18 @@ class Link(QtWidgets.QLabel):
 
     def __init__(self, when_clicked, text, parent=None):
         super().__init__("", parent)
-        self.setText("<a href=\".\">" + text.split("|")[-1] + "</a>")
-        self.name = text
+
+        self.name = str(text)
         self._when_clicked = when_clicked
 
-    def sizeHint(self):
-        self.setSizePolicy(QtWidgets.QSizePolicy.Fixed,
-                           QtWidgets.QSizePolicy.Fixed)
+        self._build_ui()
+
+    def _build_ui(self):
+        self.setText("<a href=\".\">" + self.name.split("|")[-1] + "</a>")
+        self.setSizePolicy(
+            QtWidgets.QSizePolicy.Fixed,
+            QtWidgets.QSizePolicy.Fixed
+        )
 
     def mouseReleaseEvent(self, event):
         """

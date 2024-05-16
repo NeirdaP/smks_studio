@@ -73,7 +73,7 @@ class ReversionSystem(VersioningSystem):
 
     def __init__(self, parent, name):
         super(ReversionSystem, self).__init__(parent, name)
-        self._rvs_client = reversion3.client.Client(user=getpass.getuser())
+        self._rvs_client = reversion3.client.Client(user=self.root().session().cmds.Flow.current_user()["account_name"])
         self.file = ''
 
     def get_client(self, file):
@@ -94,18 +94,8 @@ class ReversionSystem(VersioningSystem):
         return os.path.exists(os.path.join(work_path, '[REVERSION_ROOT]'))
 
     def get_smks_studio_path(self, linux):
-        import smks_studio
-        path = os.path.abspath(os.path.dirname(os.path.dirname(smks_studio.__file__)))
-        network_path = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-        if os.path.exists(network_path):
-            path = network_path
-        if linux:
-            path = path.replace('\\', '/')
-            if path.startswith('X:'):
-                path = path.replace('X:', '/data/SMKS_DEV')
-            else:
-                path = path.replace('P:', '/data/SMKS_SITE/WORKING')
-        return path
+        self.logger.warning("This method (get_smks_studio_path()) is obsolete")
+        return None
 
     def get_mount_command(self):
         # commands for reversion3 are different:
@@ -166,7 +156,7 @@ class ReversionSystem(VersioningSystem):
     def get_locker(self, file):
         rvs = self.get_client(file)
         locker = rvs.get_locker()
-        return locker, locker == getpass.getuser()
+        return locker, locker == self.root().session().cmds.Flow.current_user()["account_name"]
 
     def can_edit(self, file):
         """

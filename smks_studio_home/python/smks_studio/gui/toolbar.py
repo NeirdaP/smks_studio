@@ -34,7 +34,7 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK_DOC = "https://sites.google.com/supamonks.com/workflows/accueil"
     SUPA_DISCORD = "https://discord.gg/armdDJP"
     SUPAMONKS_LETTER = "https://sites.google.com/supamonks.com/supanewsletter/accueil"
-    SUPA_TICKET_SUPPORT = "https://www.notion.so/supamonks/Tickets-page-d85b23a15c9947feacf4206ab2eca4d5"
+    SUPA_TICKET_SUPPORT = "https://www.notion.so/supamonks/Cr-ation-Ticket-a765b064ffc341fb9cd945991a069938"
     SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
 
     def __init__(self, session, view_id=None, hidden=False, area=None):
@@ -102,15 +102,6 @@ class SmksSessionToolBar(SessionToolBar):
         self.icon_lbl.setProperty("image", True)
         self.insertWidget(actions[0], self.icon_lbl)
         self.update_user_picture()
-        label = '<h3>%s</h3>' % getpass.getuser()
-        self.user_label.setText(label)
-
-        # Session information
-        label = '<h5>%s [%s]</h5>' % (
-            self.session.session_name(),
-            self.session.cmds.Cluster.get_cluster_name(),
-        )
-        self.session_id_label.setText(label)
 
         sep_action = self.insertSeparator(actions[4])
         for button in self.buttons:
@@ -131,6 +122,19 @@ class SmksSessionToolBar(SessionToolBar):
         if message_handler_actor and type(self.volume_slider) != QtWidgets.QSlider:
             message_handler_actor.set_volume(self.volume_slider.value())
             message_handler_actor.set_mute_value(self.mute_btn.is_sound_muted)
+
+    def update_user_label(self):
+        current_user = self.session.cmds.Flow.current_user()
+        user_name = current_user.get("full_name")
+        label = "<h3>{}</h3>".format(user_name)
+        self.user_label.setText(label)
+
+        # Session information
+        label = '<h5>%s [%s]</h5>' % (
+            self.session.session_name(),
+            self.session.cmds.Cluster.get_cluster_name(),
+        )
+        self.session_id_label.setText(label)
 
     def resizeEvent(self, event):
         size = event.size().height() * 0.8
@@ -229,15 +233,14 @@ class SmksSessionToolBar(SessionToolBar):
         self.load_settings_action.setText("Load Settings...")
         self.reset_settings_action.setText("Reset Settings")
 
-        if getpass.getuser() in ("firegreen", "steev", "abouchafra", "rbandet"):
-            self.menu.addAction(self.show_color_dialog_action)
-            self.menu.addAction(self.change_profile_action)
-            self.menu.addAction(self.change_style_action)
-            self.menu.addAction(self.change_css_action)
-            self.menu.addAction(self.change_font_action)
-            self.menu.addAction(self.save_settings_action)
-            self.menu.addAction(self.load_settings_action)
-            self.menu.addAction(self.reset_settings_action)
+        self.menu.addAction(self.show_color_dialog_action)
+        self.menu.addAction(self.change_profile_action)
+        self.menu.addAction(self.change_style_action)
+        self.menu.addAction(self.change_css_action)
+        self.menu.addAction(self.change_font_action)
+        self.menu.addAction(self.save_settings_action)
+        self.menu.addAction(self.load_settings_action)
+        self.menu.addAction(self.reset_settings_action)
 
         self.show_color_dialog_action.triggered.connect(self.show_color_dialog)
         self.change_profile_action.triggered.connect(self.change_profile)
@@ -338,88 +341,6 @@ class SmksSessionToolBar(SessionToolBar):
         clipboard.clear()
         clipboard.setText(text)
         return clipboard
-
-    def user_licence_dialog(self):
-        """
-        Initialization of user's licence windows that permit to copyclipboard logging licences informations
-        :return:
-        """
-        from qtpy.QtWidgets import QDialog, QGridLayout, QGroupBox
-        from qtpy.QtCore import Qt
-        global_settings = self.session.cmds.Flow.get_global_settings()
-
-        dialog = QDialog(self.parentWidget())
-
-        dialog.setWindowTitle("User's licence")
-        dialog.setFixedSize(370, 140)
-
-        global_layout = QGridLayout()
-
-        maya_group = QGroupBox("Maya")
-        maya_layout = QGridLayout()
-
-        #Login Label
-        login_lbl = QLabel()
-        login_lbl.setText("<b>Login </b>")
-
-        #Password Label
-        password_lbl = QLabel()
-        password_lbl.setText("<b>Password </b>")
-
-        # Maya Account Label
-        lbl_maya_licence = QLabel()
-        maya_login = global_settings.get("maya_license_info")[1]
-        lbl_maya_licence.setText("<i>"+maya_login+"</i>")
-        #   Make it Selectable
-        lbl_maya_licence.setTextInteractionFlags(
-            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
-        )
-
-        # Maya Password Label
-        lbl_maya_password = QLabel()
-        maya_password = global_settings.get("maya_license_info")[3]
-        lbl_maya_password.setText("<i>"+maya_password+"</i>")
-        #   Make it Selectable
-        lbl_maya_password.setTextInteractionFlags(
-            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
-        )
-
-        clipboard_icon = resources.get_icon(('icons.gui', 'copy_clipboard'))
-
-        # Copy Clipboard Maya Licence Account Button
-        btn_clipboard_maya_licence_account = QPushButton()
-        btn_clipboard_maya_licence_account.setIcon(clipboard_icon)
-        btn_clipboard_maya_licence_account.setToolTip("Copy to clipboard")
-        btn_clipboard_maya_licence_account.setCursor(QCursor(Qt.PointingHandCursor))
-        btn_clipboard_maya_licence_account.clicked.connect(lambda: self.copy_to_clipboard(maya_login))
-        btn_clipboard_maya_licence_account.setMinimumSize(25, 30)
-
-        # Copy Clipboard Maya Licence Password Button
-        btn_clipboard_maya_password = QPushButton()
-        btn_clipboard_maya_password.setIcon(clipboard_icon)
-        btn_clipboard_maya_password.setToolTip("Copy to clipboard")
-        btn_clipboard_maya_password.setCursor(QCursor(Qt.PointingHandCursor))
-        btn_clipboard_maya_password.clicked.connect(lambda: self.copy_to_clipboard(maya_password))
-        btn_clipboard_maya_licence_account.setMinimumSize(25, 30)
-
-        # Placement in the layout
-
-        # First line from left to right
-        maya_layout.addWidget(login_lbl, 0, 0)
-        maya_layout.addWidget(lbl_maya_licence, 0, 1)
-        maya_layout.addWidget(btn_clipboard_maya_licence_account, 0, 2)
-
-        # Second line from left to right
-        maya_layout.addWidget(password_lbl, 1, 0)
-        maya_layout.addWidget(lbl_maya_password, 1, 1)
-        maya_layout.addWidget(btn_clipboard_maya_password, 1, 2)
-
-        maya_group.setLayout(maya_layout)
-
-        global_layout.addWidget(maya_group)
-        dialog.setLayout(global_layout)
-
-        dialog.exec_()
 
     def change_user_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QMessageBox
@@ -536,7 +457,7 @@ class SmksSessionToolBar(SessionToolBar):
             return
         self.session.publish(message=json.dumps(dict(
             user=destination_line_edit.text(),
-            content="%s send:\n\n%s" % (getpass.getuser(), message_text.toPlainText())
+            content="%s send:\n\n%s" % (self.session.cmds.Flow.current_user()["account_name"], message_text.toPlainText())
         )))
 
     def open_launcher(self):

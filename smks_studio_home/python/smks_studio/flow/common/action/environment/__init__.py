@@ -3,7 +3,7 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import VirtualChild, SmksAction
+from smks_kabaret.flow import VirtualChild, SmksAction, SmksObject
 from smks_kabaret.values.user_value import CustomizableParam
 
 
@@ -130,6 +130,11 @@ class PluginEnvironment(flow.Object):
             os.environ[key] = value
 
     @staticmethod
+    def add_environment_paths(key, values):
+        for value in values:
+            PluginEnvironment.add_environment_path(key, value)
+
+    @staticmethod
     def load_plugin(plugin_file):
         import maya.utils
 
@@ -210,7 +215,7 @@ class PluginEnvironments(flow.Map):
         return object_type
 
 
-class Environment(flow.Object):
+class Environment(SmksObject):
     DEFAULT_VERSION = ""
     DEFAULT_INSTALL_PATH = ""
 
@@ -240,9 +245,9 @@ class Environment(flow.Object):
             environ[key] = value
 
     def get_user_overrides(self):
-        import getpass
-        if self._users_override.has_key(getpass.getuser()):
-            return self._users_override.get_key(getpass.getuser())
+        current_user = self.root().session().cmds.Flow.current_user()["account_name"]
+        if self._users_override.has_key(current_user):
+            return self._users_override.get_key(current_user)
         return dict()
 
     def compute_child_value(self, child_value):
@@ -252,8 +257,6 @@ class Environment(flow.Object):
             super(Environment, self).compute_child_value(child_value)
 
     def child_value_changed(self, child_value):
-        import getpass
-
         if child_value is self.user_override:
             current_user_override = self.get_user_overrides()
             changed = False
@@ -262,7 +265,10 @@ class Environment(flow.Object):
                     current_user_override[key] = value
                     changed = True
             if changed:
-                self._users_override.set_key(getpass.getuser(), current_user_override)
+                self._users_override.set_key(
+                    self.root().session().cmds.Flow.current_user()["account_name"],
+                    current_user_override
+                )
                 self.touch()
 
     def get_value(self, param):
@@ -280,7 +286,12 @@ class Environment(flow.Object):
         raise NotImplementedError()
 
     def get_install_paths(self):
-        install_disks = ["C:\\software", "D:\\", "C:\\", "C:\\Program Files", "E:\\", "I:\\bin"]
+        install_disks = ["C:\\software", "D:\\", "C:\\", "E:\\", "R:\\third_party", "I:\\bin"]
+        if os.environ.get("PROGRAMFILES"):
+            install_disks = [
+                os.environ.get("PROGRAMFILES", ""), os.environ.get("PROGRAMFILES(x86)", "")
+            ] + install_disks
+
         paths = []
         version = str(self.get_value(self.version))
         for disk in install_disks:
@@ -314,23 +325,32 @@ class Environment(flow.Object):
 
     def find_install_path(self):
         import glob
-        logger = logging.getLogger('kabaret.smks_studio')
         install_path = None
+        not_found = []
+
         for path in self.get_install_paths():
             path = os.path.join(path, self.executable_name())
             found = glob.glob(path)
             if found:
                 install_path = found[0]
                 break
+            not_found.append(path)
+
         for path in self.get_install_paths():
             found = glob.glob(path)
             if found:
                 install_path = found[0]
                 break
+            not_found.append(path)
 
         if install_path is None:
             if self.DEFAULT_INSTALL_PATH:
                 return self.DEFAULT_INSTALL_PATH
+            self.logger.debug(
+                "{} not found, list of search path:\n - {}".format(
+                    self.executable_name(), "\n - ".join(not_found)
+                )
+            )
             raise RuntimeError('The application %s is not installed, '
                                '<b>Please Contact the IT department</b>' % self.executable_name())
         return install_path
@@ -344,19 +364,21 @@ class Environment(flow.Object):
 
     def find_exe(self):
         exe = os.path.join(self.find_install_path(), self.executable_name())
+        errors = []
         try:
             self.check_executable(exe)
-        except Exception:
-            pass
+        except Exception as e:
+            errors.append(e)
         else:
             return exe
         exe = os.path.join(self.find_install_path(), 'bin', self.executable_name())
         try:
             self.check_executable(exe)
-        except Exception:
-            pass
+        except Exception as e:
+            errors.append(e)
         else:
             return exe
+        self.logger.debug(errors)
         raise RuntimeError(
             'The application {} (version: {}) is not installed, '
             '<b>Please Contact the IT department</b>'.format(
@@ -593,7 +615,10 @@ class AbstractEnvironment(object):
         raise NotImplementedError()
 
     def get_install_paths(self):
-        install_disks = ["C:\\software", "D:\\", "C:\\", "C:\\Program Files", "E:\\", "I:\\bin"]
+        install_disks = [
+            "C:\\software", "D:\\", "C:\\",
+            "C:\\Program Files", "E:\\", "I:\\bin", "R:\\third_party"
+        ]
         mayas = []
         version = self.version
         install_folder_name = self.install_folder_name()

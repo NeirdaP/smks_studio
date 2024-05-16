@@ -29,21 +29,21 @@ def __main__(job_plugin, *args):
     python_env = os.environ.copy()
     python_env["PYTHONPATH"] = smks_path
     cluster_args = job_plugin.GetPluginInfoEntryWithDefault(
-        "KabaretClusterArgs", '["", "", "", ""]'
+        "KabaretClusterArgs", '["", "", "", "", "", ""]'
     )
     cluster_args = json.loads(cluster_args)
-
     python_env.update(dict(
         KABARET_HOST=cluster_args[0],
         KABARET_PORT=cluster_args[1],
         KABARET_CLUSTER_NAME=cluster_args[2],
         KABARET_DB=cluster_args[3],
-        KABARET_PASS=cluster_args[4] if len(cluster_args) > 4 else "",
+        KABARET_USERNAME=cluster_args[4] if len(cluster_args) > 4 else "",
+        KABARET_PASS=cluster_args[5] if len(cluster_args) > 5 else "",
     ))
 
     python_dir = os.getenv("PYTHON3DIR", "C:/software/Python3KBR")
     if not os.path.isdir(python_dir):
-        python_dir = "I:/bin/Python3KBR"
+        python_dir = r"R:\third_party\Python3KBR"
 
     args = [
         "{}/{}".format(python_dir, "python"), "-m",

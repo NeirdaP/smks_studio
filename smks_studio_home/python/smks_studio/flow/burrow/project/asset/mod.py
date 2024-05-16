@@ -15,8 +15,8 @@ from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import (
     AddToModOutputAction, RemoveFromModOutputAction,
-    AddSubstanceOutputAction, ShapeRenamer, RemoveFromSetAction, AddToSelectionSetAction,
-    ExportToPainterAction
+    AddSubstanceOutputAction, ShapeRenamer,
+    AddToModFacialOutputAction, RemoveFromModFacialOutputAction
 )
 
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, \
@@ -281,19 +281,21 @@ class ModInputs(AssetInputs):
 
 class MayaModAlembic(MayaAlembicBaked):
     TYPENAME = "ModOutput"
-    SET_SUFFIX = "_mod_output"
+    SET_NAME = "mod_output"
+    SMOOTH_ATTR = "subdivision_level"
 
     def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        bksn_set_name = self._asset.get_bksn_set_name()
+        bksn_set_name = maya_utils.find_backward_compatible_set(self._asset.get_bksn_set_name())
         mod_output_set_name = self.get_export_set_name()
         objects = maya_utils.list_set_content(bksn_set_name) + \
                   maya_utils.list_set_content(mod_output_set_name)
         return objects
 
     def get_export_set_name(self):
-        return self.get_asset().get_mod_output_set_name()
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        return maya_utils.find_backward_compatible_set(self.get_asset().get_mod_output_set_name())
 
 
 class MayaSmoothedModFBX(MayaModAlembic):
@@ -313,9 +315,13 @@ class MayaSmoothedModFBX(MayaModAlembic):
         try:
             smooth = maya_utils.cmds.getAttr(smooth_plug)
         except ValueError:
-            smooth = 1
+            smooth = 0
+
+        if not smooth:
+            return
 
         for obj in maya_utils.filter_objects(self.get_objects_to_export(), object_types=["mesh"]):
+
             maya_utils.cmds.polySmooth(
                 obj, mth=0, sdt=2, ovb=1, ofb=3, ofc=0, ost=0, ocr=0, dv=smooth, bnr=1,
                 c=1, kb=1, ksb=1, khe=1, kt=1, kmb=1, suv=1, peh=0, sl=1, dpe=1,
@@ -336,7 +342,7 @@ class MayaSmoothedModFBX(MayaModAlembic):
 
 
 class MayaSubstanceFBX(MayaSmoothedModFBX):
-    TYPENAME = "SubstanceOutput"
+    TYPENAME = "ForSubstanceOutput"
     SET_SUFFIX = "_substance_output"
 
     selection_set_name = flow.Param("")
@@ -403,12 +409,13 @@ class ExportSubstanceOutputsAction(SmksAction):
 
 
 class MayaModContext(MayaWorkContext):
-    export_to_painter = flow.Child(ExportToPainterAction)
 
     with flow.group("Outputs"):
         add_to_mod_output = flow.Child(AddToModOutputAction)
         remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
         add_to_posing_output = flow.Child(AddToPosingOutputAction)
+        add_to_mod_facial_output = flow.Child(AddToModFacialOutputAction)
+        remove_from_mod_facial_output = flow.Child(RemoveFromModFacialOutputAction)
         remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
         add_substance_output = flow.Child(AddSubstanceOutputAction)
         export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
@@ -474,7 +481,7 @@ class MayaModWork(MayaWork):
         """
         Return optional set name for Mod
         """
-        return []#self.asset.get_substance_output_set_name()
+        return []  # self.asset.get_substance_output_set_name()
 
     def posing_sets(self):
         return [self.asset.get_posing_output_set_name()]

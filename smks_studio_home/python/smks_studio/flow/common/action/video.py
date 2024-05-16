@@ -102,7 +102,7 @@ class PDPlayer(_Player):
     LABEL = EDITOR_NAME
 
     EXES = (
-        r'I:/bin/Pdplayer/pdplayer.exe',
+        r'R:\third_party\Pdplayer\pdplayer.exe',
     )
 
 
@@ -335,6 +335,9 @@ class AddExportPresetConnectAction(flow.ConnectAction):
 
 
 class ConversionPresets(flow.Map):
+
+    ICON = "sequence"
+
     add_preset = flow.Child(AddExportPresetAction)
     _add_preset = flow.Child(AddExportPresetConnectAction)
 
@@ -373,7 +376,7 @@ class ConvertVideo(object):
 
     @classmethod
     def executable(cls):
-        return r"I:\bin\ffmpeg\current\bin\ffmpeg.exe"
+        return r"R:\third_party\ffmpeg\current\bin\ffmpeg.exe"
 
     @classmethod
     def is_valid_video(cls, file):
@@ -912,7 +915,7 @@ class ConvertVideo(object):
             video_output_name = "[vid]"
             if filter_complex:
                 filter_complex += ";"
-            filter_complex = supa_burnin + video_output_name
+            filter_complex += supa_burnin + video_output_name
 
         if filter_complex:
             maps += ['-filter_complex', filter_complex]
@@ -1048,7 +1051,7 @@ class ConvertVideo(object):
             sequence_duration = sequence.get("duration", 1)
             end = start + sequence_duration
 
-            args += ['-t', str(sequence_duration / frame_rate)]
+            args += ['-t', str(duration / frame_rate)]
 
             args += ['-f', 'image2']
             if frame_rate:
@@ -1368,6 +1371,7 @@ class ConvertVideo(object):
                     to_convert[file_pattern].append(file)
 
             count = 0
+            success = True
             for file_pattern, files in to_convert.items():
                 logger.info("Converting color {}:{} -> {}...\nprogress:{}".format(
                     os.path.basename(file_pattern),
@@ -1378,8 +1382,11 @@ class ConvertVideo(object):
                 try:
                     ImageConverter.convert_color(
                         file_pattern, file_pattern + '.png', input_color, "Output - sRGB",
-                        frames=(sequence["sequence_start"], sequence["sequence_start"] + sequence["duration"] - 1)
+                        frames=(sequence["sequence_start"], sequence["sequence_start"] + sequence["duration"])
                     )
+                except ValueError as e:
+                    success = False
+                    break
                 except RuntimeError as e:
                     LOGGER.warning("Cannot convert multi frames: {}".format(e))
                     for file in files:
@@ -1393,13 +1400,12 @@ class ConvertVideo(object):
                             try:
                                 ImageConverter.convert_image(file, file + '.png')
                             except RuntimeError as e:  # not a good image
-                                LOGGER.debug(e)
-                                os.remove(file)
-                                sequence["duration"] = count
+                                success = False
                                 break
                         count += 1
 
-            sequence['path'] = os.path.basename(sequence['path']) + '.png'
+            if success:
+                sequence['path'] = os.path.basename(sequence['path']) + '.png'
 
         count = len(sounds)
         for i, sound in enumerate(sounds):

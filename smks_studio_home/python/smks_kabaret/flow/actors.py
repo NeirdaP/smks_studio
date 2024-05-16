@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 import threading
+import redis
 import time
 
 from kabaret import flow
@@ -17,11 +18,13 @@ from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, \
     ProjectStatusChoiceValue
+from kabaret.app.actors.cluster import ClusterCmds
 from kabaret.app.actors.flow.utils import import_object
 from kabaret.flow import MemoryValueStore
 from kabaret.flow.object import Root
 from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
+from kabaret.app.actors.cluster import Connect
 from six import text_type as unicode
 
 from .user import Users, User
@@ -37,7 +40,6 @@ class SmksFlowCmds(FlowCmds):
 
     ```python
     global_settings = self.root().session().cmds.Flow.get_global_settings()
-    maya_license_info = global_settings.get("maya_license_info")
     ```
 
     While the commands are planned for working in separated front and back, the
@@ -208,7 +210,7 @@ class Run_Action(Cmd):
 
     ANALYTICS_DATA = None  # type: dict[str, dict[str, int|dict]]
     ANALYTICS_DATA_FILE = None
-    ANALYTICS_FOLDER = r"P:\SYSTEM\NEW_K_Analytics"
+    ANALYTICS_FOLDER = r""  # TODO: put a new folder for analytics
 
     @classmethod
     def init_analytics(cls):
@@ -226,6 +228,8 @@ class Run_Action(Cmd):
         """
         save analytics data to store the data collect
         """
+        if not cls.ANALYTICS_FOLDER:
+            return
         if not os.path.isdir(cls.ANALYTICS_FOLDER):
             os.makedirs(cls.ANALYTICS_FOLDER)
         if cls.ANALYTICS_DATA_FILE:
@@ -278,7 +282,6 @@ class Run_Action(Cmd):
         traceback.print_exc()
 
     def _execute(self):
-        import getpass
         import sys
         import traceback
         import time
@@ -294,7 +297,7 @@ class Run_Action(Cmd):
         current_time = int(time.time() * 10)
         if isinstance(self.ANALYTICS_DATA[action_name]["usages"], dict):  # retro compatibility
             self.ANALYTICS_DATA[action_name]["usages"][current_time] = [
-                o.oid(), getpass.getuser(), "button" if is_button else "script",
+                o.oid(), self._cmds.current_user()["account_name"], "button" if is_button else "script",
                 "No error", os.path.basename(sys.executable)
             ]
 
@@ -419,11 +422,9 @@ class UsersRoot(Root):
         self._session = None
 
     def current_user(self):
-        if self.users.current_user.name() != getpass.getuser():
-            self.users.reset_current_user()
         return self.users.current_user
 
-    def find_user(self, login='', email='', full_name=''):
+    def find_user(self, login="", email="", full_name=""):
         """
         :param login:
         :param email:
@@ -432,13 +433,13 @@ class UsersRoot(Root):
         """
         if login:
             try:
-                return self.users.get_mapped(login)
+                return self.users.get_mapped(login.replace(".", "_"))
             except flow.MappedNameError:
                 pass
         for user in self.users.mapped_items():
-            if email and email == user._email.get():
+            if email and email == user.get_email():
                 return user
-            if full_name and full_name == user._full_name.get():
+            if full_name and full_name == user.get_full_name():
                 return user
         return None
 
@@ -785,7 +786,7 @@ class SwitchDisplayAction(flow.Action):
         from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
-        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(
+        return current_user.type.get_level() >= UserType.get_level_of(
             UserType.PROD)
 
     def needs_dialog(self):
@@ -829,7 +830,7 @@ class SmksHome(flow.Object):
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
     go_to_workspace = flow.Child(GoToCurrentUser)
 
-    welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
+    welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser().lower())
     projects = flow.Child(SmksProjectMap).ui(expanded=True)  # type: SmksProjectMap
     home_settings = flow.Child(HomeSettings)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
@@ -845,7 +846,7 @@ class SmksHome(flow.Object):
         from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
-        ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
+        ui['editable'] = UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(UserType.LEAD_ARTIST)
         if self.use_custom_page.get():
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
@@ -862,7 +863,6 @@ class FlowSettings(flow.Object):
     """
     Cross-projects settings, when fetching settings with FlowSettings.as_dict,
     you can find:
-     * maya_license_info: the maya licence info of the current session
      * project_folder_template: path of the project folder template we can be used
      to initialize a project
     """
@@ -870,16 +870,13 @@ class FlowSettings(flow.Object):
     _maya_licenses = flow.HashParam()
     _licenses_sheet_last_update = flow.Param(0)
 
-    maya_licenses_sheet = flow.Param(r"P:\SYSTEM\MayaLicWorkstation.csv")
-    project_folder_template = flow.Param(r"I:\PIPE\[KABARET_PROJECT_TEMPLATE]")
+    project_folder_template = flow.Param(r"L:\[KABARET_PROJECT_TEMPLATE]")
 
     def __init__(self, parent, name):
         super(FlowSettings, self).__init__(parent, name)
-        self.refresh_licenses_credentials()
 
     def as_dict(self):
         return dict(
-            maya_license_info=self.get_maya_license_info(),
             project_folder_template=self.project_folder_template.get()
         )
 
@@ -893,29 +890,13 @@ class FlowSettings(flow.Object):
         import csv
 
         from smks_studio.utils.file import file_modification_date
-
-        licenses_path = self.maya_licenses_sheet.get()
-        if licenses_path and os.path.isfile(licenses_path):
-            modif_date = file_modification_date(licenses_path)
-            if modif_date <= self._licenses_sheet_last_update.get():
-                return
-            self._licenses_sheet_last_update.set(time.time())
-            with open(licenses_path, 'r') as csvfile:
-                csv_reader = csv.reader(csvfile, delimiter=':')
-                for row in csv_reader:
-                    self._maya_licenses.set_key(row[0].lower(), row[1:])
-            logging.getLogger('kabaret.smks_studio.sequence').debug(
-                "CSV imported from %r" % licenses_path)
+        logging.getLogger("kabaret.smks_studio.actors").debug("refresh_licenses_credentials() is deprecated")
 
     def get_maya_license_info(self):
         """
         get the current session credential for Maya
         """
-        hostname = os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME")
-        try:
-            return self._maya_licenses.get_key(hostname.lower())
-        except (ValueError, KeyError):
-            return ""
+        return ""
 
 
 class SettingsRoot(Root):
@@ -926,9 +907,99 @@ class SettingsRoot(Root):
         from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
-        ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
+        ui['editable'] = current_user.type.get() >= UserType.get_level_of(UserType.LEAD_ARTIST)
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
+
+
+@ClusterCmds.cmd
+class Supa_Connect_From_Env(Cmd):
+    '''
+    Will connect using the env var values.
+    '''
+
+    def _decode(self):
+        pass
+
+    def _execute(self):
+        actor = self.actor()
+        actor.log('Connecting From Env...')
+        try:
+            host = os.environ["KABARET_HOST"]
+            port = os.environ["KABARET_PORT"]
+            cluster_name = os.environ["KABARET_CLUSTER_NAME"]
+            db_index = os.environ["KABARET_DB"]
+            username = os.environ.get("KABARET_USERNAME")
+            password = os.environ.get("KABARET_PASS")
+
+        except (KeyError, ValueError) as err:
+            raise Exception(
+                'Could not auto_connect the session (env value error): %s' % (err,))
+        else:
+            actor.log(" => Env Connection: {} port: {}, index: {}, username: {}, password: {}".format(
+                host, port, db_index, username, password
+            ))
+
+        actor.host = host
+        actor.port = port
+        actor.db_index = db_index
+        actor.username = username
+        actor.password = password
+
+        # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
+        actor.set_db(
+            redis.StrictRedis(
+                host=host,
+                port=port,
+                db=db_index,
+                username=username,
+                password=password,
+                decode_responses=True,
+            ),
+            cluster_name
+        )
+
+@ClusterCmds.cmd
+class SmksConnect(Connect):
+
+    def _decode(self, host, port, cluster_name, db_index, username=None, password=None):
+        super()._decode(host, port, cluster_name, db_index, password)
+        self.username = username or ""
+
+    def _execute(self):
+        actor = self.actor()
+        actor.log('Connecting to %s port:%r, index:%r' %
+                  (self.host, self.port, self.db_index))
+
+        actor.host = self.host
+        actor.port = self.port
+        actor.db_index = self.db_index
+        actor.username = self.username or ""
+        actor.password = self.password or ""
+
+        # We add those to environment so that subprocesses' session can use connect_from_env():
+        os.environ.update(dict(
+            KABARET_HOST=self.host,
+            KABARET_PORT=self.port,
+            KABARET_CLUSTER_NAME=self.cluster_name,
+            KABARET_DB=self.db_index,
+            KABARET_USERNAME=self.username or "",
+            KABARET_PASS=self.password or "",
+        ))
+        print(type(self.username))
+        print(self.password)
+        # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
+        actor.set_db(
+            redis.StrictRedis(
+                host=self.host,
+                port=self.port,
+                db=self.db_index,
+                username=self.username,
+                password=self.password,
+                decode_responses=True,
+            ),
+            self.cluster_name
+        )
 
 
 class SmksFlow(Flow):
@@ -1069,7 +1140,7 @@ class SmksFlow(Flow):
             ret.append((
                 user.oid(),
                 dict(
-                    name=user._full_name.get(),
+                    name=user.get_full_name(),
                     picture=user.picture(),
                     type=user.type.get(),
                 )
@@ -1258,10 +1329,6 @@ class MessageHandlerActor(Actor):
                 return
 
         user = data['user']
-        try:
-            current_user = self.session().cmds.Flow.current_user()
-        except AttributeError:
-            current_user = None
 
         namespace = data.get('namespace')
         if namespace:
@@ -1281,33 +1348,12 @@ class MessageHandlerActor(Actor):
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
 
-        # Sound
-        # TODO: should be a logging handler ?
-        run_sound = (
-            JobStatusSoundPlayer
-            and data.get('user') == current_user.get('name')
-            and "python" in sys.executable
-            and not self.get_is_sound_muted()
-        )
-        if run_sound:
-            media = JobStatusSoundPlayer(
-                parent=QCoreApplication.instance(), toolbar=self.session().tool_bar
-            )
-            if data.get('type', 'info').lower() == 'error':
-                media.play_error()
-
-            elif data.get('type', 'info').startswith('warn'):
-                media.play_warning()
-
-            elif 'DONE' in data.get('content'):
-                media.play_valid()
-
-        for dst in user.split(';'):
-            if current_user and ':' in dst:
-                key, value = dst.split(':', 1)
+        for destination_user in user.split(';'):
+            if current_user and ':' in destination_user:
+                key, value = destination_user.split(':', 1)
                 if current_user.get(key) == value:
                     log(data['content'], extra=dict(details=details))
-            elif dst == '*' or getpass.getuser() == dst:
+            elif destination_user == '*' or current_user["account_name"] == destination_user:
                 log(data['content'], extra=dict(details=details))
 
     def mute_sound(self):
@@ -1332,6 +1378,134 @@ class MessageHandlerActor(Actor):
         self.log('Subcribing to flow_touched messages.')
         self.touch_unsubscribe = self.session().channels_subscribe(
             message=self._on_message
+        )
+
+    def die(self):
+        if self.touch_unsubscribe is not None:
+            self.touch_unsubscribe()
+
+
+class JobHandlerActor(Actor):
+
+    """
+    Actor handling jobs
+    """
+    def __init__(self, session):
+
+        try:
+            from qtpy.QtCore import QCoreApplication
+            from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+        except ImportError:
+            QCoreApplication = None
+            JobStatusSoundPlayer = None
+
+        super(JobHandlerActor, self).__init__(session)
+        self.touch_unsubscribe = None
+        self.logger = logging.getLogger('kabaret.smks_studio.messenger')
+        self.is_sound_muted = False
+        self.sound_volume = 25
+
+        # Initialize QMediaPlayer when kabaret starts, to avoid lag when first sound is played
+
+        if JobStatusSoundPlayer:
+            startup_sound = JobStatusSoundPlayer(
+                parent=QCoreApplication.instance()
+            )
+            startup_sound.initialize_sound()
+
+    def _create_cmds(self):
+        pass
+
+    def _on_job_finished(self, packet):
+        import json
+        try:
+            from qtpy.QtCore import QCoreApplication
+            from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+        except ImportError:
+            QCoreApplication = None
+            JobStatusSoundPlayer = None
+        main_window = self.session().main_window_manager
+        data = json.loads(packet["data"])
+        if "user" not in data:
+            self.logger.debug("Cannot handle data %r" % data)
+            return
+
+        origin_pid = data.get("origin_pid", 0)
+        if origin_pid and "python" not in sys.executable:
+            # handle message in DCC only if this is the original process
+            if origin_pid != os.getpid():  # or not pid_exists(origin_pid)
+                return
+
+        user = data["user"]
+        namespace = data.get("namespace")
+        if namespace:
+            logger = logging.getLogger(namespace)
+        else:
+            logger = logging.getLogger("kabaret.smks_studio.messenger")
+
+        current_user = self.session().cmds.Flow.current_user()
+
+        # Logs
+        if data.get("type", "info").lower() == "error":
+            log = logger.critical
+
+        elif data.get("type", "info").startswith("warn"):
+            log = logger.warning
+
+        # Sound
+        # TODO: should be a logging handler ?
+
+        origin_user = data.get("user").lower()
+
+        run_sound = (
+            JobStatusSoundPlayer
+            and origin_user == current_user["account_name"]
+            and "python" in sys.executable
+            and not self.get_is_sound_muted()
+        )
+        if run_sound:
+            media = JobStatusSoundPlayer(
+                parent=QCoreApplication.instance(), toolbar=self.session().tool_bar
+            )
+            if data.get("type", "info").lower() == "error":
+                media.play_error()
+
+            elif data.get("type", "info").startswith("warn"):
+                media.play_warning()
+
+            elif "DONE" in data.get("message"):
+                media.play_valid()
+
+        for destination_user in user.split(';'):
+            if current_user and ':' in destination_user:
+                key, value = destination_user.split(':', 1)
+                if current_user.get(key) == value:
+                    main_window.display_job(data)
+            elif destination_user == '*' or current_user["account_name"] == destination_user:
+                main_window.display_job(data)
+
+    def mute_sound(self):
+        self.is_sound_muted = True
+
+    def unmute_sound(self):
+        self.is_sound_muted = False
+
+    def get_is_sound_muted(self):
+        return self.is_sound_muted
+
+    def get_volume(self):
+        return self.sound_volume
+
+    def set_volume(self, volume):
+        self.sound_volume = volume
+
+    def set_mute_value(self, bool_value):
+        self.is_sound_muted = bool_value
+
+    def on_session_connected(self):
+        self.log('Subcribing to jobs messages.')
+        self.touch_unsubscribe = self.session().channels_subscribe(
+            job=self._on_job_finished
         )
 
     def die(self):

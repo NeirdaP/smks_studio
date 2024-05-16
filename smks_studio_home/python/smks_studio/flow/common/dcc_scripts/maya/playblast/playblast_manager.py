@@ -790,7 +790,7 @@ class MayaBlastManager(PlayblastManager):
             "scene": blast.scene_path,
             "camera_focal": focal,
             "frame_count": frame_count,
-            "user": getpass.getuser(),
+            "user": getpass.getuser().lower(),
         }
         meta_file = blast.seq_meta_file_path()
         directory = os.path.dirname(meta_file)

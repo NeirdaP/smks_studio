@@ -2,7 +2,7 @@
 Main GUI Application
 """
 import ctypes
-
+import argparse
 import sys
 import os
 import getpass
@@ -35,7 +35,8 @@ from kabaret.app.ui import gui
 
 
 from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
-from smks_kabaret.flow.actors import SmksFlow, MessageHandlerActor
+from smks_kabaret.flow.actors import SmksFlow, MessageHandlerActor, JobHandlerActor
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
@@ -82,7 +83,7 @@ class StreamRedirection(object):
         self._orig = original_stream
         self._cache = []
         self.cache_limit = (10, 20)
-        self.log_file = os.path.join(self.LOG_PATH, "%s_%s_%s_.log" % (name, getpass.getuser(), int(time.time())))
+        self.log_file = os.path.join(self.LOG_PATH, "%s_%s_%s_.log" % (name, getpass.getuser().lower(), int(time.time())))
 
         try:
             os.makedirs(self.LOG_PATH)
@@ -227,7 +228,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             k_logger.addHandler(handler)
             handler.setFormatter(time_formatter)
 
-            log_name = "%s_%s_.log" % (getpass.getuser(), int(time.time()))
+            log_name = "%s_%s_.log" % (self.cmds.Flow.current_user()["account_name"], int(time.time()))
             log_path = os.path.join(self.LOG_PATH, log_name)
             handler = logging.StreamHandler(
                 open(log_path, 'w')
@@ -374,7 +375,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
                 sortby = SortKey.CUMULATIVE
                 ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
                 ps.print_stats()
-                profile_file = os.path.join("./.profiling", "%s_%s_.log" % (getpass.getuser(), int(time.time())))
+                profile_file = os.path.join("./.profiling", "%s_%s_.log" % (
+                    self.cmds.Flow.current_user()["account_name"],
+                    int(time.time())))
                 with open(profile_file, 'w') as fd:
                     fd.write(s.getvalue())
         self.close()
@@ -382,6 +385,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     def tick(self):
         super(SmksGuiSession, self).tick()
         self.main_window_manager.show_messages()
+        self.main_window_manager.show_finished_jobs()
 
     def watch_focus(self, old, new):
         from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
@@ -504,8 +508,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         except NameError:  # compatibility
             pass
         SmksFlow(self)
+        ClusterWithCredentials(self)
         SmksNewsFeed.Actor(self)
         MessageHandlerActor(self)
+        JobHandlerActor(self)
 
     def _on_cluster_connected(self):
         super(SmksGuiSession, self)._on_cluster_connected()
@@ -515,32 +521,111 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             return
         super(SmksGuiSession, self).log(context, *words)
 
+    def parse_command_line_args(args):
+        '''
+                Returns session_name, host, port, cluster_name, database
+                number, password, debug mode, and remaining arguments
+                found in the given args.
+
+                If -h is found or if parsing fails, a ValueError is raised with
+                usage description.
+
+                .. code-block:: python
+
+                    if __name__ == '__main__':
+                        # Parse command line arguments:
+                        (
+                            session_name,
+                            host, port, cluster_name, db,
+                            password, debug,
+                            remaining_args
+                        ) = KabaretSession.parse_command_line_args(argv[1:])
+
+                        # Create the session and connect to cluster
+                        session = SmksGuiSession(session_name=session_name, debug=debug)
+                        session.cmds.Cluster.connect(
+                            host, port, cluster_name, db, password
+                        )
+
+                        # Have fun
+                        do_something_awesome(session)
+
+                .. note::
+
+                    This is subject for deprecation in favor of a more
+                    versatile system where each Actor handles its command line
+                    interface.
+
+                    If you use this method, be sure to do it so you can
+                    easily update in the future (DRY principle...)
+
+                '''
+        parser = argparse.ArgumentParser(
+            description='Kabaret Session Arguments'
+        )
+
+        parser.add_argument(
+            '-S', '--session', default='kabaret', dest='session_name', help='Session Name'
+        )
+
+        parser.add_argument(
+            '-H', '--host', default='localhost', help='Cluster Host address'
+        )
+        parser.add_argument(
+            '-P', '--port', default='6379', help='Cluster Port number'
+        )
+        parser.add_argument(
+            '-C', '--cluster', default='DEFAULT_CLUSTER', dest='cluster_name', help='Cluster Name'
+        )
+        parser.add_argument(
+            '-D', '--db', default='1', dest='db', help='Database Index'
+        )
+        parser.add_argument(
+            "-u", "--username", default=None, dest="username", help="Username"
+        )
+        parser.add_argument(
+            '-p', '--password', default=None, dest='password', help='Database Password'
+        )
+        parser.add_argument(
+            '-d', '--debug', default=False, action='store_const', const=True, dest='debug', help='Debug Mode'
+        )
+
+        values, remaining_args = parser.parse_known_args(args)
+        return (
+            values.session_name,
+            values.host, values.port, values.cluster_name,
+            values.db, values.username, values.password, values.debug, remaining_args
+        )
+
 
 def configuration_from_preset(preset_name):
-    host = "supa-redis.supamonks.lan"
+    host = "BDD_redis.supamonks.lan"
     port = "6379"
     cluster = "SMKS"
     session = "Supamonks"
-    password = None
-    database = '0'
+    username = ""
+    password = "Lividly=Shimmy9=Skincare"
+    database = "0"
     debug = False
 
-    if preset_name == 'BETA':
+    if preset_name == "BETA":
         debug = True
         session = "TEST_BETA"
 
-    return session, host, port, cluster, database, password, debug
+    return session, host, port, cluster, database, username, password, debug
 
 
-def run_session(session_name, host, port, cluster_name, db, password, debug,
+def run_session(session_name, host, port, cluster_name, db, username, password, debug,
                 window_width_ratio=0.7, window_height_ratio=0.75):
     session = SmksGuiSession(session_name=session_name, debug=debug)
-    session.cmds.Cluster.connect(host, port, cluster_name, db, password)
+    session.cmds.Cluster.smksconnect(host, port, cluster_name, db, username, password)
     session.start(window_width_ratio, window_height_ratio)
 
 
 if __name__ == '__main__':
     argv = sys.argv[1:]
-    session_name, host, port, cluster_name, db, password, debug = configuration_from_preset(argv[0] if argv else '')
-    run_session(session_name, host, port, cluster_name, db, password, debug)
+    session_name, host, port, cluster_name, db, username, password, debug = configuration_from_preset(
+        argv[0] if argv else ''
+    )
+    run_session(session_name, host, port, cluster_name, db, username, password, debug)
 

@@ -10,14 +10,15 @@ class UserValue(HashValue):
 
     def set(self, value):
         value = self.validate(value)
-        self.set_key(getpass.getuser(), value)
+        self.set_key(self.root().session().cmds.Flow.current_user()["account_name"], value)
         self.notify()
 
     def get(self):
         try:
-            if not self.has_key(getpass.getuser()):
+            current_user = self.root().session().cmds.Flow.current_user()["account_name"]
+            if not self.has_key(current_user):
                 return self._default_value
-            return self.get_key(getpass.getuser())
+            return self.get_key(current_user)
         except:
             return self._default_value
 
@@ -87,10 +88,15 @@ class CustomizableValue(UserValue):
 
     def set(self, value):
         value = self.validate(value)
-        if self.has_key(getpass.getuser()):
-            existing = self.get_key(getpass.getuser())
+        current_user = self.root().session().cmds.Flow.current_user()["account_name"]
+        try:
+            self.has_key(current_user)
+        except Exception:
+            self._mng.del_value()
+        if self.has_key(current_user):
+            existing = self.get_key(current_user)
             if existing is not None:
-                self.set_key(getpass.getuser(), value)
+                self.set_key(current_user, value)
                 return
         self.set_key(self.DEFAULT_KEY, value)
         self.notify()
@@ -103,9 +109,10 @@ class CustomizableValue(UserValue):
         super(CustomizableValue, self).revert_to_default()
 
     def get(self):
+        current_user = self.root().session().cmds.Flow.current_user()["account_name"]
         try:
-            if self.has_key(getpass.getuser()):
-                value = self.get_key(getpass.getuser())
+            if self.has_key(current_user):
+                value = self.get_key(current_user)
                 if value is not None:
                     return value
             return self.get_key(self.DEFAULT_KEY)
@@ -115,10 +122,10 @@ class CustomizableValue(UserValue):
             self.set(value)
             return value
 
-
     def has_been_overridden(self):
+        current_user = self.root().session().cmds.Flow.current_user()["account_name"]
         try:
-            return self.has_key(getpass.getuser()) and self.get_key(getpass.getuser()) is not None
+            return self.has_key(current_user) and self.get_key(current_user) is not None
         except:
             return False
 
@@ -202,11 +209,12 @@ class UserMap(Map):
         return self._create_child(name, object_type)
 
     def get_user_map(self, create=False):
+        current_user = self.root().session().cmds.Flow.current_user()["account_name"]
         map = None
-        if self.has_mapped_name(getpass.getuser()):
-            map = self.get_mapped_map(getpass.getuser())
+        if self.has_mapped_name(current_user):
+            map = self.get_mapped_map(current_user)
         elif create:
-            map = super(UserMap, self).add(getpass.getuser(), MorphMap)
+            map = super(UserMap, self).add(current_user, MorphMap)
         return map
 
     def mapped_names(self, page_num=0, page_size=None):

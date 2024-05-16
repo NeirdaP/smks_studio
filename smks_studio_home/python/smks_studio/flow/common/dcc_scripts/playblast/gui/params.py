@@ -394,7 +394,7 @@ class PlayBlastParams(CtrlWidget):
         self.camera.addItems(self.playblast_panel.manager.get_available_cameras())
         self.sound.addItems(["*", ""] + self.playblast_panel.manager.get_available_audios())
 
-        self.display_combo.addItems(self.display_configs.keys())
+        self.display_combo.addItems(list(self.display_configs.keys()))
 
         self.hud_options.setup_and_connect()
 

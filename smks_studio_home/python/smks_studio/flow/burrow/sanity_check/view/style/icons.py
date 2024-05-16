@@ -1,17 +1,22 @@
 from kabaret.app import resources
-from smks_studio.resources import gui
+from smks_studio.resources import gui  # Used to initialize icons -> DO NOT DELETE!
+
+
+"""Hold icons used in various part of the GUI."""
 
 
 class IconGUI:
     _check_valid = None
     _check_warning = None
     _check_blocking = None
+    _check_error = None
     _all_checked = None
     _all_unchecked = None
     _partially_checked = None
     _expand_all = None
     _collapse_all = None
     _reset_all = None
+    _reset_initial_state = None
     _select_all = None
     _run_check = None
     _auto_fix = None
@@ -39,6 +44,14 @@ class IconGUI:
                                                        "check_blocking")
 
         return cls._check_blocking
+
+    @classmethod
+    def check_error(cls):
+        if not cls._check_error:
+            cls._check_error = resources.get_pixmap("icons.gui",
+                                                    "check_error")
+
+        return cls._check_error
 
     @classmethod
     def all_checked(cls):
@@ -87,6 +100,14 @@ class IconGUI:
                                                   "reset_all")
 
         return cls._reset_all
+
+    @classmethod
+    def reset_initial_state(cls):
+        if not cls._reset_initial_state:
+            cls._reset_initial_state = resources.get_pixmap("icons.gui",
+                                                            "reset_initial_state")
+
+        return cls._reset_initial_state
 
     @classmethod
     def run_check(cls):

@@ -280,7 +280,7 @@ class MayaWork(Work):
     @classmethod
     def get_main_output_set_name_from_asset(cls, asset_name):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
-        return "{}{}".format(asset_name, MayaModAlembic.SET_SUFFIX)
+        return "{}{}".format(asset_name, MayaModAlembic.SET_NAME)
 
     def get_main_output_set_name(self):
         return self.get_main_output_set_name_from_asset(self._task.get_entity().name())
@@ -689,7 +689,10 @@ class MayaWork(Work):
         """
         Return mandatory set name
         """
-        pass
+        main_output = self.get_main_output_set_name()
+        if main_output:
+            return [main_output]
+        return []
 
     def optional_sets(self):
         """
