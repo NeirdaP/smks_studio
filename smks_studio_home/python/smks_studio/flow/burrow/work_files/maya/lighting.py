@@ -250,6 +250,7 @@ class MayaPreLightingContext(MayaRenderContext):
 
     def on_maya_save(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().on_maya_save()
         references = utils.ls(rf=True)
         for ref in references:
             try:
