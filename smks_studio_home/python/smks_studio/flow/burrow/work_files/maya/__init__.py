@@ -308,44 +308,6 @@ class MayaWork(Work):
     def get_build_work_job_type(self):
         return BuildMayaWorkJob
 
-    def update_sets_inputs_casting_from_scene(self):
-        """
-        Obsolete right? as we want the set to be the ruler, not the scene
-        """
-        from collections import defaultdict
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
-
-        sets = defaultdict(list)
-        inputs = self.get_task().inputs
-
-        references = utils.ls(rf=True)
-        for ref in references:
-            try:
-                namespace = utils.cmds.referenceQuery(ref, namespace=True)
-            except RuntimeError:
-                continue
-            if namespace.startswith(':'):
-                namespace = namespace[1:]
-            if ":" not in namespace:
-                continue
-            set_namespace, asset_namespace = namespace.split(":")
-            sets[set_namespace] += [asset_namespace]
-
-        for set_name, asset_names in sets.items():
-            if not inputs.has_mapped_name(set_name):
-                continue
-            set_input = inputs.get_mapped(set_name)
-            if not isinstance(set_input, SetActorInput):
-                continue
-            set_casting = set_input.actors.mapped_items()
-            casted_names = [i.name() for i in set_casting]
-            casting_diff = set(casted_names) - set(asset_names)
-            if not casting_diff:
-                continue
-            for diff in casting_diff:
-                set_input.actors.remove(diff)
-
     def update_actors_types_from_scene(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput

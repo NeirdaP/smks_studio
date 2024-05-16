@@ -455,21 +455,26 @@ class BaseMayaAnimWork(MayaWork):
 
     def get_input_from_ref(self, ref):
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
-
+        logger = logging.getLogger("kabaret.smks_studio")
         namespace = ref
         if namespace.endswith("RN"):
             namespace = namespace[:-2]
+
+        # Check if the namespace contains ":", which would mean it's a set
         if ":" in namespace:
             try:
                 set_namespace, asset_namespace = namespace.split(":")
-
             except ValueError:
+                # For now sets cannot have more than one namespace,
+                # so if there are more than one ":", something is wrong
+                logger.debug("Namespace {} not handled by the pipe, skipping".format(namespace))
                 return
 
             else:
                 try:
                     set_input = self._task.inputs.get_mapped(set_namespace)
                 except flow.MappedNameError:
+                    logger.debug("No set input found for set '{}', skipping".format(namespace))
                     return
                 else:
                     if not isinstance(set_input, SetActorInput):
@@ -478,12 +483,17 @@ class BaseMayaAnimWork(MayaWork):
                         asset_input = set_input.actors.get_mapped(asset_namespace)
                         return asset_input
                     except flow.MappedNameError:
+                        logger.debug(
+                            "No asset input found for namespace "
+                            "'{}' in set input '{}', skipping".format(namespace, set_input.name())
+                        )
                         return
 
         else:
             try:
                 asset_input = self._task.inputs.get_mapped(namespace)
             except flow.MappedNameError:
+                logger.debug("No asset input found for namespace '{}', skipping".format(namespace))
                 return
             else:
                 return asset_input

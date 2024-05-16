@@ -1860,19 +1860,14 @@ def load_reference(ref, force=False, messager=None, **kwargs):
     messager = messager or print_message
 
     messager('loading Reference {} ({})'.format(ref, kwargs))
-    print("UUUUUUUUUUUUUUUUUU")
     if os.path.dirname(ref):  # is path
-        print("AGAGAGA")
         node = cmds.referenceQuery(ref, referenceNode=True)
-        print(node)
         ref_scene_path = ref
     else:  # is namespace
         node = ref
         if 'RN' not in node:
             node += 'RN'
-        print("DIDIDI")
         ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
-        print(ref_scene_path)
     if force or not cmds.referenceQuery(node, isLoaded=True):
         try:
             cmds.file(ref_scene_path, loadReference=node, **kwargs)
