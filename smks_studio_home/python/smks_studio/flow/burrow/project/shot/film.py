@@ -184,12 +184,20 @@ class FilmSettings(Settings):
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)
+    project = flow.Parent(3)
 
     def set_settings(self, settings):
         super(FilmSettings, self).set_settings(settings)
         self.global_settings.set_settings(settings.global_settings)
         self.lighting_render.set_settings(settings.lighting_render)
         self.compo_render.set_settings(settings.compo_render)
+
+    def sync_with_project_settings(self):
+        # Sync the film settings with their corresponding settings in project if they exist
+        self.image.set_settings(self.project.settings.image)
+        self.rendering.set_settings(self.project.settings.rendering)
+        self.compositing.format.set(self.project.settings.compositing.format.get())
+        self.shading.maya_turn.set(self.project.settings.shading.maya_turn.get())
 
     def as_dict(self):
         result_dict = super(FilmSettings, self).as_dict()
@@ -377,6 +385,7 @@ class CreateFilmAction(SmksAction):
     CANCEL, OK = 'Cancel', 'Create'
 
     _films = flow.Parent()
+    project = flow.Parent(2)
 
     film_name = flow.Param('Frouti_Vegui_Saison_05')
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
@@ -385,6 +394,7 @@ class CreateFilmAction(SmksAction):
 
     def get_buttons(self):
         from smks_kabaret.flow.user import UserType
+        self.sync_global_settings_to_project()
         try:
             current_user = self.root().session().cmds.Flow.current_user()
             if UserType.get_level_of(current_user['type']) < UserType.get_level_of(
@@ -405,8 +415,16 @@ class CreateFilmAction(SmksAction):
             film_name = self.film_name.get()
             film = self._films.add(film_name, self.film_type.get_type())
             film.settings.global_settings.set_settings(self.global_settings)
+            film.settings.sync_with_project_settings()
             self.message.set('Film %r created.' % film_name)
             self._films.touch()
+
+    def sync_global_settings_to_project(self):
+        # Sync global UI settings with the project ones 
+        self.global_settings.shots_start_frame.set(self.project.settings.global_settings.shots_start_frame.get())
+        self.global_settings.bake_start_frame.set(self.project.settings.global_settings.bake_start_frame.get())
+        self.global_settings.bake_samples.set(self.project.settings.global_settings.bake_samples.get())
+        self.global_settings.simulation_preroll.set(self.project.settings.global_settings.simulation_preroll.get())
 
     def unit_test(self):
         self.film_type.set(FilmTypeChoice.DEFAULT)
