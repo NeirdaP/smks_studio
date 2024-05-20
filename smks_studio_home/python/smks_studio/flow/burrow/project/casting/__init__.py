@@ -198,6 +198,9 @@ class AddAssetToCasting(flow.ConnectAction):
         from ..asset import Asset
 
         if not self._casting.allow_drag_and_drop():
+            logging.getLogger("kabaret.smks_studio").debug("'{}' does not allow drag and drop".format(
+                self._casting.oid())
+            )
             return
         dropable_objects = [o for o in objects
                             if isinstance(o, (Asset, CastingItem)) and not o.oid().startswith(self._casting.oid())]
@@ -232,6 +235,9 @@ class AddSetToCasting(flow.ConnectAction):
         from smks_studio.flow.burrow.project.set import Set
         from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
         if not self._casting.allow_drag_and_drop():
+            logging.getLogger("kabaret.smks_studio").debug(
+                "'{}' does not allow drag and drop".format(self._casting.oid())
+            )
             return
 
         droppable_objects = [o for o in objects
