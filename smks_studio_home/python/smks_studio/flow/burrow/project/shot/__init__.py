@@ -37,7 +37,7 @@ from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
 from .anim import AnimTask
 from .comp import CompTask
 from .fx import FXTask
-from .lighting import BlenderLightingTask, MayaLightingTask, MayaPreLightingTask, ConfoAnimTask
+from .lighting import BlenderLightingTask, MayaLightingTask, MayaConfoRenderTask, ConfoAnimTask
 from .lighting import ConfoAnimTask
 from .polish import PolishTask
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
@@ -51,7 +51,7 @@ class ShotTasks(Tasks):
         AnimTask.TYPENAME: (155, 134, 69, 255),
         GroomShotTask.TYPENAME: (69, 155, 69, 255),
         FXTask.TYPENAME: (69, 130, 155, 255),
-        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
+        MayaConfoRenderTask.TYPENAME: (91, 69, 155, 255),
         MayaLightingTask.TYPENAME: (155, 69, 154, 255),
         CompTask.TYPENAME: (133, 66, 91, 255)
     }
@@ -421,7 +421,7 @@ class Shot(EntityWithMontage):
         ConfoAnimTask: 50,
         GroomShotTask: 53,
         FXTask: 54,
-        MayaPreLightingTask: 55,
+        MayaConfoRenderTask: 55,
         BlenderLightingTask: 60,
         MayaLightingTask: 60,
         CompTask: 70,
@@ -464,9 +464,9 @@ class Shot(EntityWithMontage):
             # "Confo_Layout": ConfoLayoutTask, Also the same for this one
             "Camera": CameraTask,
             "Animation": AnimTask,
-            "Confo_Anim": ConfoAnimTask,
+            "Confo Anim": ConfoAnimTask,
             "Groom": GroomShotTask,
-            "PreLighting": MayaPreLightingTask,
+            "Confo Render": MayaConfoRenderTask,
             "Lighting": lighting_task_type,
             "Compositing": CompTask,
             "Polish": PolishTask,
