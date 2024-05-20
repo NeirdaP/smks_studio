@@ -19,7 +19,7 @@ class SupaSaveClientAction(PublishWorkAction):
 
     ICON = 'rvs_publish'
 
-    _task = flow.Parent(2)
+    _work = flow.Parent(2)
     _context = flow.Parent()
     # type: "smks_studio.flow.common.action.maya_client_actions.MayaContext"
 
@@ -48,7 +48,7 @@ class SupaSaveClientAction(PublishWorkAction):
         try:
             return self._context.get_edited_object()
         except AttributeError:
-            return self._task.scene
+            return self._work.scene
 
     def get_child_relative_oid(self, relation):
         # use parameters of targeted publish action
@@ -102,7 +102,7 @@ class SupaSaveClientAction(PublishWorkAction):
 
     def _get_publish_action(self):
         try:
-            return self._task.publish
+            return self._work.publish
         except AttributeError:
             edited_object = self._context.get_edited_object()
             try:

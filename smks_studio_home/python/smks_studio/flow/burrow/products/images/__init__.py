@@ -510,7 +510,7 @@ class SendToProdTracker(ProdTrackerAction):
     def get_duration(self):
         task = self._product.get_task()
         try:
-            return task.get_montage().nb_frames.get()
+            return int(task.get_montage().nb_frames.get())
         except (AttributeError, NotImplementedError) as e:
             self.logger.debug(str(e))
             return None
@@ -538,7 +538,7 @@ class SendToProdTracker(ProdTrackerAction):
         """
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
-        fps = project.get_settings().image.frame_rate.get()
+        fps = self.get_frame_rate()
         duration = self.get_duration()
         movie_path = self.create_preview_movie(
             preset, fps, supa_burnin=True, render_version=render_version, duration=duration
@@ -552,6 +552,9 @@ class SendToProdTracker(ProdTrackerAction):
 
         prod_tracker.add_preview(prod_tracker_task_id, movie_path,
                                  task_status=task_status, comment=comment)
+
+    def get_frame_rate(self):
+        return int(self.root().project().get_settings().image.frame_rate.get())
 
     @classmethod
     def generate_supa_burnin_command(

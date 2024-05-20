@@ -264,7 +264,6 @@ class Sequence(Entity):
 
     with flow.group("Pipe Stuff"):
         make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
-        sequence_camera = SmksConnection(CameraAsset)
 
     def __init__(self, parent, name):
         super(Sequence, self).__init__(parent, name)
@@ -274,11 +273,6 @@ class Sequence(Entity):
             "Lighting": lighting_task_type,
             "Compositing": CompTask
         }
-
-    def get_sequence_camera(self):
-        if not self.sequence_camera.get():
-            self.sequence_camera.set(self.root().project().assets.get_default_cam())
-        return self.sequence_camera.get()
 
     def get_task_order(self, task):
         return Shot.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
@@ -315,7 +309,7 @@ class Sequence(Entity):
         return self.task_types
 
     def files_prefix(self):
-        return "{}_{}".format(self.root().project().name(), self.name())
+        return "{}_{}_{}".format(self.root().project().name(), self.get_film().name(), self.name())
 
     def get_sequence_shots(self, get_sorted=True):
         shots = self.shots.mapped_items()
@@ -452,6 +446,24 @@ class Sequence(Entity):
         # Also connect all tasks of sequence
         for task in self.tasks.mapped_items():
             task.connect_to_prod_tracker()
+
+        casting_dict = {}  # group id with number of occurrences
+        for item in self.casting.mapped_items():
+            item_id = item.casted.get().get_prod_tracker_id()
+            if item_id != 0:
+                if item_id in casting_dict:
+                    casting_dict[item_id] = casting_dict[item_id] + 1
+                else:
+                    casting_dict[item_id] = 1
+
+        casting_kitsu = []  # format information for kitsu
+        for key in casting_dict.keys():
+            casting_kitsu.append({"asset_id": key, "nb_occurences": casting_dict[key]})
+
+        try:
+            prod_tracker.set_casting(shot, casting_kitsu)
+        except Exception as e:
+            self.logger.debug(e)
 
     def unit_test(self):
         self.shots.add_task.task_name.set("SH0010")

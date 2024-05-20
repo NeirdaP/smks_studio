@@ -418,12 +418,6 @@ class ProductTask(Task):
         except AttributeError:
             return self._group.name()
 
-    def get_thumbnail_path(self):
-        names = self._references.mapped_names()
-        if not len(names):
-            return ""
-        return self._references.get_mapped(names[0]).get_path()
-
     def get_inputs(self):
         return self.inputs.mapped_items()
 

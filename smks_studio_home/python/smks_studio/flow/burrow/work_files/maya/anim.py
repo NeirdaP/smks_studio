@@ -1,6 +1,5 @@
 import logging
 import os
-
 from kabaret import flow
 from smks_kabaret.flow import indexed_relation, SmksRelative, SmksAction
 from smks_kabaret.utils import copy_child
@@ -201,7 +200,7 @@ class ImportPrevizAction(SmksAction):
                     print(e)
 
             parent = cmds.ls("UBI_PREVIZ|Cache") or utils.make_transforms("UBI_PREVIZ|Cache")
-            node = bake.import_gpu_cache(previz.get_direct_read_path(), namespace='UbiPreviz')
+            node = bake.import_gpu_cache(previz.get_direct_read_path(), prefix='UbiPreviz')
             cmds.parent(node, parent)
             parent = cmds.ls("UBI_PREVIZ|Cameras") or utils.make_transforms("UBI_PREVIZ|Cameras")
             shot_list = self._asset.get_sequence_shots()
@@ -369,55 +368,37 @@ class BaseMayaContextTools(MayaWorkContext):
         reload_all_gpu = flow.Child(ReloadAllGPUCacheAction)
 
     def on_maya_load(self):
-        """
-        Here we make sure the type of actors are correctly set,
-        as reference of reference replacement can't be saved by maya,
-        so we switch manually to the stored type in inputs on scene startup
-        """
         try:
             self._parent.on_maya_load()
         except AttributeError:
             pass
 
-        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        super(BaseMayaContextTools, self).on_maya_load()
-        set_inputs = [i for i in self.get_task().inputs.mapped_items() if isinstance(i, SetActorInput)]
-        actors_manager = AnimAssemblyController(self.get_task(), self.get_task().get_default_work())
-
-        for set_input in set_inputs:
-            set_namespace = set_input.namespace.get()
-            for actor in set_input.actors.mapped_items():
-                actor_namespace = "{}:{}".format(set_namespace, actor.namespace.get())
-                ref_node = "{}RN".format(actor_namespace)
-
-                try:
-                    actors_manager.update_actor_ref_path(ref_node, actor_namespace)
-                except Exception as e:
-                    print("\tError when changing actor {}: {}".format(actor_namespace, e))
-                else:
-                    try:
-                        utils.load_reference(ref_node)
-                    except Exception as e:
-                        self.logger.warning("\tError when loading {}: {}".format(ref_node, e))
-
 
 class BaseMayaAnimWork(MayaWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _maya_context = flow.Child(BaseMayaContextTools)
+    
+    def initialize(self, force=False, **kwargs):
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+        from qt_utils.message_box import show_confirm_dialogue
+        from qtpy import QtWidgets
+        
+        camera_in_casting = False
+        for item in self._shot.casting.mapped_items():
+            if isinstance(item.casted.get(), CameraAsset):
+                camera_in_casting = True
+                break
+        if not camera_in_casting:
+            button = show_confirm_dialogue(
+                "No camera found in casting",
+                "Are you sure to continue?",
+                window_title="Initialize",
+                window_icon="build"
+            )
+            if not button or button == QtWidgets.QMessageBox.No:
+                return
+        super().initialize(force, **kwargs)
 
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        for casted in self.get_casting().mapped_items():
-            namespace = casted.namespace.get()
-            if len(utils.cmds.ls("{}:*".format(namespace), transforms=True))>2:
-                continue
-            try:
-                utils.load_reference(casted.namespace.get())
-            except Exception as e:
-                print(casted.name(), e)
-        utils.set_range(*self.get_scene_range())
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
@@ -431,12 +412,9 @@ class BaseMayaAnimWork(MayaWork):
 
     def pre_build_work(self):
         self._task.inputs.update_from_casting()
-        if self._shot.get_settings().global_settings.use_one_cam_per_sequence.get():
-            cam = self.root().project().assets.get_default_cam()
-            input = self._task.inputs.add_input_from_asset(cam)
-            input.actor.set_actor_type(MayaAnimActor)
 
     def build(self, job, worker):
+
         super(BaseMayaAnimWork, self).build(job, worker)
         self.touch()
 
@@ -797,11 +775,11 @@ class AnimPublishAction(PublishAll):
     """
     task = indexed_relation(flow.Param("", AnimTaskTypeChoice).ui(tooltip="Task to change the status"), 4)
 
-    def apply_status(self):
+    def apply_status(self, comment="", attachments=None):
         task_name = self.task.get()
         task_tracker = self._parent.get_task().task_tracker
         task_obj = task_tracker.get_tracked_task(task_name)
-        task_obj.set(self.status.get())
+        task_obj.publish_status(self.status.get(), comment=self.publish_message.get(), attachments=attachments)
 
 
 class MayaAnimWork(BaseMayaAnimWork):

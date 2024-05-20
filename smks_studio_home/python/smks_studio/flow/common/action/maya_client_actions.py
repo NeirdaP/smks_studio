@@ -818,7 +818,7 @@ class OpenLibraryBrowserAction(flow.Action):
 
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
-
+    _task = flow.Parent(4)
     make_thumbnail = flow.BoolParam(False).ui(
         tooltip="Take an auto snapshot from viewport", icon="thumbnail"
     )
@@ -850,6 +850,7 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
                 ".thumbnail", os.path.basename(scene_path)
             )
             thumbnail_file = maya_utils.take_snapshot(thumbnail_file)
+            self._work.set_thumbnail(thumbnail_file)
             self._task.set_thumbnail(thumbnail_file)
             try:
                 publish_action.thumbnail.set(thumbnail_file)
@@ -1282,7 +1283,7 @@ class MayaCheckAndPublish(SmksAction):
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
 
-        self.sanity_ui = MainWindow(self.sanity_check_model)
+        self.sanity_ui = MainWindow(self.sanity_check_model, True)
         self.sanity_ui.show(dockable=True)
 
         self._validate_btn = self.sanity_ui.add_extra_button(
@@ -1476,7 +1477,7 @@ class MayaContext(SmksObject):
                 file_path = work.path()
 
             if self.__class__.PARTIAL_LOAD:
-                maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
+                maya_utils.open_scene(file_path, loadReferenceDepth="none")
             else:
                 maya_utils.open_scene(file_path)
 
@@ -1546,7 +1547,7 @@ class AddToModOutputAction(AddToSelectionSetAction):
         try:
             utils.cmds.addAttr(
                 self.get_selection_set_name(), ln="smooth", at="long",
-                min=1, max=4, dv=1, k=1
+                min=0, max=4, dv=1, k=1
             )
         except RuntimeError:
             # Attribute already exists
@@ -1581,7 +1582,7 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
         try:
             utils.cmds.addAttr(
                 self.get_selection_set_name(), ln="smooth", at="long",
-                min=1, max=4, dv=1, k=1
+                min=0, max=4, dv=1, k=1
             )
         except RuntimeError:
             # Attribute already exists

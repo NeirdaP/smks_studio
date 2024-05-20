@@ -24,15 +24,16 @@ from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
 
 
 class RigModAlembic(MayaModAlembic):
-    SET_SUFFIX = "_bake_output"
+    SET_NAME = "bake_output"
 
 
 class MayaAdditionalOutputAlembic(MayaAlembicBaked):
     TYPENAME = "AdditionalOutput"
-    SET_SUFFIX = "_additional_output"
+    SET_NAME = "additional_output"
 
     def get_export_set_name(self):
-        return self.get_asset().get_additional_output_set_name()
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        return maya_utils.find_backward_compatible_set(self.get_asset().get_additional_output_set_name())
 
     def get_descendants(self):
         return False
@@ -516,12 +517,10 @@ class MayaAnimActor(MayaActor):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         main_source = self.main_source.get()
 
-        job.set_progress(0, 100, "Initialize")
-
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
-
         if main_source:
-            utils.import_file(main_source.get_direct_read_path())
+            rig_root_grp = utils.cmds.ls("rig_root_grp")
+            if rig_root_grp:
+                utils.cmds.lockNode("rig_root_grp", lock=False)
             self.retrieve_shader()
 
         super(MayaAnimActor, self).pre_configure_scene(job, worker)
@@ -533,7 +532,7 @@ class MayaGPUActor(MayaActor):
     """
     TYPENAME = 'ActorGPU'
     products = flow.Parent()
-    CONTROLLER_SET_SUFFIX = "_gpu_controller"
+    CONTROLLER_SET_NAME = "gpu_controller"
 
     @classmethod
     def type_name(cls):
@@ -576,10 +575,10 @@ class MayaGPUActor(MayaActor):
             from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        gpu_controller_set = self.get_asset().get_gpu_controller_set_name()
+        gpu_controller_set = utils.find_backward_compatible_set(self.get_asset().get_gpu_controller_set_name())
         world_ctrl = utils.filter_set_content(
             gpu_controller_set,
-            object_types=["transform"],
+            object_types=["nurbsCurve"],
             all_descendants=False
         )
 
@@ -688,7 +687,8 @@ class MayaGPUCacheActor(MayaActor):
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        objects = utils.filter_set_content(self._asset.get_bake_output_set_name())
+        bake_output_set_name = maya_utils.find_backward_compatible_set(self._asset.get_bake_output_set_name())
+        objects = utils.filter_set_content(bake_output_set_name)
         objects = utils.ls(objects, visible=True)
 
         utils.delete_others(objects)

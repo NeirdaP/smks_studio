@@ -215,7 +215,7 @@ class ShowPlayBlastManager(anim.ShowPlayBlastManager):
 class CFXMayaSupaSaveClientAction(MayaSupaSaveClientAction):
 
     def _get_publish_action(self):
-        return self._task.cfx.publish
+        return self._work.cfx.publish
 
 
 class CFXSceneTools(MayaContext):
