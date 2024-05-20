@@ -1498,7 +1498,7 @@ class MayaContext(SmksObject):
             res = maya_utils.cmds.confirmDialog(title='Save Scene?', \
                                                 message=' You just opened a non-locked scene. Do you want to lock it to your name ?', \
                                                 button=['Yes', 'No'])
-            if res == "Oui":
+            if res == "Yes":
                 maya_utils.cmds.file(save=True)
 
     def get_task(self):
