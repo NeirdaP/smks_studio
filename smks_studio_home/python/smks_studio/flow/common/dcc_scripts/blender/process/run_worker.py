@@ -43,7 +43,7 @@ if __name__ == '__main__':
         sortby = SortKey.CUMULATIVE
         ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
         ps.print_stats()
-        profile_file = os.path.join("./.profiling", "blender_%s_%s_.log" % (getpass.getuser(), int(time.time())))
+        profile_file = os.path.join("./.profiling", "blender_%s_%s_.log" % (getpass.getuser().lower(), int(time.time())))
         with open(profile_file, 'w') as fd:
             fd.write(s.getvalue())
     logging.getLogger("kabaret.blender").info("Kabaret Loaded")

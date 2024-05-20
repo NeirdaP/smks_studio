@@ -469,8 +469,7 @@ class ExportToShadRender(flow.Action):
     def get_buttons(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.utils import print_message
-        from smks_core.utils.maya import shapes as shapes_utils
-        from smks_core.utils.maya.surfacing import shading as shading_utils
+        from third_party.smks_core.api.smks_studio import get_children_shapes, get_shaders_from_objects
 
         try:
             asset = self.get_asset()
@@ -485,7 +484,7 @@ class ExportToShadRender(flow.Action):
         try:
             maya_utils.assert_selection_set_exists(set_name, print_message)
         except Exception:
-            self._meshes = [str(item) for item in shapes_utils.get_children_shapes()]
+            self._meshes = [str(item) for item in get_children_shapes()]
             if not self._meshes:
                 self.message.set(error_message("You must select what you want to export"))
                 return [self.CANCEL]
@@ -495,10 +494,10 @@ class ExportToShadRender(flow.Action):
             self._meshes = maya_utils.ls(sl=True)
             if not self._meshes:
                 self._meshes = maya_utils.list_set_content(set_name)
-            self._meshes = [str(item) for item in shapes_utils.get_children_shapes(self._meshes)]
+            self._meshes = [str(item) for item in get_children_shapes(self._meshes)]
 
         if self.export_meshes.get():
-            self._to_export = shading_utils.get_shaders_from_objects(self._meshes)
+            self._to_export = get_shaders_from_objects(self._meshes)
             print(self._to_export)
 
         maya_utils.select(self._to_export + self._meshes)
@@ -520,7 +519,7 @@ class ExportToShadRender(flow.Action):
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.utils import print_message
-        from smks_core.utils.maya import dependencies_of
+        from third_party.smks_core.api.smks_studio import dependencies_of
 
         if button == self.CANCEL:
             return
@@ -657,7 +656,6 @@ class SwitchGpuCacheChoiceValue(flow.values.ChoiceValue):
 
     CHOICES = {DEFAULT: "alembic",
                SHAD_RENDER: "shad_render"}
-
 
     def choices(self):
         return self.CHOICES.keys()

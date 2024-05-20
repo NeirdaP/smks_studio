@@ -247,7 +247,7 @@ class Sequence(Entity):
     index = flow.Param(0).ui(hidden=True)
     montage = flow.Child(Montage)
     status = flow.Child(ShotStatus).ui(hidden=True)
-
+    connect = flow.Child(ConnectToProdTrackerAction)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
@@ -264,7 +264,6 @@ class Sequence(Entity):
 
     with flow.group("Pipe Stuff"):
         make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
-        sequence_camera = SmksConnection(CameraAsset)
 
     def __init__(self, parent, name):
         super(Sequence, self).__init__(parent, name)
@@ -274,11 +273,6 @@ class Sequence(Entity):
             "Lighting": lighting_task_type,
             "Compositing": CompTask
         }
-
-    def get_sequence_camera(self):
-        if not self.sequence_camera.get():
-            self.sequence_camera.set(self.root().project().assets.get_default_cam())
-        return self.sequence_camera.get()
 
     def get_task_order(self, task):
         return Shot.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
@@ -315,7 +309,7 @@ class Sequence(Entity):
         return self.task_types
 
     def files_prefix(self):
-        return "{}_{}".format(self.root().project().name(), self.name())
+        return "{}_{}_{}".format(self.root().project().name(), self.get_film().name(), self.name())
 
     def get_sequence_shots(self, get_sorted=True):
         shots = self.shots.mapped_items()
@@ -437,21 +431,54 @@ class Sequence(Entity):
     def full_name(self):
         return "{}_{}".format(self.get_film().name(), self.name())
 
-    def connect_to_prod_tracker(self):
+    def connect_to_prod_tracker(self, update_children=True):
+        """
+        Connects the sequence to prod tracker
+        :param bool update_children: If True, also updates the tasks and shots of the sequence
+        """
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         prod_tracker_settings = project.admin.production_tracker
         film_name = self.get_film().name()
         sequence_name = self.name()
         shot_name = prod_tracker_settings.sequence_name.get()
-        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, shot_name)
+        shot = prod_tracker.ensure_shot_exists(
+            film_name,
+            sequence_name,
+            shot_name,
+            frame_in=self.montage.first.get(),
+            frame_out=self.montage.last.get()
+        )
         self.set_prod_tracker_id(shot["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug("Successfully connected sequence '{}' to prod tracker".format(self.name()))
-        # Also connect all tasks of sequence
-        for task in self.tasks.mapped_items():
-            task.connect_to_prod_tracker()
+        if update_children:
+            # Connect all shots of sequence
+            for shot in self.shots.mapped_items():
+                shot.connect_to_prod_tracker()
+
+            # Also connect all tasks of sequence
+            for task in self.tasks.mapped_items():
+                task.connect_to_prod_tracker()
+
+        casting_dict = {}  # group id with number of occurrences
+        for item in self.casting.mapped_items():
+            item_id = item.casted.get().get_prod_tracker_id()
+            if item_id != 0:
+                if item_id in casting_dict:
+                    casting_dict[item_id] = casting_dict[item_id] + 1
+                else:
+                    casting_dict[item_id] = 1
+
+        casting_kitsu = []  # format information for kitsu
+        for key in casting_dict.keys():
+            casting_kitsu.append({"asset_id": key, "nb_occurences": casting_dict[key]})
+
+        try:
+            prod_tracker.set_casting(shot, casting_kitsu)
+        except Exception as e:
+            self.logger.debug(e)
 
     def unit_test(self):
         self.shots.add_task.task_name.set("SH0010")

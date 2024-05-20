@@ -9,4 +9,4 @@
 [submodule "smks_studio_home/python/third_party/nuke_tools"]
     path = smks_studio_home/python/third_party/nuke_tools
     url = http://supamonks:supamonk09,@supa-git.supamonks.lan/smks/nuke_tools.git
-    branch = master
+    branch = lock_popup

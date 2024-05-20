@@ -1,4 +1,5 @@
 from functools import wraps
+import math
 
 from smks_studio.flow.burrow.sanity_check.Script.functions_output \
     import get_set_output_content, content_list, selected_objects
@@ -130,7 +131,9 @@ def ghost_shapes_fnc(set_list):
     """
     ghost_shapes_list = []
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
-    sanity_check_sets = cmds.sets(set_list.root_set_name, q=True)
+    sanity_check_sets = []
+    if len(cmds.ls(set_list.ROOT_SET_NAME)) > 0:
+        sanity_check_sets = cmds.sets(set_list.ROOT_SET_NAME, q=True)
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
@@ -198,27 +201,29 @@ def uvs_cross_udim_fnc(set_list):
             u_array = om.MFloatArray()
             v_array = om.MFloatArray()
             uv_shell_ids = om.MIntArray()
+
             # fill variables
             shape.getUVs(u_array, v_array, uvset)
             shape.getUvShellsIds(uv_shell_ids, nb_uv_shells, uvset)
+
             # sort indexes by shell
             shells = {}
-            for index, n in enumerate(uv_shell_ids):
-                if n in shells:
-                    shells[n].append(index)
+            for index, shell in enumerate(uv_shell_ids):
+                if shell in shells:
+                    shells[shell].append(index)
                 else:
-                    shells[n] = [index]
+                    shells[shell] = [index]
+
             # check on one shell u and v
-            for n in shells:
-                for index in shells[n]:
-                    if u_array[index] < 0. or u_array[index] > 10. or v_array[index] < 0.:
-                        result.append(mesh)
-                        break
-                    else:
-                        if int(u_array[index]) is not int(u_array[0]) \
-                                or int(v_array[index]) is not int(v_array[0]):
-                            result.append(mesh)
-                            break
+            for shell in shells:
+                u_vertices_coordinates_units = set()
+                v_vertices_coordinates_units = set()
+                for index in shells[shell]:
+                    u_vertices_coordinates_units.add(math.floor(u_array[index]))
+                    v_vertices_coordinates_units.add(math.floor(v_array[index]))
+                if len(u_vertices_coordinates_units) > 1 or len(v_vertices_coordinates_units) > 1:
+                    result.append(mesh)
+
     result_unique = []
     [result_unique.append(path) for path in result if path not in result_unique]
 
@@ -259,18 +264,17 @@ def pivot_point_fnc(set_list):
     Check if the pivot point is in the world center.
     """
     result = []
-    origin_local = [(0.0, 0.0, 0.0)]
-    origin_world = [0.0, 0.0, 0.0]
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
-
+    maya_round_threshold = 0.0004
     for obj in obj_in_set:
         if obj not in list_camera():
-            scale_pivot = cmds.getAttr(f'{obj}.scalePivot')
-            rotate_pivot = cmds.getAttr(f'{obj}.rotatePivot')
             world_scale_pivot = cmds.xform(obj, rotatePivot=True, worldSpace=True, query=True)
             world_rotation_pivot = cmds.xform(obj, scalePivot=True, worldSpace=True, query=True)
-            if (scale_pivot != origin_local or rotate_pivot != origin_local or
-                    world_scale_pivot != origin_world or world_rotation_pivot != origin_world):
+
+            if (
+                not all(-maya_round_threshold <= value <= maya_round_threshold for value in world_scale_pivot)
+                or not all(-maya_round_threshold <= value <= maya_round_threshold for value in world_rotation_pivot)
+            ):
                 result.append(obj)
 
     return make_log({"list of result": result, "valid log": "All pivot points are ok",
@@ -281,13 +285,8 @@ def fix_pivot_point(result):
     """
     Fix pivot point : change position
     """
-    # origin = (0.0, 0.0, 0.0)
-    # for obj in result.found_items:
-    #     # cmds.xform(obj, pivots=origin)
-    #     cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
-    #     cmds.makeIdentity(apply=True)
-    #     cmds.deformer(type='ffd')
-    #     cmds.delete(constructionHistory=True)
+    from smks_studio.flow.common.dcc_scripts.maya import utils
+    utils.reset_pivots(result.found_items)
 
 
 def meshes_history_fnc(set_list):

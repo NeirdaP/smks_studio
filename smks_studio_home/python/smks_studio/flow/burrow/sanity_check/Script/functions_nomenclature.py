@@ -30,6 +30,20 @@ def decorator(function):
     return check_input
 
 
+def forbidden_names_fnc(set_list):
+    """
+    Check for forbidden names
+    """
+    if set_list.task_name == "Mod":
+        if cmds.objExists("msh_grp"):
+            message = "'msh_grp' name is forbidden, please rename this node"
+            result = cmds.ls("msh_grp")
+            return SanityCheckResult(State.BLOCKING, message, result)
+
+        else:
+            return SanityCheckResult(State.VALID, "No forbidden name found", [])
+
+
 def homonyms_fnc(set_list):
     """
     Check for identically named objects.
@@ -135,9 +149,9 @@ def root_group_fnc(set_list):
                 if set_list.task_name == "Rig":
                     if len(roots) != 1:
                         message = "Root group '{}' is not the only root group.".format(
-                            root_group_name
-                        )
-                        return SanityCheckResult(State.WARNING, message, [])
+                                        root_group_name
+                                    )
+                        return SanityCheckResult(State.WARNING, message, roots)
                     else:
                         return SanityCheckResult(State.VALID, message, [])
                 else:

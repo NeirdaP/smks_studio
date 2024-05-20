@@ -18,7 +18,7 @@ from .asset_task import AssetProductTask
 class TexturingProducts(Products):
 
     def columns(self):
-        return ['Name', 'Type', 'Summary', 'Date', "Last Validate Version Optimized"]
+        return ['Name', 'Type', 'Summary', 'Date']
 
     def _fill_row_cells(self, row, item):
         import datetime
@@ -51,7 +51,6 @@ class TexturingTask(AssetProductTask):
     TYPENAME = 'Texturing'
     TASK_SHORT_TYPE = 'TEX'
     ICON = 'shad'
-    outputs = flow.Child(TexturingProducts)
     task_tracker = indexed_relation(flow.Child(TexturingTaskTracker), 1)
 
     _asset = flow.Parent(2)
