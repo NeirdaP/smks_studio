@@ -517,10 +517,7 @@ class MayaAnimActor(MayaActor):
         super().pre_configure_scene(job, worker)
 
         self.retrieve_shader()
-
-        objects = utils.list_set_content(self.get_asset().get_bake_output_set_name())
-        utils.freeze_vertices_transforms(objects)
-        utils.apply_transforms(objects)
+        self.freeze_bake_output_content()
 
         if main_source:
             rig_root_grp = utils.cmds.ls("rig_root_grp")

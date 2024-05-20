@@ -366,6 +366,13 @@ class MayaActor(MayaProduct):
                     if utils.cmds.namespace(exists=namespace):
                         utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
 
+    def freeze_bake_output_content(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        objects = utils.list_set_content(self.get_asset().get_bake_output_set_name())
+        utils.freeze_vertices_transforms(objects)
+        utils.apply_transforms(objects)
+
     def should_reap_references(self):
         return True
 
