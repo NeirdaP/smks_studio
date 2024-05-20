@@ -132,8 +132,8 @@ def ghost_shapes_fnc(set_list):
     ghost_shapes_list = []
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
     sanity_check_sets = []
-    if len(cmds.ls(set_list.root_set_name)) > 0:
-        sanity_check_sets = cmds.sets(set_list.root_set_name, q=True)
+    if len(cmds.ls(set_list.ROOT_SET_NAME)) > 0:
+        sanity_check_sets = cmds.sets(set_list.ROOT_SET_NAME, q=True)
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
