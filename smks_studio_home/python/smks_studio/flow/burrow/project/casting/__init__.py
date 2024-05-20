@@ -164,6 +164,9 @@ class UpdateSetContentInCasting(flow.ConnectAction):
     def accept_label(self, objects, urls):
         from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
         if not self._casting.allow_drag_and_drop():
+            logging.getLogger("kabaret.smks_studio").debug("'{}' does not accept drag and drop".format(
+                self._casting.oid())
+            )
             return
 
         dropable_objects = self.get_existing_sets(objects)
@@ -442,7 +445,7 @@ class Casting(SmksMap):
     # Todo: set the proper link
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/casting"
     ICON = 'casting'
-
+    ALLOW_DRAG_AND_DROP = True
     entity = flow.Parent()
 
     _update_set_content = flow.Child(UpdateSetContentInCasting)
@@ -783,11 +786,12 @@ class Casting(SmksMap):
         return self.entity
 
     def allow_drag_and_drop(self):
-        return True
+        return self.ALLOW_DRAG_AND_DROP
 
 
 class ItemCasting(Casting):
 
+    ALLOW_DRAG_AND_DROP = False
     casting_item = flow.Parent()
     manage_casting_action = flow.Child(ManageCastingAction)
 
@@ -817,20 +821,6 @@ class ItemCasting(Casting):
         parent_items_casted_assets = [item.casted.get() for item in parent_items if item.casted.get()]
         return parent_items_casted_assets
 
-    # def get_item_recursive_casting(self, item, asset_list=None):
-    #     """
-    #     Gets casting of item and casting of all of its casted items recursively
-    #     """
-    #     if not asset_list:
-    #         asset_list = []
-    #     for casting_item in item.casting.mapped_items():
-    #         casted = casting_item.casted.get()
-    #         if casted:
-    #             asset_list.append(casted)
-    #         asset_list.append(casted)
-    #         return self.get_item_recursive_casting(casting_item, asset_list)
-    #     return asset_list
-
     def get_root_item(self):
         from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
         root_entity = self
@@ -855,5 +845,3 @@ class ItemCasting(Casting):
         else:
             return False
 
-    def allow_drag_and_drop(self):
-        return False

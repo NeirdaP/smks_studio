@@ -87,8 +87,8 @@ class CastingList(QtWidgets.QWidget):
                             if 'gpu' in shape_type:
                                 meshes.append(mesh)
                                 meshes += cmds.listRelatives(mesh, p=True)
-                        except RuntimeError:
-                            pass
+                        except RuntimeError as e:
+                            print(e)
                         else:
                             if len(meshes) > 10:
                                 break
