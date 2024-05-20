@@ -228,6 +228,7 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
         style = self._row.get('_style', {})
 
         self.color = style.get("color")
+
         if not self.color:
             self.color = QtGui.QColor(*make_color(self.oid.rsplit('/', 1)[-1]))
             self.color = QtGui.QColor.fromHsl(self.color.hue(), 75, 100)
@@ -240,7 +241,6 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
 
         self.drag_position = None
         self.drag_action = None
-
         self.update_row(row)
 
     def get_activate_oid(self, col):
@@ -310,6 +310,41 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
         drag.setMimeData(mime_data)
 
         self.drag_action = drag.exec_(QtCore.Qt.CopyAction)
+
+    def paintEvent(self, event):
+        from qt_utils.utils import draw_text
+        super().paintEvent(event)
+        painter = QtGui.QPainter(self)
+        option = QtWidgets.QStyleOptionButton()
+        option.initFrom(self)
+
+        statuses = self._row["_style"].get("statuses")
+        if not statuses:
+            return
+
+        # Get status label and color
+        status_label = statuses[0].get()
+        status_color = statuses[0].colors().get(status_label)
+
+        # Define a rectangle that will contain the status to be displayed
+        status_rect_top = option.rect.top() + option.rect.height() * 0.5
+        status_rect_height = option.rect.height() * 0.5
+        status_rect = QtCore.QRect(
+            option.rect.left(),
+            status_rect_top,
+            option.rect.width(),
+            status_rect_height
+        )
+        option.rect = status_rect
+
+        # Draw status
+        draw_text(
+            painter,
+            option,
+            status_label,
+            background_color=status_color,
+            alignment=QtCore.Qt.AlignCenter
+        )
 
     def eventFilter(self, target, event):
         if event.type() == QtCore.QEvent.MouseButtonRelease:
