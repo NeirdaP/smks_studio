@@ -340,10 +340,9 @@ class MayaActor(MayaProduct):
             self.reap_references(worker)
         remove_all_anim_curves()
 
-        import maya.cmds as cmds
         gpu_set_name = self.get_asset().get_gpu_controller_set_name()
-        if len(cmds.ls(gpu_set_name)) > 0:
-            cmds.delete(gpu_set_name)
+        if len(utils.cmds.ls(gpu_set_name)) > 0:
+            utils.cmds.delete(gpu_set_name)
 
     def reap_references(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils

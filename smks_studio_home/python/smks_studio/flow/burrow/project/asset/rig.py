@@ -522,13 +522,12 @@ class MayaAnimActor(MayaActor):
             if rig_root_grp:
                 utils.cmds.lockNode("rig_root_grp", lock=False)
             self.retrieve_shader()
-        import maya.cmds as cmds
         posing_set_name = self.get_asset().get_posing_output_set_name()
         output_set_name = self.get_asset().get_additional_output_set_name()
-        if len(cmds.ls(posing_set_name)) > 0:
-            cmds.delete(posing_set_name)
-        if len(cmds.ls(output_set_name)) > 0:
-            cmds.delete(output_set_name)
+        if len(utils.cmds.ls(posing_set_name)) > 0:
+            utils.cmds.delete(posing_set_name)
+        if len(utils.cmds.ls(output_set_name)) > 0:
+            utils.cmds.delete(output_set_name)
 
         super(MayaAnimActor, self).pre_configure_scene(job, worker)
 
