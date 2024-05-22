@@ -309,7 +309,7 @@ class SanityCheck:
 
             return
 
-        if len(self.result.found_items) > 0 and self.set_name != "":
+        if self.result and len(self.result.found_items) > 0 and self.set_name != "":
             try:
                 set_list.add_a_set(self.set_name, self.result.found_items)
             except Exception as e:
