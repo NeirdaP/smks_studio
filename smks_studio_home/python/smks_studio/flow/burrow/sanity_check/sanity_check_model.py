@@ -257,7 +257,7 @@ class SanityCheck:
         self.set_name = None
         self.mandatory = None
         self.initial_state = None
-        self.result = SanityCheckResult(State.INIT, "", [])
+        self.result: Optional[SanityCheckResult] = None
         self.reset_result()
 
     def initialization_from_json(self, name, parent, functions, description,
@@ -292,7 +292,11 @@ class SanityCheck:
         mod_name, func_name = line.rsplit(".", 1)
         mod = importlib.import_module(mod_name)
         func = getattr(mod, func_name)
+        print('---')
+        print("func : ", func)
+        print("argument : ", argument)
         self.result = func(argument)
+        print("self.result : ", self.result)
 
     def run_function(self, set_list):
         """Run the 'default' function and do additional treatments.
