@@ -292,11 +292,7 @@ class SanityCheck:
         mod_name, func_name = line.rsplit(".", 1)
         mod = importlib.import_module(mod_name)
         func = getattr(mod, func_name)
-        print('---')
-        print("func : ", func)
-        print("argument : ", argument)
         self.result = func(argument)
-        print("self.result : ", self.result)
 
     def run_function(self, set_list):
         """Run the 'default' function and do additional treatments.
@@ -313,7 +309,7 @@ class SanityCheck:
 
             return
 
-        if self.result and len(self.result.found_items) > 0 and self.set_name != "":
+        if len(self.result.found_items) > 0 and self.set_name != "":
             try:
                 set_list.add_a_set(self.set_name, self.result.found_items)
             except Exception as e:
