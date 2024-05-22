@@ -257,7 +257,7 @@ class SanityCheck:
         self.set_name = None
         self.mandatory = None
         self.initial_state = None
-        self.result: Optional[SanityCheckResult] = None
+        self.result = SanityCheckResult(State.INIT, "", [])
         self.reset_result()
 
     def initialization_from_json(self, name, parent, functions, description,
