@@ -361,6 +361,7 @@ class MayaDisplayShader(MayaProduct):
             # extra attribute to save objects with the currently assigned shader
             cmds.addAttr(shader, ln="shader_assignation", dt="string")
             assigned = set(cmds.ls(assigned, l=True)).intersection(maya_objects)
+            assigned = [obj.split("|")[-1] for obj in assigned]
             cmds.setAttr(shader + ".shader_assignation", ";".join(assigned), type="string")
 
             # add shader engines to the export list
