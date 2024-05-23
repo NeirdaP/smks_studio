@@ -161,7 +161,7 @@ class VersaSystem(VersioningSystem):
         shutil.copyfile(file_path, bck_file)
         self.clean_backup_dir()
 
-    def send_command(self, message, timeout=4):
+    def send_command(self, message, timeout=20):
         logger = logging.getLogger('kabaret.smks_studio.file')
 
         if self.connection_attempts > 2:
@@ -198,8 +198,9 @@ class VersaSystem(VersioningSystem):
                 return json.loads(data)
             except ValueError:
                 raise RuntimeError("Cannot interpret Versa result: {}".format(data))
-        logger.warning("The command {} receive no response from Versa".format(message))
-        return None
+        else:
+            logger.warning("The command {} receive no response from Versa".format(message))
+            return None
 
     def is_versioned(self, file):
         file = file.path()
@@ -239,7 +240,7 @@ class VersaSystem(VersioningSystem):
         return locker, locker == getpass.getuser()
 
     def lock(self, file):
-        result = self.send_command('lock "%s" %s' % (file.path(), getpass.getuser()), timeout=15)
+        result = self.send_command('lock "%s" %s' % (file.path(), getpass.getuser()))
         file.touch()
         file._mng.parent.touch()
         return result
