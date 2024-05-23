@@ -18,7 +18,7 @@ from kabaret import flow
 from six import string_types as basestring
 
 from smks_kabaret.values.user_value import CustomizableParam
-from smks_studio.utils import file
+from smks_studio.utils import file, color
 from smks_studio.utils.file import file_modification_date, file_size
 from .versioning import VersioningSystem
 
@@ -182,11 +182,16 @@ class VersaSystem(VersioningSystem):
         ready = select.select([sock], [], [], timeout)
         data = []
         count = 0
+        DATA_BITS_CHUNK = 2048
+        # If VersaError happens because the retrieved data is too big,
+        # raising the RETRIEVE_DATA_COUNT_LIMIT value will fix the problem
+        RETRIEVE_DATA_COUNT_LIMIT = 150
+
         while ready[0]:
             count += 1
-            data.append(sock.recv(2048))
+            data.append(sock.recv(DATA_BITS_CHUNK))
             ready = select.select([sock], [], [], 0.005)
-            if count >= 15:
+            if count >= RETRIEVE_DATA_COUNT_LIMIT:
                 break
 
         sock.close()
@@ -197,7 +202,12 @@ class VersaSystem(VersioningSystem):
             try:
                 return json.loads(data)
             except ValueError:
-                raise RuntimeError("Cannot interpret Versa result: {}".format(data))
+                logger.error(
+                    "<font color={}>Versa data retrieved is probably bigger than {} bits, "
+                    "ask the devs about it.</font>\n"
+                    "VersaError: Cannot interpret Versa result: {}, ".format(color.ERROR_COLOR, DATA_BITS_CHUNK * RETRIEVE_DATA_COUNT_LIMIT, data)
+                )
+                return
         else:
             logger.warning("The command {} receive no response from Versa".format(message))
             return None
