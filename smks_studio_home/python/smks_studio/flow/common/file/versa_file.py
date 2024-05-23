@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import
 
-import getpass
 import json
 import logging
 import os
@@ -14,17 +13,18 @@ import time
 from threading import Thread
 
 import select
-from kabaret import flow
 from six import string_types as basestring
 
 from smks_kabaret.values.user_value import CustomizableParam
 from smks_studio.utils import file, color
-from smks_studio.utils.file import file_modification_date, file_size
+from smks_studio.utils.file import file_modification_date
 from .versioning import VersioningSystem
 
-# lib imports
-
 VERSA_BCK_DIR = "_VERSA_BCK"
+DATA_BITS_CHUNK = 2048
+# If VersaError happens because the retrieved data is too big,
+# raising the RETRIEVE_DATA_COUNT_LIMIT value will fix the problem
+RETRIEVE_DATA_COUNT_LIMIT = 150
 
 
 class VersaFileWatcher(Thread):
@@ -180,10 +180,6 @@ class VersaSystem(VersioningSystem):
         ready = select.select([sock], [], [], timeout)
         data = []
         count = 0
-        DATA_BITS_CHUNK = 2048
-        # If VersaError happens because the retrieved data is too big,
-        # raising the RETRIEVE_DATA_COUNT_LIMIT value will fix the problem
-        RETRIEVE_DATA_COUNT_LIMIT = 150
 
         while ready[0]:
             count += 1
@@ -203,7 +199,9 @@ class VersaSystem(VersioningSystem):
                 logger.error(
                     "<font color={}>Versa data retrieved is probably bigger than {} bits, "
                     "ask the devs about it.</font>\n"
-                    "VersaError: Cannot interpret Versa result: {}, ".format(color.ERROR_COLOR, DATA_BITS_CHUNK * RETRIEVE_DATA_COUNT_LIMIT, data)
+                    "VersaError: Cannot interpret Versa result: {}, ".format(
+                        color.ERROR_COLOR, DATA_BITS_CHUNK * RETRIEVE_DATA_COUNT_LIMIT, data
+                    )
                 )
                 return
         else:
@@ -268,6 +266,7 @@ class VersaSystem(VersioningSystem):
             return True, ''
         if locker == self.root().session().cmds.Flow.current_user()["account_name"]:
             return True, ''
+        return False, '%s has the lock' % locker
         return False, '%s has the lock' % locker
 
     def on_edit(self, file, process):
