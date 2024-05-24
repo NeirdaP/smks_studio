@@ -829,11 +829,11 @@ class AnimPublishAction(PublishAll):
     """
     task = indexed_relation(flow.Param("", AnimTaskTypeChoice).ui(tooltip="Task to change the status"), 4)
 
-    def apply_status(self):
+    def apply_status(self, comment="", attachments=None):
         task_name = self.task.get()
         task_tracker = self._parent.get_task().task_tracker
         task_obj = task_tracker.get_tracked_task(task_name)
-        task_obj.set(self.status.get())
+        task_obj.publish_status(self.status.get(), comment=self.publish_message.get(), attachments=attachments)
 
 
 class MayaAnimWork(BaseMayaAnimWork):

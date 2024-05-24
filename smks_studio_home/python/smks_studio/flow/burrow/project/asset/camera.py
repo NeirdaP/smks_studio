@@ -16,8 +16,7 @@ class MakeCameraJob(MayaLocalJob):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
-        from third_party.smks_core.rigging import cam as cam_rigging
-        from third_party.smks_core.utils.maya import cameras
+        from third_party.smks_core.api.smks_studio import create_default_camera, rig_cams
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(0, 5, "Init Scene")
@@ -34,9 +33,9 @@ class MakeCameraJob(MayaLocalJob):
 
         setup_scene.add_to_versioning()
         utils.open_new_scene(setup_scene.path(), maya_settings)
-        worker.set_progress(2, 5, "Create Camera")
-        cam, cam_shape = cameras.create_default_camera(cam_name)
-        cam_rigging.rig_cams(self._cam, [cam_name])
+        worker.set_progress(2, 5, "Create Camera")        
+        cam, cam_shape = create_default_camera(cam_name)
+        rig_cams(self._cam, [cam_name])
         rigging_anim.add_to_bksn([cam], bake.get_bksn_name(self._cam.name()))
 
         worker.set_progress(4, 5, "Save & Publish")

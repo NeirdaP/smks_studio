@@ -356,7 +356,7 @@ class MayaUSD(MayaProduct):
 
         worker.set_progress(30, 100, "Pre Configure")
         self.pre_configure_scene(job, worker)
-
+        
         self.export()
 
         worker.set_progress(90, 100, "Save")
@@ -394,12 +394,18 @@ class MayaUSD(MayaProduct):
         """
         return None
 
+    def pre_configure_scene(self, job, worker):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        maya_utils.remove_all_namespaces()
+
 
 class MayaSmoothedUSD(MayaUSD):
 
     def pre_configure_scene(self, job, worker):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        super().pre_configure_scene(job, worker)
+
         for obj in maya_utils.filter_objects(self.get_export_content(), all_descendants=True):
             try:
                 divisions = maya_utils.cmds.getAttr("{}.{}".format(obj, MayaModAlembic.SMOOTH_ATTR))
@@ -427,9 +433,10 @@ class MayaActor(MayaProduct):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+        from third_party.smks_core.api.smks_studio import remove_all_anim_curves
         super(MayaActor, self)._apply_open_hooks()
 
+        utils.remove_invalid_references()
         utils.remove_smooth_preview()
         if self.should_reap_references():
             self.reap_references(worker)
@@ -549,7 +556,7 @@ class MayaActor(MayaProduct):
 
     def set_shaders_color_for_meshes(self, meshes, attribute, color, force_disconnect=True):
         import maya.cmds as cmds
-        from smks_core.utils.maya.shaders import get_assigned_shaders
+        from third_party.smks_core.api.smks_studio import get_assigned_shaders
 
         shaders = set()
         for object in cmds.ls(meshes, shapes=True):
@@ -609,7 +616,7 @@ class MayaActor(MayaProduct):
         utils.fix_broken_shader()
         utils.unload_useless_plugins()
         self.clean_eyes()
-        self.repath_textures_to_low(worker)
+        # self.repath_textures_to_low(worker)
         utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
 
@@ -622,6 +629,9 @@ class MayaActor(MayaProduct):
             utils.cmds.delete(utils.list_set_content(
                 self._asset.get_posing_output_set_name())
             )
+
+        utils.reap_references()
+        utils.remove_all_namespaces()
         super(MayaActor, self).post_configure_scene(job, worker)
 
     def get_export_content(self):
@@ -707,13 +717,15 @@ class MayaActor(MayaProduct):
         from .shading import MayaDisplayShader
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        logger = logging.getLogger("kabaret.smks_studio.maya")
         shading = self._asset.get_task_of_type(MayaShadingTask, create=False)
 
-        if not shading:  #shading task
+        if not shading:  # shading task
             return
 
         display_shader_product = shading.get_product_of_type(MayaDisplayShader, create=False)
-        if not display_shader_product:  #DisplayShader product of shading taks
+        if not display_shader_product:  # DisplayShader product of shading task
             return
 
         file_path = display_shader_product.get_direct_read_path()
@@ -721,13 +733,13 @@ class MayaActor(MayaProduct):
         if not os.path.exists(file_path):
             return
 
-        print("Importing", file_path)
-        utils.import_file(file_path, namespace = 'MayaDisplayShader')
+        logger.debug("Importing MayaDisplay shader '{}'".format(file_path))
+        utils.import_file(file_path, namespace="MayaDisplayShader")
 
-        list_shader = cmds.ls(type = "shadingEngine")
+        list_shader = cmds.ls(type="shadingEngine")
 
         for shading_engine in list_shader:
-            shader = cmds.listConnections(shading_engine+".surfaceShader", source = True)
+            shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
 
             if not shader:
                 continue
@@ -739,12 +751,12 @@ class MayaActor(MayaProduct):
             casting = list(self._asset.casting.get_casting_info().keys())
 
             for obj in assignation.split(";"):
-                shapes = cmds.ls("*" + obj.split(":")[-1], recursive = True)
+                shapes = cmds.ls("*" + obj.split(":")[-1], recursive=True)
 
                 for shape in shapes:
                     if shape.split(":")[0] not in casting:  # exclude shapes from casting
-                        relative = cmds.listRelatives(shape, parent = True, fullPath = True)
-                        cmds.sets(relative, e = True, forceElement = shading_engine)
+                        relative = cmds.listRelatives(shape, parent=True, fullPath=True)
+                        cmds.sets(relative, e=True, forceElement=shading_engine)
 
     def send_to_actorize_task(self):
         actorize_task = self.get_asset().get_task_of_type(ActorizationTask, create=True)

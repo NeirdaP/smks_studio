@@ -631,6 +631,7 @@ class MayaWork(Work):
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.remove_smooth_preview()
+        utils.remove_foster_parents()
 
     def update(self, **kwargs):
         try:

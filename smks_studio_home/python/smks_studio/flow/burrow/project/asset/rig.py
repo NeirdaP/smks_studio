@@ -93,7 +93,7 @@ class RigProduct(MayaProduct):
 
     def _process_scene(self, job, worker):
         import maya.cmds as cmds
-        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+        from third_party.smks_core.api.smks_studio import remove_all_anim_curves
         from smks_studio.flow.common.dcc_scripts.maya import shading
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import compute_smart_path, make_smart_path
@@ -290,14 +290,31 @@ class RigTaskTracker(TaskTracker):
         return [rig]
 
 
+class GenerateRigAction(SmksAction):
+    ICON = "factory"
+    _task = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        work = self._task.get_default_work(create=True)
+        work.initialize(
+            force=True, do_publish=True, do_validate=True
+        )
+
+
 class RigTask(AssetProductTask):
     TYPENAME = 'Rig'
     TASK_SHORT_TYPE = "RIG"
     DEFAULT_ENV = "Anim"
     ICON = 'rig'
     task_tracker = indexed_relation(flow.Child(RigTaskTracker), 1)
-
     inputs = copy_child(AssetProductTask.inputs, RigInputs)
+
+    generate_rig_action = flow.Child(GenerateRigAction).ui(label="Generate Rig")
 
     def __init__(self, parent, name):
         super(RigTask, self).__init__(parent, name)
@@ -380,7 +397,7 @@ class MayaLayoutActor(MayaActor):
 
     def process_actor_dimension(self, meshes, worker):
         import maya.cmds as cmds
-        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+        from third_party.smks_core.api.smks_studio import get_node_dimensions
 
         dimension = [1, 1, 1]
         for shape in cmds.ls(meshes, shapes=True, long=True):
@@ -402,9 +419,9 @@ class MayaLayoutActor(MayaActor):
         """
         import maya.cmds as cmds
 
-        from smks_core.rigging.actor import actorize
+        from third_party.smks_core.api.smks_studio import actorize
         try:
-            from smks_core.naming_conventions import get_convention
+            from smks_core.api.smks_studio import get_convention
         except ImportError as e:
             print(e)
             from smks_core.naming import get_convention
@@ -514,8 +531,8 @@ class MayaAnimActor(MayaActor):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
-        from smks_core.rigging.elements import RigElements
+        from smks_core.api.smks_studio import DEFAULT_NAMING_CONVENTION
+        from third_party.smks_core.api.smks_studio import RigElements
 
         super(MayaAnimActor, self).post_configure_scene(job, worker)
 
@@ -556,7 +573,8 @@ class MayaAnimActor(MayaActor):
             # Unlock rig_root_grp
             rig_root_grp = maya_utils.cmds.ls("rig_root_grp")
             if rig_root_grp:
-                maya_utils.cmds.lockNode("rig_root_grp", lock=False)
+                for rig_root_grp in maya_utils.cmds.ls("rig_root_grp"):
+                    maya_utils.cmds.lockNode(rig_root_grp, lock=False)
 
             # Retrieve shaders
             self.retrieve_shader()
@@ -582,8 +600,8 @@ class MayaGPUActor(MayaActor):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
-        from smks_core.rigging.elements import RigElements
+        from smks_core.api.smks_studio import DEFAULT_NAMING_CONVENTION
+        from third_party.smks_core.api.smks_studio import RigElements
 
         naming_convention = DEFAULT_NAMING_CONVENTION
         core_name = naming_convention.get_first_controller_name()
@@ -609,7 +627,7 @@ class MayaGPUActor(MayaActor):
     def process_actor_dimension(self, source_path, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+        from third_party.smks_core.api.smks_studio import get_node_dimensions
 
         alembic_nodes = utils.import_file(source_path)
         dimension = [1, 1, 1]
@@ -629,9 +647,9 @@ class MayaGPUActor(MayaActor):
     def actorize_cache(self, source_path, cache_node, worker):
         import maya.cmds as cmds
 
-        from smks_core.rigging.actor import actorize
+        from third_party.smks_core.api.smks_studio import actorize
         try:
-            from smks_core.naming_conventions import get_convention
+            from smks_core.api.smks_studio import get_convention
         except ImportError as e:
             print(e)
             from smks_core.naming import get_convention
