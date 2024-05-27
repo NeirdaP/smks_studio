@@ -143,7 +143,7 @@ class RenderFolderBlenderEdit(BABBlenderEdit):
 
 class PlayerProgramChoice(flow.values.ChoiceValue):
     BLENDER, DJV, NUKE, MR_VIEWER, RV = 'Blender', "DJV", "Nuke", "MrViewer", "RV"
-    CHOICES = [BLENDER, DJV, NUKE, MR_VIEWER, RV]
+    CHOICES = [RV, DJV, MR_VIEWER, BLENDER, NUKE]
 
     @classmethod
     def get_default(cls):
