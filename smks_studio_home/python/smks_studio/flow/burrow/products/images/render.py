@@ -9,6 +9,7 @@ from kabaret import flow
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction, SmksRelative
 
+from smks_studio.flow.common.file.blast import BlastPlayAction
 from smks_studio.flow.common.file.file import Versionable, File, Folder
 from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder, \
     PlayerProgramChoice
@@ -217,6 +218,7 @@ class RenderProduct(FolderProduct):
     TYPENAME = 'Rendered'
 
     publish = SmksRelative(default_type=flow.Action)
+    play = flow.Child(BlastPlayAction)    
     open_with = flow.Child(OpenWithAction)
     play_video = flow.Child(OpenVideoWithAction)
     initialize_folder = flow.Child(InitializeRenderProductFolderAction)
