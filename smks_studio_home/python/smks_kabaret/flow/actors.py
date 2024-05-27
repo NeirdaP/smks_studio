@@ -576,10 +576,6 @@ class CreateBurrowProjectAction(CreateProjectAction):
         tooltip="Initialize the project, especially "
                 "the folders and configure the versioning"
     )
-    initialize_kitsu = flow.BoolParam(True).ui(
-        tooltip="Create the kitsu project and configure it "
-                "from the \"Template3D\" project"
-    )
 
     maya_version = flow.SessionParam("2022").ui(
         tooltip="Define the Maya version"
@@ -626,8 +622,6 @@ class CreateBurrowProjectAction(CreateProjectAction):
         project.store.set(self.projects_store.get())
         if self.initialize_project.get():
             project.initialize_project()
-        if self.initialize_kitsu.get():
-            project.admin.production_tracker.init_default_kitsu_project()
         env_maya = project.get_environment('Maya')
         env_maya.version.set(self.maya_version.get())
         env_nuke = project.get_environment('Nuke')
