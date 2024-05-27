@@ -531,6 +531,7 @@ class MayaAnimActor(MayaActor):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset.actors import retrieve_shader
         from smks_core.api.smks_studio import DEFAULT_NAMING_CONVENTION
         from third_party.smks_core.api.smks_studio import RigElements
 
@@ -577,7 +578,7 @@ class MayaAnimActor(MayaActor):
                     maya_utils.cmds.lockNode(rig_root_grp, lock=False)
 
             # Retrieve shaders
-            self.retrieve_shader()
+            retrieve_shader(self.get_asset())
 
 
 class MayaGPUActor(MayaActor):
@@ -751,6 +752,7 @@ class MayaGPUCacheActor(MayaActor):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset.actors import retrieve_shader
 
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
@@ -762,7 +764,7 @@ class MayaGPUCacheActor(MayaActor):
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.get_direct_read_path())
-        self.retrieve_shader()
+        retrieve_shader(self.get_asset())
         self.pre_configure_scene(job, worker)
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
