@@ -40,7 +40,7 @@ def forbidden_names_fnc(set_list):
             result = cmds.ls("msh_grp")
             return SanityCheckResult(State.BLOCKING, message, result)
         else:
-        return SanityCheckResult(State.VALID, "No forbidden name found", [])
+            return SanityCheckResult(State.VALID, "No forbidden name found", [])
 
     else:
         return SanityCheckResult(State.VALID, "Current scene task is not Mod", [])
