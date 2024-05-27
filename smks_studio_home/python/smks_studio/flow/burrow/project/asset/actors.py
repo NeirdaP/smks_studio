@@ -85,6 +85,7 @@ def retrieve_shader(asset):
     import maya.cmds as cmds
     from smks_studio.flow.common.dcc_scripts.maya import utils
     shading = asset.get_task_of_type(MayaShadingTask, create=False)
+    logger = logging.getLogger("kabaret.smks_studio.maya")
 
     if not shading:  #shading task
         return
@@ -98,7 +99,7 @@ def retrieve_shader(asset):
     if not os.path.exists(file_path):
         return
 
-    print("Importing", file_path)
+    logger.debug("Importing {}".format(file_path))
     utils.import_file(file_path, namespace='MayaDisplayShader')
 
     list_shader = cmds.ls(type="shadingEngine")
@@ -107,6 +108,7 @@ def retrieve_shader(asset):
         shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
 
         if not shader:
+            logger.warning("No MayaDisplayShader product found in shading task")
             continue
         if not cmds.attributeQuery("shader_assignation", node=shader[0], exists=True):
             continue
