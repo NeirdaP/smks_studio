@@ -182,9 +182,9 @@ class RenderFolderRVPlayer(RVPlayer):
         if not filenames:
             raise RuntimeError("Could not find any image sequences in the following folder: %r. \
                                Check output products" % filenames)
-        res = [executable]
-        res.extend(filenames)
-        return res
+        command_args = [executable]
+        command_args.extend(filenames)
+        return command_args
 
 class RenderFolderMRViewer(MrViewer):
     _open_with = flow.Parent()

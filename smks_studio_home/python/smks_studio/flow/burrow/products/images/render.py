@@ -14,6 +14,7 @@ from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFo
     PlayerProgramChoice
 from smks_studio.flow.common.file.video import Video
 from smks_studio.flow.common.action.video import VideoPlayerChoice
+from smks_studio.flow.common.action.images import VersionChoice
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
@@ -185,10 +186,7 @@ class OpenWithAction(ActionMirror):
         self.set_mirrored_action(self._product.file.open_with)
 
 
-from smks_studio.flow.common.action.images import VersionChoice
-
 class VersionedOpenWithAction(OpenWithAction):
-
     version = flow.Param('', VersionChoice)
 
     def _get_versioned_folder(self):
@@ -198,8 +196,8 @@ class VersionedOpenWithAction(OpenWithAction):
         folder = self._get_versioned_folder()
         
         if self.version.get_default_value() and self.version.get():
-            val = folder.get_version_path(version=self.version.get(), in_repo=True)
-        self._mirrored.set_version(val)
+            version_path = folder.get_version_path(version=self.version.get(), in_repo=True)
+        self._mirrored.set_version(version_path)
         
         if button is self.CANCEL:
             return
