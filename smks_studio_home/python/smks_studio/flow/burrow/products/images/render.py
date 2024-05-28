@@ -15,6 +15,7 @@ from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFo
     PlayerProgramChoice
 from smks_studio.flow.common.file.video import Video
 from smks_studio.flow.common.action.video import VideoPlayerChoice
+from smks_studio.flow.common.action.images import VersionChoice
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
@@ -186,6 +187,33 @@ class OpenWithAction(ActionMirror):
         self.set_mirrored_action(self._product.file.open_with)
 
 
+class VersionedOpenWithAction(OpenWithAction):
+    version = flow.Param('', VersionChoice)
+
+    def _get_versioned_folder(self):
+        return self._product.folder
+    
+    def run(self, button):
+        folder = self._get_versioned_folder()
+        
+        if self.version.get_default_value() and self.version.get():
+            version_path = folder.get_version_path(version=self.version.get(), in_repo=True)
+        self._mirrored.set_version(version_path)
+        
+        if button is self.CANCEL:
+            return
+        if self.player.get() == PlayerProgramChoice.NUKE:
+            return self._mirrored._nuke_player.run('')
+        if self.player.get() == PlayerProgramChoice.DJV:
+            return self._mirrored._djview.run('')
+        if self.player.get() == PlayerProgramChoice.BLENDER:
+            return self._mirrored._blender.run('')
+        if self.player.get() == PlayerProgramChoice.MR_VIEWER:
+            return self._mirrored._mr_viewer.run('')
+        if self.player.get() == PlayerProgramChoice.RV:
+            return self._mirrored._rv.run('')
+        
+
 class OpenVideoWithAction(ActionMirror):
     _product = flow.Parent()
 
@@ -218,8 +246,8 @@ class RenderProduct(FolderProduct):
     TYPENAME = 'Rendered'
 
     publish = SmksRelative(default_type=flow.Action)
+    open_with = flow.Child(VersionedOpenWithAction)
     play = flow.Child(BlastPlayAction)    
-    open_with = flow.Child(OpenWithAction)
     play_video = flow.Child(OpenVideoWithAction)
     initialize_folder = flow.Child(InitializeRenderProductFolderAction)
     generate_action = flow.Child(flow.Object).ui(hidden=True)

@@ -494,7 +494,6 @@ def seq_matcher():
 
 def get_image_sequences_from_dir(path):
     # Given a directory of images, parse out the image sequence(s) contained and return as list
-    import re
     if not os.path.isdir(path):
         return
     frame_ranges = {}
