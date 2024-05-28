@@ -304,7 +304,7 @@ class VersaSystem(VersioningSystem):
         """
         file = file.path()
         return self.send_command(
-            "steal %s %s" % (file, self.root().session().cmds.Flow.current_user()["account_name"])
+            'steal "%s" %s' % (file, self.root().session().cmds.Flow.current_user()["account_name"])
         )
 
     def can_publish(self, file):
