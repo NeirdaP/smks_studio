@@ -4,7 +4,6 @@
 
 from __future__ import absolute_import
 
-import getpass
 import json
 import logging
 import os
@@ -14,17 +13,18 @@ import time
 from threading import Thread
 
 import select
-from kabaret import flow
 from six import string_types as basestring
 
 from smks_kabaret.values.user_value import CustomizableParam
-from smks_studio.utils import file
-from smks_studio.utils.file import file_modification_date, file_size
+from smks_studio.utils import file, color
+from smks_studio.utils.file import file_modification_date
 from .versioning import VersioningSystem
 
-# lib imports
-
 VERSA_BCK_DIR = "_VERSA_BCK"
+DATA_BITS_CHUNK = 2048
+# If VersaError happens because the retrieved data is too big,
+# raising the RETRIEVE_DATA_COUNT_LIMIT value will fix the problem
+RETRIEVE_DATA_COUNT_LIMIT = 150
 
 
 class VersaFileWatcher(Thread):
@@ -95,23 +95,21 @@ class VersaSystem(VersioningSystem):
         for thread in self.threads.values():
             thread.join()
 
-    @classmethod
-    def _get_backup_dir(cls, user=False):
+    def _get_backup_dir(self, user=False):
         import tempfile
         path = os.path.join(tempfile.gettempdir(), VERSA_BCK_DIR)
         if user:
-            return os.path.join(path, getpass.getuser())
+            return os.path.join(path, self.root().session().cmds.Flow.current_user()["account_name"])
         else:
             return path
 
-    @classmethod
-    def clean_backup_dir(cls):
+    def clean_backup_dir(self):
         """
         remove oldest backup (after 14 days)
         """
 
         timestamp = int(time.time())
-        tmp_dir = cls._get_backup_dir()
+        tmp_dir = self._get_backup_dir()
 
         for root, folder, files in os.walk(tmp_dir):
             for file in files:
@@ -161,7 +159,7 @@ class VersaSystem(VersioningSystem):
         shutil.copyfile(file_path, bck_file)
         self.clean_backup_dir()
 
-    def send_command(self, message, timeout=4):
+    def send_command(self, message, timeout=20):
         logger = logging.getLogger('kabaret.smks_studio.file')
 
         if self.connection_attempts > 2:
@@ -182,11 +180,12 @@ class VersaSystem(VersioningSystem):
         ready = select.select([sock], [], [], timeout)
         data = []
         count = 0
+
         while ready[0]:
             count += 1
-            data.append(sock.recv(2048))
+            data.append(sock.recv(DATA_BITS_CHUNK))
             ready = select.select([sock], [], [], 0.005)
-            if count >= 15:
+            if count >= RETRIEVE_DATA_COUNT_LIMIT:
                 break
 
         sock.close()
@@ -197,9 +196,17 @@ class VersaSystem(VersioningSystem):
             try:
                 return json.loads(data)
             except ValueError:
-                raise RuntimeError("Cannot interpret Versa result: {}".format(data))
-        logger.warning("The command {} receive no response from Versa".format(message))
-        return None
+                logger.error(
+                    "<font color={}>Versa data retrieved is probably bigger than {} bits, "
+                    "ask the devs about it.</font>\n"
+                    "VersaError: Cannot interpret Versa result: {}, ".format(
+                        color.ERROR_COLOR, DATA_BITS_CHUNK * RETRIEVE_DATA_COUNT_LIMIT, data
+                    )
+                )
+                return
+        else:
+            logger.warning("The command {} receive no response from Versa".format(message))
+            return None
 
     def is_versioned(self, file):
         file = file.path()
@@ -228,7 +235,7 @@ class VersaSystem(VersioningSystem):
         else:
             self.send_command('add_file "%s"' % file.path())
         data = json.dumps({
-            'author': getpass.getuser(), 'message': "First Version",
+            'author': self.root().session().cmds.Flow.current_user()["account_name"], 'message': "First Version",
             'versions': [], 'from_head': not file.is_folder()
         })
         self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
@@ -236,10 +243,12 @@ class VersaSystem(VersioningSystem):
     def get_locker(self, file):
         file = file.path()
         locker = self.send_command('locker "%s"' % file)
-        return locker, locker == getpass.getuser()
+        return locker, locker == self.root().session().cmds.Flow.current_user()["account_name"]
 
     def lock(self, file):
-        result = self.send_command('lock "%s" %s' % (file.path(), getpass.getuser()), timeout=15)
+        result = self.send_command(
+            'lock "%s" %s' % (file.path(), self.root().session().cmds.Flow.current_user()["account_name"]),
+        )
         file.touch()
         file._mng.parent.touch()
         return result
@@ -255,8 +264,9 @@ class VersaSystem(VersioningSystem):
         locker = self.send_command('locker "%s"' % file.path())
         if not locker:
             return True, ''
-        if locker == getpass.getuser():
+        if locker == self.root().session().cmds.Flow.current_user()["account_name"]:
             return True, ''
+        return False, '%s has the lock' % locker
         return False, '%s has the lock' % locker
 
     def on_edit(self, file, process):
@@ -269,7 +279,7 @@ class VersaSystem(VersioningSystem):
         locker = self.send_command('locker "%s"' % file)
         if not locker:
             return True, ""
-        if locker != getpass.getuser():
+        if locker != self.root().session().cmds.Flow.current_user()["account_name"]:
             return False, "The file is locked"
         return True, ""
 
@@ -283,7 +293,7 @@ class VersaSystem(VersioningSystem):
         locker = self.send_command('locker "%s"' % file)
         if not locker:
             return False, "No lock to steal"
-        if locker == getpass.getuser():
+        if locker == self.root().session().cmds.Flow.current_user()["account_name"]:
             return False, "You already have the lock"
         return True, ""
 
@@ -293,7 +303,9 @@ class VersaSystem(VersioningSystem):
         :param file: smks_studio.flow.common.file.file.File object
         """
         file = file.path()
-        return self.send_command('steal "%s" %s' % (file, getpass.getuser()))
+        return self.send_command(
+            "steal %s %s" % (file, self.root().session().cmds.Flow.current_user()["account_name"])
+        )
 
     def can_publish(self, file):
         file = file.path()
@@ -307,7 +319,7 @@ class VersaSystem(VersioningSystem):
             versions.append(version_name)
         if also_validate:
             versions.append(self.get_valid_version())
-        data = json.dumps({'author': getpass.getuser(), 'message': message.replace('\\', '/'),
+        data = json.dumps({'author': self.root().session().cmds.Flow.current_user()["account_name"], 'message': message.replace('\\', '/'),
                            'versions': versions, 'from_head': not file.is_folder()})
         self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
 

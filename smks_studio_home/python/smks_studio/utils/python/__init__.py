@@ -215,9 +215,9 @@ def profiling(profile_file=None):
         import io
 
     if not profile_file:
-        profile_file = os.path.join("./.profiling", "%s_%s.log" % (getpass.getuser(), int(time.time())))
+        profile_file = os.path.join("./.profiling", "%s_%s.log" % (getpass.getuser().lower(), int(time.time())))
     elif not profile_file.endswith('.log'):
-        profile_file += "_%s_%s.log" % (getpass.getuser(), int(time.time()))
+        profile_file += "_%s_%s.log" % (getpass.getuser().lower(), int(time.time()))
 
     profile_file = os.path.abspath(profile_file)
     try:

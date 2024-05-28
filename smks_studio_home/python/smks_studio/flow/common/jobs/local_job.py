@@ -292,7 +292,7 @@ class LocalJob(SmksObject):
 
     def require_stop(self):
         import getpass
-        self._should_stop.set(getpass.getuser())
+        self._should_stop.set(self.root().session().cmds.Flow.current_user()["account_name"])
 
     def is_running(self):
         return self.status.get() == self.WIP_STATUS
@@ -353,7 +353,7 @@ class LocalJob(SmksObject):
         import json
 
         self.root().session().publish(message=json.dumps(dict(
-            user=getpass.getuser(),
+            user=self.root().session().cmds.Flow.current_user()["account_name"],
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content="{}\nprogress:{}".format(
                 self.message.get() + self.sub_message.get(),
@@ -373,7 +373,7 @@ class LocalJob(SmksObject):
         progress = (step * 100.0) / nb_step
         self.progress.set(progress)
         self.root().session().publish(message=json.dumps(dict(
-            user=getpass.getuser(),
+            user=self.root().session().cmds.Flow.current_user()["account_name"],
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content="%s\nprogress:%r" % (message, progress),
             origin_pid=self.origin_pid.get()
@@ -448,7 +448,7 @@ class LocalJob(SmksObject):
             if self._jobs.running_job.get() == self:
                 self._jobs.unlock()
         self.root().session().publish(message=json.dumps(dict(
-            user=getpass.getuser(),
+            user=self.root().session().cmds.Flow.current_user()["account_name"],
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content="Job Ended\nprogress:100",
             origin_pid=self.origin_pid.get()
@@ -499,7 +499,7 @@ class LocalJob(SmksObject):
         job_title_label = self.title().replace(" Job", "").replace("Make ", "")
 
         self.root().session().publish(job=json.dumps(dict(
-            user=getpass.getuser(),
+            user=self.root().session().cmds.Flow.current_user()["account_name"],
             type=status_type,
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             section=section_title_label,
@@ -513,10 +513,9 @@ class LocalJob(SmksObject):
         self._parent.touch()
 
     def stop(self):
-        import getpass
         import time
 
-        self._should_stop.set(getpass.getuser())
+        self._should_stop.set(self.root().session().cmds.Flow.current_user()["account_name"])
         i = 0
         while self.status.get() not in (self.DONE_STATUS, self.ERROR_STATUS, self.CANCELLED_STATUS) and i < 5:
             time.sleep(1)
@@ -921,7 +920,7 @@ class Jobs(SmksMap):
 
         timestamp = time.time()
         time_str = datetime.datetime.now().strftime('%Y_%m_%d_%Hh%M_%S_%f')
-        user = getpass.getuser()
+        user = self.root().session().cmds.Flow.current_user()["account_name"]
         job_name = '%s_%s_%s' % (self._task_job.name(), time_str, user)
 
         job = self.add(job_name, object_type=job_type)

@@ -3,7 +3,8 @@ import hashlib
 import logging
 import getpass
 import collections
-import random
+import json
+
 from six import string_types as basestring
 
 from kabaret import flow
@@ -11,6 +12,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksMap, SmksDynamicMap
 
 from smks_studio.utils.flow_utils import ActionMirror
+from ldap3 import Server, Connection, ALL, SUBTREE
 
 
 class AddProjectConnectAction(flow.ConnectAction):
@@ -347,8 +349,10 @@ class UserDepartments(flow.values.MultiChoiceValue):
     STRICT_CHOICES = False
     _user = flow.Parent()
 
-    MOD, SETUP, SHADING, ANIM, SIMU, LIGHTING, FX = 'Mod', 'Setup', 'Shading/Texturing',\
-                                                   'Anim', 'Simulation', 'Lighting', 'FX'
+    MOD, SETUP, SHADING, ANIM, SIMU, LIGHTING, FX, COMPOSITING = (
+        "Mod", "Setup", "Shading/Texturing",\
+        "Anim", "Simulation", "Lighting", "FX", "Compositing"
+    )
     CHOICES = [
         MOD,
         SETUP,
@@ -356,7 +360,8 @@ class UserDepartments(flow.values.MultiChoiceValue):
         ANIM,
         SIMU,
         LIGHTING,
-        FX
+        FX,
+        COMPOSITING
     ]
 
     @classmethod
@@ -379,8 +384,9 @@ class EditUserInfoAction(flow.Action):
 
     CANCEL, OK = 'Cancel', 'Modify'
 
-    _user = flow.Parent()
+    user = flow.Parent()
     picture = flow.SessionParam()
+    account_name = flow.SessionParam()
     full_name = flow.SessionParam()
     email = flow.SessionParam()
 
@@ -388,17 +394,18 @@ class EditUserInfoAction(flow.Action):
         return True
 
     def get_buttons(self):
-        self.picture.set(self._user._profile_picture.get())
-        self.full_name.set(self._user._full_name.get())
-        self.email.set(self._user._email.get())
+        self.picture.set(self.user.get_profile_picture())
+        self.account_name.set(self.user.get_account_name())
+        self.full_name.set(self.user.get_full_name())
+        self.email.set(self.user.get_email())
         return [self.CANCEL, self.OK]
 
     def run(self, button):
         if button == self.CANCEL:
             return
-        self._user._profile_picture.set(self.picture.get())
-        self._user._full_name.set(self.full_name.get())
-        self._user._email.set(self.email.get())
+        self.user.set_profile_picture(self.picture.get())
+        self.user.set_full_name(self.full_name.get())
+        self.user.set_email(self.email.get())
 
 
 class ProjectChoicesMirror(ProjectChoices):
@@ -574,7 +581,9 @@ class RemoveUser(flow.Action):
 
 class User(flow.Object):
 
+    _users = flow.Parent()
     _profile_picture = flow.Param("")
+    _account_name = flow.Param("")
     _full_name = flow.Param("")
     _email = flow.Param("")
     _current_machine = flow.Param("Unknown")
@@ -594,32 +603,27 @@ class User(flow.Object):
         type = flow.Param(UserType.default(), UserType)
         departments = flow.Param(UserDepartments.default(), UserDepartments)
 
-    def __init__(self, parent, name):
-        super(User, self).__init__(parent, name)
-        self._full_name.set_default_value(name)
-        self._email.set_default_value("%s@supamonks.com" % name)
-
     def remove_task(self, task):
         self._mng.remove_ref(task.assigned)
 
     def is_current_user(self):
-        return self.name() == getpass.getuser()
+        return self._users.current_user is self
 
     def projects_list(self):
         return [project.name() for project in self.working_projects.mapped_items()]
 
     def is_manager(self):
-        return self.is_admin() or self.type.get() >= UserType.PROD
+        return self.is_admin() or self.type.get_level() >= UserType.get_level_of(UserType.PROD)
 
     def is_admin(self):
-        return self.type.get() >= UserType.SUP or self.name() in ("zwib", "firegreen")
+        return self.type.get_level() >= UserType.get_level_of(UserType.SUP)
 
     def compute_child_value(self, child_value):
         if child_value is self.sum_up:
             if self.is_current_user():
                 self._current_machine.set(os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME", ''))
             user_info = "<h3>%s</h3>" \
-                        "<h4>Machine: %s</h4>" % (self._full_name.get(), self._current_machine.get())
+                        "<h4>Machine: %s</h4>" % (self.get_full_name().get(), self._current_machine.get())
             sum_up = [
                 '<table><tr>',
                 '<td valign=\"middle\"><img src="%s" height="80"/></td>' % self.picture(),
@@ -636,22 +640,23 @@ class User(flow.Object):
     def picture(self):
         from kabaret.app import resources
 
-        picture = self._profile_picture.get()
+        picture = self.get_profile_picture()
         if not picture or not os.path.isfile(picture):
             picture = resources.get("icons.flow", "supa_logo_small")
         return picture
 
     def info(self):
         return {
-            'name': self.name(),
-            'full_name': self._full_name.get(),
-            'email': self._email.get(),
-            'is_admin': self.is_admin(),
-            'is_manager': self.is_manager(),
-            'type': self.type.get(),
-            'departments': self.departments.get(),
-            'picture': self._profile_picture.get(),
-            'oid': self.oid()
+            "name": self.name(),
+            "account_name": self.get_account_name(),
+            "full_name": self.get_full_name(),
+            "email": self.get_email(),
+            "is_admin": self.is_admin(),
+            "is_manager": self.is_manager(),
+            "type": self.type.get(),
+            "departments": self.departments.get(),
+            "picture": self.get_profile_picture(),
+            "oid": self.oid()
         }
 
     def add_project(self, project):
@@ -659,6 +664,34 @@ class User(flow.Object):
 
     def is_assigned_to(self, project):
         self.working_projects.has_project(project)
+
+    def get_profile_picture(self):
+        return self._profile_picture.get()
+
+    def get_account_name(self):
+        return self._account_name.get()
+
+    def get_full_name(self):
+        return self._full_name.get()
+
+    def get_email(self):
+        return self._email.get()
+
+    def set_profile_picture(self, path):
+        self._profile_picture.set(path)
+
+    def set_account_name(self, account_name):
+        self._account_name.set(account_name)
+
+    def set_full_name(self, full_name):
+        self._full_name.set(full_name)
+
+    def set_email(self, email):
+        self._email.set(email)
+
+    @staticmethod
+    def get_user_name_from_account_name(account_name):
+        return account_name.lower().replace(".", "_").replace("-", "_")
 
 
 class Users(flow.Map):
@@ -676,17 +709,90 @@ class Users(flow.Map):
         return User
 
     def reset_current_user(self):
-        self.current_user = getpass.getuser().replace(".", "_").replace("-", "_")
+        account_name = getpass.getuser().lower()
+        self.current_user = User.get_user_name_from_account_name(account_name)
 
         # some services don't have related user
         # and return the machine name with a '$'
         if '$' in self.current_user:
             self.current_user = None
             return
+
+        # Query active directory for user's info with ldap
+        server = Server("supamonks.lan", get_info=ALL)
+        connection = Connection(
+            server=server,
+            user="supa-kabaret-ldap",
+            password="DTLnyq5SW9wygpG6arTmK8V259S82NX3fn8AtxEHb4",
+            auto_bind=True
+        )
+
+        result = connection.search(
+            "OU=Users,OU=Arcueil,DC=supamonks,DC=lan",
+            "(&(objectClass=user)(sAMAccountName={}))".format(account_name),
+            SUBTREE,
+            attributes=["displayName", "mail", "memberOf", "role"]
+        )
+
+        display_name = ""
+        mail = ""
+        member_of = []
+        role = ""
+        if result:
+            entry = connection.entries[0]
+            entry_json = entry.entry_to_json()
+            entry_dict = json.loads(entry_json).get("attributes")
+            display_name = entry_dict.get("displayName") or ""
+            mail = entry_dict.get("mail") or ""
+            member_of = entry_dict.get("memberOf") or []
+            role = entry_dict.get("role") or ""
+            if display_name:
+                display_name = display_name[0]
+            if mail:
+                mail = mail[0]
+            if role:
+                role = role[0]
+
         try:
             self.current_user = self.get_mapped(self.current_user)
-        except:
+        except flow.MappedNameError:
             self.current_user = self.add(self.current_user)
+
+        self.current_user.set_account_name(account_name)
+        self.current_user.set_full_name(display_name)
+        self.current_user.set_email(mail)
+
+        self.current_user.type.set(role)
+        self.current_user.working_projects.clear()
+
+        # Add projects contained in member_of to available projects in Kabaret
+        # Also add common projects contained in the Domain User group, in the parameter accessibleFromAll
+
+        available_projects = []
+        result = connection.search(
+            "CN=Users,DC=supamonks,DC=lan",
+            "(&(objectClass=group)(sAMAccountName=Domain Users))",
+            SUBTREE,
+            attributes=["accessibleFromAll"]
+        )
+        if result:
+            entry = connection.entries[0]
+            entry_json = entry.entry_to_json()
+            entry_dict = json.loads(entry_json).get("attributes")
+            common_projects = entry_dict.get("accessibleFromAll") or []
+            if common_projects:
+                common_projects = common_projects[0]
+
+            common_projects = common_projects.split(",")
+            if common_projects:
+                member_of.extend(common_projects)
+
+        for project in member_of:
+            project_name = project.split(",")[0].split("=")[-1].split("-")[0]
+            if project_name in self.root().available_project_names():
+                available_projects.append(project_name)
+
+        self.current_user.working_projects.set_projects(available_projects)
 
 
 class AssignmentUserChoices(flow.values.ChoiceValue):

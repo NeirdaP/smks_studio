@@ -84,6 +84,23 @@ class MayaAlembicBaked(MayaProduct):
                 utils.add_objects_to_set(meshes_group, bake_output)
                 worker.warning("msh_grp is not in in {}".format(bake_output))
 
+        # Reset pivot of all objects, as parents of meshes may not be exported,
+        # so parent space will change, and change the pivot of meshes as a consequence.
+        objects_to_reset = set()
+
+        for obj in utils.cmds.ls(type="deformableShape", long=True):
+            parents = obj.split("|")
+            parents = parents[1:-1]
+            parents_longname = []
+
+            for i, parent, in enumerate(parents):
+                hierarchy = parents[:i]
+                parent_longname = "|".join(hierarchy) + "|" + parent
+                parents_longname.append(parent_longname)
+
+            objects_to_reset.update(parents_longname)
+
+        utils.reset_pivots(list(objects_to_reset))
         utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
     
@@ -708,7 +725,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         from smks_studio.flow.burrow.project.asset import MayaGPUActor
         from smks_studio.flow.burrow.project.asset import MayaLayoutActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_core.naming_conventions import get_convention
+        from smks_core.api.smks_studio import get_convention
 
         # Get all the namespace of Actor GPU/Layout
         namespaces = [task_input.namespace.get() for task_input in self._task.inputs.mapped_items()

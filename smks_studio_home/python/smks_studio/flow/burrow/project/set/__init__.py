@@ -8,8 +8,8 @@ from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.casting import Casting
 from smks_studio.flow.burrow.project.asset import ActorizationTask, PackValue
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask, SetProductTask
-from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
-from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
+from smks_studio.flow.burrow.project.set.lighting import MayaConfoRenderSetTask
+from smks_studio.flow.burrow.project.shot import MayaConfoRenderTask, MayaLightingTask
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.entity import Entity, EntityWithMontage
@@ -19,7 +19,7 @@ from smks_studio.flow.common.task.tasks import AddTask
 class SetTasks(Tasks):
     TASK_COLORS = {
         SetDressTask.TYPENAME: (142, 155, 69, 255),
-        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
+        MayaConfoRenderTask.TYPENAME: (91, 69, 155, 255),
         MayaLightingTask.TYPENAME: (155, 69, 154, 255),
         ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
@@ -69,7 +69,7 @@ class Set(EntityWithMontage):
 
     TASKS_ORDER = {
         SetDressTask: 50,
-        MayaPreLightingSetTask: 55,
+        MayaConfoRenderSetTask: 55,
         MayaLightingTask: 60,
         ActorizationTask: 70
     }
@@ -85,8 +85,8 @@ class Set(EntityWithMontage):
 
         # Must define task_types as an attribute
         self.task_types = {
-            "SetDress": SetDressTask,
-            "PreLighting": MayaPreLightingSetTask,
+            "Set Dress": SetDressTask,
+            "Confo Render": MayaConfoRenderSetTask,
             "Lighting": self.root().project().settings.get_lighting_task_type(),
         }
 
@@ -247,7 +247,7 @@ class SyncFromProdTracker(ProdTrackerAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
-        self._running.set(getpass.getuser())
+        self._running.set(self.root().session().cmds.Flow.current_user()["account_name"])
 
         prod_tracker_sets = prod_tracker.get_sets()
 

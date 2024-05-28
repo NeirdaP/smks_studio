@@ -158,15 +158,9 @@ class WorkerSession(KabaretSession):
             self.job.start()
             namespace = globals()
             namespace['worker'] = self
-            if getpass.getuser() in ('firegreen',):
-                # TODO: find a better condition even if I know we will not do that
-                profile_file = os.path.join("./.profiling",
-                                            "%s_worker_%s_%s_.log" % (self._session_name, getpass.getuser(),
-                                                                      int(time.time())))
-                with profiling(profile_file):
-                    exec(script, namespace, namespace)
-            else:
-                exec(script, namespace, namespace)
+
+            exec(script, namespace, namespace)
+
         except AbortedError:
             self.logger.info("Aborted !")
         except Exception as err:

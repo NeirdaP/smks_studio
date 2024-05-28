@@ -40,10 +40,10 @@ except Exception as err:
     import traceback
 
     errors = [
-        'Error execution smks userSetup file',
-        '----------------------------',
+        "Error execution smks userSetup file",
+        "----------------------------",
         traceback.format_exc(),
-        '----------------------------',
-        'Organ Pipe not installed correctly!'
+        "----------------------------",
+        "Pipe not installed correctly!"
     ]
     logging.error('\n'.join(errors))

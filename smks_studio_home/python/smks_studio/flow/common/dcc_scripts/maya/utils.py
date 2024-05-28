@@ -117,6 +117,14 @@ def not_undoable():
         cmds.undoInfo(stateWithoutFlush=True)
 
 
+def reset_pivots(objects):
+    for obj in objects:
+        cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
+        cmds.makeIdentity(obj, apply=True)
+        cmds.deformer(obj, type='ffd')
+        cmds.delete(obj, constructionHistory=True)
+
+
 def remove_transforms(objects):
     for object in objects:
         for attr in AXES_TRANSFORM_ATTRS:
@@ -2205,6 +2213,38 @@ def import_render_settings(file_path):
         data = json.load(file)
     renderSettings.decode(data)
 
+def import_render_layers(file_path):
+    import maya.app.renderSetup.model.renderSetup as renderSetup
+    import json
+    render_layer_encoding = []
+
+    for layer in renderSetup.instance().getRenderLayers():
+        render_layer_encoding.append(layer.encode())
+
+    with open(file_path, 'r') as file:
+        json_dicts = json.load(file)
+
+        for json_dict in json_dicts:
+            render_layer_encoding.append(json_dict)
+
+        renderSetup.instance().decode({'renderSetup': {'renderLayers': render_layer_encoding}},
+                                      renderSetup.DECODE_AND_OVERWRITE, None)
+
+def export_render_layers(file_path):
+    """
+    Exports render layers of the current scene to the given file path (as a json file)
+    :param file_path: full path of the json
+    """
+    import maya.app.renderSetup.model.renderSetup as renderSetup
+    import json
+
+    render_layer_encoding = []
+
+    for layer in renderSetup.instance().getRenderLayers():
+        render_layer_encoding.append(layer.encode())
+
+    with open(file_path, "w+") as file:
+        json.dump(render_layer_encoding, fp=file, indent=2, sort_keys=True)
 
 def export_render_settings(file_path):
     """
@@ -2277,7 +2317,7 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
 
 
 def handle_baked_assignations(messager):
-    from smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
+    from third_party.smks_core.api.smks_studio import assign_from_baked_assignations
     assign_from_baked_assignations(None)
 
 
@@ -3071,7 +3111,7 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
-    from smks_core.utils.maya.surfacing import shading
+    from third_party.smks_core.api.smks_studio import get_shaders_from_objects, assign_shader
 
     if not messager:
         messager = print_message
@@ -3085,11 +3125,11 @@ def fix_broken_shader(messager=None):
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
 
     for my_referenced_object in cmds.ls(type='mesh'):
-        shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
+        shadingGrps = get_shaders_from_objects([my_referenced_object])
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
             try:
-                shading.assign_shader(material, [my_referenced_object])
+                assign_shader(material, [my_referenced_object])
             except Exception as e:
                 messager("\tCannot fix it ! %r" % e)
 

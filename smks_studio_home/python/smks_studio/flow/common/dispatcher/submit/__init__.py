@@ -883,7 +883,8 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
             task_statuses = project.admin.task_statuses
 
             prod_tracker.post_task_comment(
-                render_task_id, "Submit Render from {}".format(getpass.getuser()),
+                render_task_id,
+                "Submit Render from {}".format(self.root().session().cmds.Flow.current_user()["account_name"]),
                 status=task_statuses.to_render.get()
             )
         except RuntimeError as e:
