@@ -191,22 +191,8 @@ class WorkingProjects(flow.Map):
     _parent = flow.Parent()
     assign_project = flow.Child(SetProjectsProject)
 
-    PERMANENT_PROJECTS = ['BurrowLab', 'BurrowPractice']
-
     _add_project = flow.Child(AddProjectConnectAction)
     _remove_project = flow.Child(RemoveProjectConnectAction)
-
-    def __init__(self, parent, name):
-        super(WorkingProjects, self).__init__(parent, name)
-        flow = self.root().session().get_actor('Flow')
-        projects_info = dict(flow.get_projects_info())
-        for project_name in self.PERMANENT_PROJECTS:
-            if project_name in projects_info and not self.has_mapped_name(project_name):
-                self.add_project(project_name)
-        if self.has_mapped_name("SupaPractice"):
-            self.remove("SupaPractice")
-        if self.has_mapped_name("SupaLab"):
-            self.remove("SupaLab")
 
     @classmethod
     def mapped_type(cls):
