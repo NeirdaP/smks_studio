@@ -161,7 +161,6 @@ class MayaShadingTask(AssetDispatcherTask):
         super(MayaShadingTask, self).on_validate(validated)
         if isinstance(validated, MayaShadingWork):
             self.ensure_product_from_work(validated, MayaRenderActor)
-            self.ensure_product_from_work(validated, MayaBifrostActor)
             self.ensure_product_from_work(validated, MayaDisplayShader)
             self.ensure_product_from_work(validated, MayaShadingUSD)
 
