@@ -234,17 +234,7 @@ class MultiSanityChecksJob(MayaLocalJob):
         for i, asset in enumerate(self.project.assets.mapped_items()):
             sanity_checks_results = {}
             message = "Executing <font color={}>{}</font> sanity checks for asset <font color={}>{}</font>"
-            worker.set_progress(
-                i+1,
-                total_steps,
-                message.format(
-                    color.WARNING_COLOR,
-                    ModTask.TYPENAME,
-                    color.INFO_COLOR,
-                    asset.name()
-                )
-            )
-            sanity_checks_results.update(asset.execute_mod_sanity_checks())
+
             worker.set_progress(
                 i + 1,
                 total_steps,
@@ -343,11 +333,9 @@ class SanityChecksJob(MayaLocalJob):
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
-        worker.set_progress(1, 10, "Executing Mod Sanity Checks")
 
-        self.sanity_checks_results.append(self.asset.execute_mod_sanity_checks())
         worker.set_progress(5, 10, "Executing Shading Sanity Checks")
-        self.sanity_checks_results.append(asset.execute_shading_sanity_checks())
+        self.sanity_checks_results.append(self.asset.execute_shading_sanity_checks())
         worker.set_progress(10, 10, "Done")
         for sanity_check_result in self.sanity_checks_results:
             for sanity_check_name, value in sanity_check_result.items():
@@ -855,7 +843,8 @@ class Asset(EntityWithMontage):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
         logger = logging.getLogger("kabaret.smks_studio")
 
-        sanity_check_names = ["Textures Names"]
+        sanity_check_names = []
+
         task_name = MayaShadingTask.TYPENAME
         shading_task = self.get_task_of_type(MayaShadingTask)
         if not shading_task:
@@ -868,6 +857,9 @@ class Asset(EntityWithMontage):
             message = "No Shading work found"
             logger.error("No Shading work found")
             return Asset.generate_sanity_check_results(task_name, sanity_check_names, message, [])
+
+        sanity_checks = shading_work.get_sanity_checks()
+        sanity_check_names = [sanity_check.name for sanity_check in sanity_checks]
         try:
             maya_utils.open_scene(shading_work.get_direct_read_path())
         except RuntimeError as e:
