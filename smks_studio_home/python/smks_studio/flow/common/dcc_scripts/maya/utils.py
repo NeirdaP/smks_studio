@@ -119,10 +119,7 @@ def not_undoable():
 
 def reset_pivots(objects):
     for obj in objects:
-        cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
-        cmds.makeIdentity(obj, apply=True)
-        cmds.deformer(obj, type='ffd')
-        cmds.delete(obj, constructionHistory=True)
+        cmds.move(0, 0, 0, "{}.scalePivot".format(obj), "{}.rotatePivot".format(obj))
 
 
 def remove_transforms(objects):
