@@ -784,11 +784,10 @@ class PythonLocalJob(LocalJob):
 
 
 class MayaLocalJob(LocalJob):
-    _task = flow.Parent(3)
 
     def get_environment_namespace(self):
         try:
-            return "Maya", self._task.get_environment_namespace()
+            return "Maya", self._parent.get_environment_namespace()
         except Exception as e:
             logging.getLogger("kabaret.smks_studio.job").debug(str(e))
             return "Maya"
