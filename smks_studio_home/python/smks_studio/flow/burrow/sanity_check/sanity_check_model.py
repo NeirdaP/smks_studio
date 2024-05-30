@@ -304,33 +304,41 @@ class SanityCheck:
         except Exception as e:
             import traceback
             traceback.print_exc()
+            self.exception_result(str(e))
             self.result.message = "Error when executing {}: {}".format(self.name, e)
             self.result.state = State.ERROR
-
-            return
-
-        if len(self.result.found_items) > 0 and self.set_name != "":
-            try:
-                set_list.add_a_set(self.set_name, self.result.found_items)
-            except Exception as e:
-                # TODO: Do not use directly logging to log, use logging.getLogger
-                logging.warning("Cannot add new set: {}".format(e))
+        else:
+            if len(self.result.found_items) > 0 and self.set_name != "":
+                try:
+                    set_list.add_a_set(self.set_name, self.result.found_items)
+                except Exception as e:
+                    self.exception_result(str(e))
 
     def run_fix_function(self, set_list):
         """Run the 'fix' function and do additional treatments.
 
         :param SanityCheckSetList set_list: Useful to get mandatory set
         """
-        self.launch_function("fix", self.result)
-        set_list.remove_a_set(self.set_name)
-        self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
-        self.run_function(set_list)
+        try:
+            self.launch_function("fix", self.result)
+        except Exception as e:
+            self.exception_result(str(e))
+        else:
+            set_list.remove_a_set(self.set_name)
+            self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
+            try:
+                self.run_function(set_list)
+            except Exception as e:
+                self.exception_result(str(e))
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])
 
     def has_a_fix(self):
         return len(self.functions["fix"]) > 0
+
+    def exception_result(self, info):
+        self.result = SanityCheckResult(State.EXCEPTION, info, [])
 
 
 class SanityCheckSetList:
