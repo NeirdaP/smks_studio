@@ -180,7 +180,7 @@ class Deadline(Dispatcher):
             "ExtraInfoKeyValue1=output_folder={}\n".format(destination_path),
             "Comment={}\n".format(comment),
             "OverrideJobFailureDetection=true\n",
-            "FailureDetectionJobErrors=2\n"
+            "FailureDetectionJobErrors=40\n"
         ]
 
         for i, folder in enumerate(job_path):
@@ -485,7 +485,6 @@ class Deadline(Dispatcher):
         else:
             job_path = ["{} {}".format(self.root().project().name(), dept)]
         kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
-
         i = 0
         render_count = len(render_node_names)
         render_images = dict()

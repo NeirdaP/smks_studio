@@ -6,11 +6,12 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject, SmksAction, SmksMap
 from smks_studio.flow.burrow.project.hook import HookScriptsMap
 from smks_studio.flow.common.file.blender import BlenderRenderSet, BlenderCommonResource
-from smks_studio.flow.common.file.file import Folder
+from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.file.json_file import JsonFile, JsonCommonResource
 from smks_studio.flow.common.file.maya import MayaBinaryScene, MayaScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
+
 
 class TexturesLib(Folder):
     """
@@ -204,6 +205,13 @@ class RenderSettingsDummy(SmksObject):
     pass
 
 
+class SubstanceExportPreset(File):
+    ICON = 'file'
+
+    def path_extension(self):
+        return 'spexp'
+
+
 class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
@@ -211,10 +219,12 @@ class CommonResources(SmksObject, FolderMixin):
         shading_render_set = flow.Child(BlenderRenderSet).ui(hidden=True)
         shading_render_set_character = flow.Child(BlenderRenderSet).ui(hidden=True)
         texturing_base_file = flow.Child(SubstanceCommonProject)
+        substance_export_preset = flow.Child(SubstanceExportPreset)
 
     with flow.group("Lighting"):
         aov_library = flow.Child(AovLibraryDummy).injectable(False)
         render_settings = flow.Child(RenderSettingsDummy).injectable(False)
+        render_layers_library = flow.Child(RenderSettingsDummy).injectable(False)
         render_layers = flow.Child(JsonCommonResource).ui(hidden=True)
 
     with flow.group("Actors"):

@@ -15,8 +15,8 @@ class Montage(SmksObject):
     ICON = 'edit'
 
     index = flow.Param(0).ui(hidden=True)
-    first = flow.Param(1)
-    last = flow.Param(100)
+    first = flow.Param(1).watched(True)
+    last = flow.Param(100).watched(True)
 
     nb_frames = flow.Computed()
 
@@ -26,6 +26,8 @@ class Montage(SmksObject):
     def child_value_changed(self, child_value):
         if child_value in (self.first, self.last):
             self.nb_frames.touch()
+            if self._shot.is_connected():
+                self._shot.connect_to_prod_tracker(update_children=False)
             return
         super(Montage, self).child_value_changed(child_value)
 

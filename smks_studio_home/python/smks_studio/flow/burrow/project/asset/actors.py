@@ -332,13 +332,17 @@ class MayaActor(MayaProduct):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+        from third_party.smks_core.api.smks_studio import remove_all_anim_curves
         super(MayaActor, self)._apply_open_hooks()
 
         utils.remove_smooth_preview()
         if self.should_reap_references():
             self.reap_references(worker)
         remove_all_anim_curves()
+
+        gpu_set_name = self.get_asset().get_gpu_controller_set_name()
+        if len(utils.cmds.ls(gpu_set_name)) > 0:
+            utils.cmds.delete(gpu_set_name)
 
     def reap_references(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -454,7 +458,7 @@ class MayaActor(MayaProduct):
 
     def set_shaders_color_for_meshes(self, meshes, attribute, color, force_disconnect=True):
         import maya.cmds as cmds
-        from smks_core.utils.maya.shaders import get_assigned_shaders
+        from third_party.smks_core.api.smks_studio import get_assigned_shaders
 
         shaders = set()
         for object in cmds.ls(meshes, shapes=True):
@@ -514,8 +518,8 @@ class MayaActor(MayaProduct):
         utils.fix_broken_shader()
         utils.unload_useless_plugins()
         self.clean_eyes()
-        self.repath_textures_to_low(worker)
-        utils.clean_shape_names()
+        if self.should_reap_references():
+            utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
 
         renamed = utils.search_and_replace("_mshShape", "_msh")
@@ -523,9 +527,10 @@ class MayaActor(MayaProduct):
             worker.warning("These transforms has been renamed: {}".format(', '.join(renamed)))
 
         if isinstance(self._asset, Asset):
+            posing_output_set_name = utils.find_backward_compatible_set(self._asset.get_posing_output_set_name())
             # Remove Pose Output content
             utils.cmds.delete(utils.list_set_content(
-                self._asset.get_posing_output_set_name())
+                posing_output_set_name)
             )
         super(MayaActor, self).post_configure_scene(job, worker)
 
@@ -554,7 +559,6 @@ class MayaActor(MayaProduct):
         worker.set_progress(10, 100, "Open {}".format(main_source))
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
-
             if main_source.get_direct_read_path().endswith(".abc"):
                 utils.apply_transforms(utils.ls("|*"))
                 utils.remove_transforms(utils.ls("*"))
@@ -592,8 +596,6 @@ class MayaActor(MayaProduct):
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 
-        self.send_to_actorize_task()
-
     def export_set_name(self):
         """
         Implement this by returning the name of a set you want the content to be exported
@@ -628,12 +630,12 @@ class MayaActor(MayaProduct):
             return
 
         print("Importing", file_path)
-        utils.import_file(file_path, namespace = 'MayaDisplayShader')
+        utils.import_file(file_path, namespace="MayaDisplayShader")
 
-        list_shader = cmds.ls(type = "shadingEngine")
+        list_shader = cmds.ls(type="shadingEngine")
 
         for shading_engine in list_shader:
-            shader = cmds.listConnections(shading_engine+".surfaceShader", source = True)
+            shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
 
             if not shader:
                 continue
@@ -645,12 +647,12 @@ class MayaActor(MayaProduct):
             casting = list(self._asset.casting.get_casting_info().keys())
 
             for obj in assignation.split(";"):
-                shapes = cmds.ls("*" + obj.split(":")[-1], recursive = True)
+                shapes = cmds.ls("*" + obj.split(":")[-1], recursive=True)
 
                 for shape in shapes:
                     if shape.split(":")[0] not in casting:  # exclude shapes from casting
-                        relative = cmds.listRelatives(shape, parent = True, fullPath = True)
-                        cmds.sets(relative, e = True, forceElement = shading_engine)
+                        relative = cmds.listRelatives(shape, parent=True, fullPath=True)
+                        cmds.sets(relative, e=True, forceElement=shading_engine)
 
     def send_to_actorize_task(self):
         actorize_task = self.get_asset().get_task_of_type(ActorizationTask, create=True)

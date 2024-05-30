@@ -195,9 +195,8 @@ class SubmitBakeAction(RunJobAction):
 
     def __init__(self, *args, **kwargs):
         super(SubmitBakeAction, self).__init__(*args, **kwargs)
-        if self._anim_bake.get_settings().global_settings.auto_validate_bake.get():
-            self.also_validate.set_default_value(True)
-            self.also_validate.set(True)
+        self.also_validate.set_default_value(True)
+        self.also_validate.set(True)
 
     def _configure_job(self, job, button):
         job.also_validate.set(self.also_validate.get())

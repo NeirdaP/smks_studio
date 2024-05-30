@@ -280,7 +280,7 @@ class MayaWork(Work):
     @classmethod
     def get_main_output_set_name_from_asset(cls, asset_name):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
-        return "{}{}".format(asset_name, MayaModAlembic.SET_SUFFIX)
+        return "{}{}".format(asset_name, MayaModAlembic.SET_NAME)
 
     def get_main_output_set_name(self):
         return self.get_main_output_set_name_from_asset(self._task.get_entity().name())
@@ -493,7 +493,7 @@ class MayaWork(Work):
             AssetRef, MayaActorAnimBaked, MayaActorGPUBaked
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset import CameraAsset
-        from smks_studio.flow.burrow.work_files.maya.lighting import MayaPreLightingWork
+        from smks_studio.flow.burrow.work_files.maya.lighting import MayaConfoRenderWork
         product = ipt.product.get()
         if isinstance(product, MayaActorAnimBaked):
             if isinstance(product, (MayaSetActorAnimBaked, MayaSetActorGPUBaked)):
@@ -509,7 +509,7 @@ class MayaWork(Work):
 
                 if isinstance(asset, CameraAsset):
                     group = group[:-1]
-        elif isinstance(product, MayaPreLightingWork):
+        elif isinstance(product, MayaConfoRenderWork):
             return
         else:
             group = ("ASSETS", product.get_asset().ASSET_SHORT_TYPE)

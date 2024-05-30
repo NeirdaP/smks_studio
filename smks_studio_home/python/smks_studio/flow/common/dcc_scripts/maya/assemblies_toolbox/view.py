@@ -204,7 +204,12 @@ class ViewInterface(QtWidgets.QDialog):
             except RuntimeError as e:
                 print(ref, e)
                 continue
-            available_actors = self.controller.available_actors_types_for(namespace)
+            try:
+                available_actors = self.controller.available_actors_types_for(namespace)
+            except RuntimeError as e:
+                logger = logging.getLogger("kabaret.smks_studio")
+                logger.warning("{}, Skipping".format(e))
+                continue
             if available_actors:
                 try:
                     if actor in available_actors:

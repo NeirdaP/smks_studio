@@ -30,6 +30,22 @@ def decorator(function):
     return check_input
 
 
+def forbidden_names_fnc(set_list):
+    """
+    Check for forbidden names
+    """
+    if set_list.task_name == "Mod":
+        if cmds.objExists("msh_grp"):
+            message = "'msh_grp' name is forbidden, please rename this node"
+            result = cmds.ls("msh_grp")
+            return SanityCheckResult(State.BLOCKING, message, result)
+        else:
+            return SanityCheckResult(State.VALID, "No forbidden name found", [])
+
+    else:
+        return SanityCheckResult(State.VALID, "Current scene task is not Mod", [])
+
+
 def homonyms_fnc(set_list):
     """
     Check for identically named objects.
@@ -182,3 +198,28 @@ def posing_output_fnc(set_list):
     else:
         error_message = "No posing output found."
         return SanityCheckResult(State.ERROR, error_message, [])
+
+
+def compound_group_fnc(set_list):
+    """
+    Check, for compound asset, modeling_compound_grp doesn't be in mod_output
+    """
+    valid_result = SanityCheckResult(State.VALID, "The modeling_compound_grp set is ok.", [])
+    if set_list.is_compound_asset:
+        output_content = get_set_output_content(set_list)
+        if output_content.state == State.ERROR:
+            return output_content
+        else:
+            child = cmds.listConnections(set_list.mandatory_sets)
+            if set_list.group_name in child:
+                message = "The modeling_compound_grp set is in set output."
+                result = [set_list.group_name, set_list.mandatory_sets[0]]
+                return SanityCheckResult(State.WARNING, message, result)
+            else:
+                return valid_result
+    else:
+        return valid_result
+
+
+def fix_compound_group(result):
+    cmds.sets(result.found_items[0], rm=result.found_items[1])
