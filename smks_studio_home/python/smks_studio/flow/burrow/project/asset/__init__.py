@@ -895,6 +895,10 @@ class AddAsset(AddTask):
         super(AddAsset, self)._connect_task_to_prod_tracker(asset)
         asset.change_pack(self.pack.get())
 
+    def get_buttons(self):
+        self.message.set("Add an asset (separate with spaces to add several assets):")
+        return [self.CANCEL, self.OK, self.OK_N_CONTINUE]
+
 
 class Assets(Tasks):
     ICON = 'bank'
@@ -903,8 +907,8 @@ class Assets(Tasks):
     settings = flow.Child(AssetsSettings)  # type: AssetsSettings
     default_cam = SmksConnection(CameraAsset)
 
-    # ingest = flow.Child(IngestAssets)
-    add_task = flow.Child(AddAsset).ui(label="Add Asset")
+    add_asset = flow.Child(AddAsset).ui(label="Add Asset")
+
     edit_settings = flow.Child(GoToSettings)
     sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
 
