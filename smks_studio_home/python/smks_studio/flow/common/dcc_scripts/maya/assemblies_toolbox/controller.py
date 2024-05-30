@@ -163,6 +163,7 @@ class KabaretAssemblyController(AssemblyController):
 
     def update_actor_ref_path(self, ref, actor_namespace):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+
         input = self.get_input_from_namespace(actor_namespace)
 
         if self._work.file.is_local():
@@ -199,7 +200,6 @@ class KabaretAssemblyController(AssemblyController):
     def change_ref(self, ref, actor_input, actor_namespace):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import make_smart_path
-
         ref_transforms = utils.cmds.ls("{}:*".format(actor_namespace), type="transform")
         if not ref_transforms:
             original_parent = None

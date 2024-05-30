@@ -9,7 +9,7 @@ from smks_studio.flow.common.action.edit_action import EditAction, SublimeTextEd
 
 
 def can_edit():
-    return getpass.getuser() in ('firegreen', 'dee', 'safran', 'mranchon')
+    return getpass.getuser().lower() in ('firegreen', 'dee', 'safran', 'mranchon')
 
 
 class NewsChoice(flow.values.ChoiceValue):

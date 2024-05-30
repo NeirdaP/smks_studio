@@ -67,7 +67,7 @@ import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksAction, SmksObject, SmksMap
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
-from smks_studio.utils.color import WARNING_COLOR
+from smks_studio.utils import color
 
 
 class LocalJobLogEditAction(TextEditorsAction):
@@ -127,6 +127,11 @@ class LocalJob(SmksObject):
     (and _get_worker_client_executable too)
     '''
 
+    ICON = "job"
+    _task = flow.Parent(5)
+    _parent = flow.Parent(2)
+    _jobs = flow.Parent()
+
     REPORT_STYLE = """
         body { font-family: monospace; line-height: 1.5em; }
         h3 { margin: 0;}
@@ -160,10 +165,6 @@ class LocalJob(SmksObject):
             padding-left: 30px;
         }
     """
-
-    ICON = 'job'
-    _parent = flow.Parent(2)
-    _jobs = flow.Parent()
 
     WAIT_STATUS, ERROR_STATUS, WIP_STATUS, DONE_STATUS, CANCELLED_STATUS = "WAIT", "ERROR", "WIP", "DONE", "CANCELLED"
 
@@ -291,7 +292,7 @@ class LocalJob(SmksObject):
 
     def require_stop(self):
         import getpass
-        self._should_stop.set(getpass.getuser())
+        self._should_stop.set(self.root().session().cmds.Flow.current_user()["account_name"])
 
     def is_running(self):
         return self.status.get() == self.WIP_STATUS
@@ -352,7 +353,7 @@ class LocalJob(SmksObject):
         import json
 
         self.root().session().publish(message=json.dumps(dict(
-            user=getpass.getuser(),
+            user=self.root().session().cmds.Flow.current_user()["account_name"],
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content="{}\nprogress:{}".format(
                 self.message.get() + self.sub_message.get(),
@@ -372,7 +373,7 @@ class LocalJob(SmksObject):
         progress = (step * 100.0) / nb_step
         self.progress.set(progress)
         self.root().session().publish(message=json.dumps(dict(
-            user=getpass.getuser(),
+            user=self.root().session().cmds.Flow.current_user()["account_name"],
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content="%s\nprogress:%r" % (message, progress),
             origin_pid=self.origin_pid.get()
@@ -417,7 +418,7 @@ class LocalJob(SmksObject):
 
         if warnings:
             warnings = [
-                w.replace("WARNING", "<font color={}>WARN</font>".format(WARNING_COLOR))
+                w.replace("WARNING", "<font color={}>WARN</font>".format(color.WARNING_COLOR))
                 for w in warnings
             ]
             self.message.set("Job Finished with %d warning(s):\n * %s"
@@ -435,18 +436,19 @@ class LocalJob(SmksObject):
         self.message.set(message)
 
     def final(self):
-        '''
+        """
         This will be called at the very end whatever the job state (normal end, error, cancel, ...)
-        '''
+        """
 
         import getpass
         import json
+        from smks_studio.flow.burrow.project.shot import Shot
 
         if isinstance(self._jobs, SingleRunningJobs):
             if self._jobs.running_job.get() == self:
                 self._jobs.unlock()
         self.root().session().publish(message=json.dumps(dict(
-            user=getpass.getuser(),
+            user=self.root().session().cmds.Flow.current_user()["account_name"],
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content="Job Ended\nprogress:100",
             origin_pid=self.origin_pid.get()
@@ -456,51 +458,64 @@ class LocalJob(SmksObject):
         message[0] = "<b>{}</b>".format(message[0])
         message = ('\nInternal'.join(message)).replace('\n', '<br/>')
         date = datetime.datetime.fromtimestamp(self.timestamp.get()).strftime('%Hh%M')
-        content = ''
 
         if self.status.get() == self.ERROR_STATUS:
-            type = 'error'
-            status = "<b><font color='#F05656'>ERROR</font></b>"
+            status_type = "error"
+            status_label = "<b><font color={}>ERROR</font></b>".format(color.ERROR_COLOR)
         elif self.status.get() == self.CANCELLED_STATUS:
-            type = 'warning'
-            status = '<b><font color="{}">CANCELLED</font></b>'.format(WARNING_COLOR)
+            status_type = "warning"
+            status_label = "<b><font color={}>CANCELLED</font></b>".format(color.WARNING_COLOR)
         elif self.warnings.get():
-            type = 'warning'
-            status = '<b><font color="{}">DONE</font></b>'.format(WARNING_COLOR)
+            status_type = "warning"
+            status_label = "<b><font color={}>DONE</font></b>".format(color.WARNING_COLOR)
         elif not self.notify_end.get():
             self._parent.touch()
             return
         elif self.status.get() == self.DONE_STATUS:
-            type = 'info'
-            status = '<b><font color="#5F8">DONE</font></b>'
-            message = ''
+            status_type = 'info'
+            status_label = '<b><font color="#5F8">DONE</font></b>'
+            message = status_label
         else:
-            type = 'info'
-            status = '<b>%s</b>' % self.status.get()
+            status_type = 'info'
+            status_label = '<b>%s</b>' % self.status.get()
 
-        content = "The job <strong>{}</strong> started at {} ended with status " \
-                  "{} {}\n" \
-                  "<small>oid: {}</small>".format(
-            self.title().replace(" Job", ""), date,
-            status, "\n\nMessage: {}".format(message) if message else "",
-            self._parent.oid()
+        task = self._parent.get_task()
+
+        entity = task.get_entity()
+        section_title_label = (
+            "<h3>"
+            "<font color={}>{}</font>"
+            "<font color={}> {}</font>"
+            "<font color={}> {}</font>"
+            "</h3>"
+        ).format(
+            color.VALID_COLOR,
+            entity.get_entity().name() if type(entity) is Shot else "",
+            color.INFO_COLOR,
+            entity.name(),
+            color.WARNING_COLOR,
+            task.name()
         )
+        job_title_label = self.title().replace(" Job", "").replace("Make ", "")
 
-        self.root().session().publish(message=json.dumps(dict(
-            user=getpass.getuser(),
-            type=type,
+        self.root().session().publish(job=json.dumps(dict(
+            user=self.root().session().cmds.Flow.current_user()["account_name"],
+            type=status_type,
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content=content,
+            section=section_title_label,
+            title=job_title_label,
+            status=status_label,
+            message=message,
+            date=date,
             details="See {} for more information".format(self.get_log_filename()),
             origin_pid=self.origin_pid.get()
         )))
         self._parent.touch()
 
     def stop(self):
-        import getpass
         import time
 
-        self._should_stop.set(getpass.getuser())
+        self._should_stop.set(self.root().session().cmds.Flow.current_user()["account_name"])
         i = 0
         while self.status.get() not in (self.DONE_STATUS, self.ERROR_STATUS, self.CANCELLED_STATUS) and i < 5:
             time.sleep(1)
@@ -769,12 +784,10 @@ class PythonLocalJob(LocalJob):
 
 
 class MayaLocalJob(LocalJob):
-    _parent = flow.Parent(3)
-    _task = flow.Parent(2)
 
     def get_environment_namespace(self):
         try:
-            return "Maya", self._task.get_environment_namespace()
+            return "Maya", self._parent.get_environment_namespace()
         except Exception as e:
             logging.getLogger("kabaret.smks_studio.job").debug(str(e))
             return "Maya"
@@ -906,7 +919,7 @@ class Jobs(SmksMap):
 
         timestamp = time.time()
         time_str = datetime.datetime.now().strftime('%Y_%m_%d_%Hh%M_%S_%f')
-        user = getpass.getuser()
+        user = self.root().session().cmds.Flow.current_user()["account_name"]
         job_name = '%s_%s_%s' % (self._task_job.name(), time_str, user)
 
         job = self.add(job_name, object_type=job_type)

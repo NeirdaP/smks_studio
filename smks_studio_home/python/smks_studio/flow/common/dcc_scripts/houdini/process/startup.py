@@ -171,7 +171,7 @@ def install_kabaret_ui_client():
     print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.houdini').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksHoudiniSession(session_name="SmksHoudini")
-    _SESSION.cmds.Cluster.connect_from_env()
+    _SESSION.cmds.Cluster.supa_connect_from_env()
 
     try:
         current_user = _SESSION.cmds.Flow.current_user()
@@ -188,6 +188,7 @@ def install_kabaret_ui_client():
 def install_kabaret_batch_client():
     from kabaret.app.session import KabaretSession
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
+    from smks_kabaret.flow.cluster import ClusterWithCredentials
 
     global _SESSION
 
@@ -200,6 +201,7 @@ def install_kabaret_batch_client():
             replace default ones.
             '''
             SmksFlow(self)
+            ClusterWithCredentials(self)
 
         def log(self, context, *words):
             return
@@ -207,7 +209,7 @@ def install_kabaret_batch_client():
     print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.houdini').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksHoudiniSession(session_name="SmksHoudini")
-    _SESSION.cmds.Cluster.connect_from_env()
+    _SESSION.cmds.Cluster.supa_connect_from_env()
 
 
 def houdini_execute_on_startup():

@@ -285,9 +285,12 @@ class SubmitBake(RunJobAction):
 
 class BakeGroup(SmksObject):
     ICON = 'job'
-
+    _task = flow.Parent()
     submit = flow.Child(SubmitBake)
     jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
+
+    def get_task(self):
+        return self._task
 
 
 class ExportDataJob(PythonLocalJob):

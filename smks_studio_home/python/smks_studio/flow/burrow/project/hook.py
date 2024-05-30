@@ -80,7 +80,7 @@ class HookScript(File):
         only_users = self.only_for_user.get()
         if only_users.strip():
             only_users = set(user.strip() for user in only_users.split(';'))
-            if getpass.getuser() not in only_users:
+            if self.root().session().cmds.Flow.current_user()["account_name"] not in only_users:
                 return
 
         if self.use_valid.get():

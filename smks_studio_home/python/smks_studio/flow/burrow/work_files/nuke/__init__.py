@@ -422,10 +422,13 @@ class NukeWork(Work):
 
     initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
 
-    dispatcher = flow.Child(CompDispatcherGroup)
+    dispatcher = flow.Child(CompDispatcherGroup)  # type: CompDispatcherGroup
     dispatcher_submit = SmksRelative(default_type=flow.Action)
 
     tools = flow.Child(NukeContextTools).ui(hidden=True)
+
+    def get_shot(self):
+        return self.dispatcher.get_shot()
 
     def get_nuke_context(self):
         return self.tools

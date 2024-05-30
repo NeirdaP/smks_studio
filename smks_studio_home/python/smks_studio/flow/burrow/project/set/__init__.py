@@ -1,20 +1,25 @@
+import getpass
+import logging
 from kabaret import flow
 
+from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.user import UserType
+from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.casting import Casting
-from smks_studio.flow.burrow.project.asset import ActorizationTask
-from smks_studio.flow.burrow.project.set.set_dress import SetDressTask
-from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
-from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
+from smks_studio.flow.burrow.project.asset import ActorizationTask, PackValue
+from smks_studio.flow.burrow.project.set.set_dress import SetDressTask, SetProductTask
+from smks_studio.flow.burrow.project.set.lighting import MayaConfoRenderSetTask
+from smks_studio.flow.burrow.project.shot import MayaConfoRenderTask, MayaLightingTask
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.entity import Entity, EntityWithMontage
 from smks_studio.flow.common.task.tasks import AddTask
 
 
 class SetTasks(Tasks):
-
     TASK_COLORS = {
         SetDressTask.TYPENAME: (142, 155, 69, 255),
-        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
+        MayaConfoRenderTask.TYPENAME: (91, 69, 155, 255),
         MayaLightingTask.TYPENAME: (155, 69, 154, 255),
         ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
@@ -33,6 +38,30 @@ class SetCasting(Casting):
     pass
 
 
+class ChangePack(SmksAction):
+    from smks_kabaret.flow import SmksRelative
+    _set = flow.Parent()
+    _sets = flow.Parent(2)
+    pack = SmksRelative()
+
+    ICON = "package"
+
+    def get_child_relative_oid(self, relation):
+        if relation is ChangePack.pack:
+            # be sure to use correctly class attributes cause it refer to the Relation
+            return self._sets.add_task.pack.oid()
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        else:
+            self._set.change_pack(self.pack.get())
+            self._set.root().project().sets.touch()
+
+
 class Set(EntityWithMontage):
     ICON = "set"
     TYPENAME = "Set"
@@ -40,21 +69,24 @@ class Set(EntityWithMontage):
 
     TASKS_ORDER = {
         SetDressTask: 50,
-        MayaPreLightingSetTask: 55,
+        MayaConfoRenderSetTask: 55,
         MayaLightingTask: 60,
         ActorizationTask: 70
     }
 
     casting = flow.Child(SetCasting).ui(show_filter=True)
+    pack = flow.Param("").ui(hidden=True)
     tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
+    change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
+    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
 
     def __init__(self, parent, name):
         super(Set, self).__init__(parent, name)
 
         # Must define task_types as an attribute
         self.task_types = {
-            "SetDress": SetDressTask,
-            "PreLighting": MayaPreLightingSetTask,
+            "Set Dress": SetDressTask,
+            "Confo Render": MayaConfoRenderSetTask,
             "Lighting": self.root().project().settings.get_lighting_task_type(),
         }
 
@@ -81,14 +113,76 @@ class Set(EntityWithMontage):
 
     def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
+        return MayaAlembicBaked.SET_NAME
 
     def get_gpu_controller_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
-        return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
+        return MayaGPUActor.CONTROLLER_SET_NAME
 
     def get_bksn_set_name(self):
-        return "{}_BKSN".format(self.name())
+        return "BKSN"
+
+    def reset_tasks_types(self):
+        for name in self.tasks.mapped_names():
+            type_ = self.task_types.get(name, SetProductTask)
+            self.tasks.change_type(name, type_)
+
+    def clean_tasks(self):
+        self.reset_tasks_types()
+        self.tasks.reset_task_order()
+        for name in self.tasks.mapped_names():
+            if name == "Actorize":
+                continue
+
+            type_ = self.tasks.get_mapped_type(name)
+            if type_ is SetProductTask or not issubclass(type_, SetProductTask):
+                self.tasks.remove(name)
+
+    def change_pack(self, pack_name):
+        project = self.root().project()
+        self.pack.set(pack_name)
+        if self.is_connected():
+            prod_tracker = project.production_tracker_client()
+            if pack_name == project.name():
+                pack_name = ""
+            prod_tracker.change_pack(self.name(), pack_name)
+
+    def connect_to_prod_tracker(self):
+        project = self.root().project()
+        prod_tracker = self.root().project().production_tracker_client()
+
+        prod_tracker_set_type_name = project.admin.asset_types.set.get()
+        prod_tracker_set = prod_tracker.ensure_asset_exists(self.name(), prod_tracker_set_type_name,
+                                               episode_name=self.pack.get() or None)
+        self.set_prod_tracker_id(prod_tracker_set["id"])
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+        logger.debug(f"Successfully connected asset '{self.name()}' to prod tracker")
+        # Also connect all tasks of asset
+        for task in self.tasks.mapped_items():
+            try:
+                task.connect_to_prod_tracker()
+            except Exception as e:
+                self.logger.debug(f"Cannot connect {task.name()} to prod tracker: {str(e)}")
+
+        casting_dict = {}  # group id with number of occurrences"
+        for item in self.casting.mapped_items():
+            item_id = item.casted.get().get_prod_tracker_id()
+            if item_id:
+                if item_id in casting_dict:
+                    casting_dict[item_id] = casting_dict[item_id] + 1
+                else:
+                    casting_dict[item_id] = 1
+
+        casting_kitsu = []  # format information for kitsu
+        for key in casting_dict.keys():
+            casting_kitsu.append({"asset_id": key, "nb_occurences": casting_dict[key]})
+
+        try:
+            prod_tracker.set_casting(prod_tracker_set, casting_kitsu)
+        except Exception as e:
+            self.logger.debug(e)
+
+        self.touch()
 
 
 class AddSet(AddTask):
@@ -98,6 +192,10 @@ class AddSet(AddTask):
     _sets = flow.Parent()
     task_type = flow.Param("").ui(hidden=True)
     task_name = flow.Param("beach").ui(label="Set Name")
+    pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
+                                                "for now, existing packs corresponds to films,\n"
+                                                "set it to the name of the project if you don't want "
+                                                "to assign it to a specific pack")
 
     def get_buttons(self):
         self.message.set("Create a new set")
@@ -116,11 +214,97 @@ class AddSet(AddTask):
             return self.get_result(close=False)
 
 
+class SyncFromProdTracker(ProdTrackerAction):
+    """
+    Synchronize all the set from the production tracker
+    """
+    _sets = flow.Parent()  # type: Sets
+    _running = flow.Param()
+    only_missing = flow.BoolParam(True)
+
+    USER_RESTRICTION = UserType.SUP
+    DEFAULT_MESSAGE = "Synchronize from production tracker:"
+    OK = "Synchronize"
+    FORCE = "Force Synchro"
+
+    PROD_TRACKER_SET_TYPES = {
+        "Set": Set
+    }
+
+    def __init__(self, parent, name):
+        super(SyncFromProdTracker, self).__init__(parent, name)
+        self._sync_process = None
+
+    def get_buttons(self):
+        if self._running.get():
+            self.set_warning_message(
+                "Synchronizing is currently running by %s" % self._running.get())
+            return [self.CANCEL, self.FORCE]
+        return super(SyncFromProdTracker, self).get_buttons()
+
+    def synchronize_from_prod_tracker(self):
+        import time
+
+        prod_tracker = self.root().project().production_tracker_client()
+        logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
+        self._running.set(self.root().session().cmds.Flow.current_user()["account_name"])
+
+        prod_tracker_sets = prod_tracker.get_sets()
+
+        max = float(len(prod_tracker_sets))
+        for i, set in enumerate(prod_tracker_sets):
+            if i % 20 == 0:
+                self._sets.touch()
+                time.sleep(1)
+
+            name = set['name']
+            logger.info(
+                "Synchronizing from prod tracker %r \nprogress:%s" % (name, 100 * (i + 1) / max))
+            try:
+                if not self._sets.has_mapped_name(name):
+                    continue
+
+                set_object = self._sets.get_mapped(name)
+                set_object._prod_tracker_id.set(set['id'])
+
+                set_object.update_from_prod_tracker()
+                set_object.assigned.update_from_prod_tracker()
+            except Exception as e:
+                logger.warning(f"Cannot update info from production tracker to Kabaret for set {name}: {e}")
+
+        for set in self._sets.mapped_items():
+            set.clean_tasks()
+
+        logger.info("Update from production tracker ended !")
+
+        self._running.set("")
+        self._sets.touch()
+
+    def run(self, button):
+        import threading
+
+        if button is self.CANCEL:
+            return
+
+        self._sync_process = threading.Thread(
+            target=self.synchronize_from_prod_tracker,
+        )
+        self._sync_process.start()
+
+    def _fill_ui(self, ui):
+        super(SyncFromProdTracker, self)._fill_ui(ui)
+        prod_tracker = self.root().project().production_tracker_client(False)
+        prod_tracker._fill_ui(ui)
+        ui['icon'] = prod_tracker.ICON
+
+
 class Sets(Tasks):
     ICON = "set"
     FOLDER = "SHOTS"
 
     add_task = flow.Child(AddSet).ui(label="Add Set")
+    # sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(
+    #     label="Synchronize From Prod Tracker")
 
     @classmethod
     def mapped_type(cls):
@@ -133,6 +317,22 @@ class Sets(Tasks):
         return {
             Set.TYPENAME: Set,
         }
+
+    def columns(self):
+        columns = super(Sets, self).columns()
+        columns.extend(["Pack", "Connected"])
+        return columns
+
+    def _fill_row_cells(self, row, task):
+        from smks_studio.utils import color
+        super(Sets, self)._fill_row_cells(row, task)
+        if task.is_connected():
+            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
+        else:
+            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+
+        row["Pack"] = task.pack.get()
+        row["Connected"] = message
 
     def _fill_row_style(self, style, task, row):
         style["Title_icon"] = ("icons.flow", task.ICON)
