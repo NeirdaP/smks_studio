@@ -284,6 +284,29 @@ class MayaModAlembic(MayaAlembicBaked):
     SET_NAME = "mod_output"
     SMOOTH_ATTR = "subdivision_level"
 
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        super().pre_configure_scene(job, worker)
+
+        # Reset pivot of all objects, as parents of meshes may not be exported,
+        # so parent space will change, and change the pivot of meshes as a consequence.
+        objects_to_reset = set()
+
+        for obj in utils.cmds.ls(type="deformableShape", long=True):
+            parents = obj.split("|")
+            parents = parents[1:-1]
+            parents_longname = []
+
+            for i, parent, in enumerate(parents):
+                hierarchy = parents[:i]
+                parent_longname = "|".join(hierarchy) + "|" + parent
+                parents_longname.append(parent_longname)
+
+            objects_to_reset.update(parents_longname)
+
+        utils.reset_pivots(list(objects_to_reset))
+
     def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -495,22 +518,13 @@ class ModTaskTracker(TaskTracker):
         return [mod]
 
 
-class MayaModAlembicFacial(MayaAlembicBaked):
+class MayaModAlembicFacial(MayaModAlembic):
     TYPENAME = "ModFacialOutput"
     SET_SUFFIX = "_mod_facial_output"
 
-    def get_objects_to_export(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        bksn_set_name = self._asset.get_bksn_set_name()
-        mod_output_set_name = self.get_export_set_name()
-        objects = maya_utils.list_set_content(bksn_set_name) + \
-            maya_utils.list_set_content(mod_output_set_name)
-        return objects
-
     def get_export_set_name(self):
-        return self.get_asset().get_mod_facial_output_set_name()
-
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        return maya_utils.find_backward_compatible_set(self.get_asset().get_mod_facial_output_set_name())
 
 
 class ModTask(AssetDispatcherTask):
