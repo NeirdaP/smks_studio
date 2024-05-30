@@ -40,6 +40,8 @@ class CheckItem:
             self.check_item_widget.set_icon(icons.IconGUI.check_warning(), self.check.has_a_fix())
         elif self.check.result.state == State.BLOCKING:
             self.check_item_widget.set_icon(icons.IconGUI.check_blocking(), self.check.has_a_fix())
+        elif self.check.result.state == State.EXCEPTION:
+            self.check_item_widget.set_icon(icons.IconGUI.check_error(), self.check.has_a_fix())
         elif self.check.result.state == State.ERROR:
             self.check_item_widget.set_icon(icons.IconGUI.check_blocking(), False)
             self.check_item_widget.text.setEnabled(False)
