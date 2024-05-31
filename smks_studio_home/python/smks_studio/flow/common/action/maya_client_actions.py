@@ -2187,6 +2187,39 @@ class ImportAssignMayaDisplayShader(SmksAction):
     def run(self, button):
         retrieve_shader(self.work.asset)
 
+
+class RelinkRigShaders(SmksAction):
+    """
+    Seek existing shaders in the scene, access their mesh assignments, and then 
+    re-assign them to the corresponding deformed meshes in rig scene
+    """
+
+    def run(self, button):
+        import maya.cmds as cmds
+        list_shader = cmds.ls(type="shadingEngine")
+
+        for shading_engine in list_shader:
+            shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
+            if not shader:
+                continue
+            if not cmds.attributeQuery("shader_assignation", node=shader[0], exists=True):
+                continue
+            assignation = cmds.getAttr(shader[0]+".shader_assignation")
+
+            for obj in assignation.split(";"):
+                shapes = cmds.ls("*" + obj.split(":")[-1].split("|")[-1], recursive=True)
+
+                for shape in shapes:
+                    parent = cmds.listRelatives(shape, parent=True, fullPath=True)
+                    deform_relatives = cmds.listRelatives(parent, shapes=True, noIntermediate=True)
+                    full_path = parent[0] + "|" + deform_relatives[0]
+
+                    try:
+                        cmds.sets(full_path, e=True, forceElement=shading_engine)
+                    except Exception as e:
+                        print("Couldn't assign shader {} on {} due to {}".format(shading_engine, full_path, e))
+
+
 class CreateTexturePreviewAction(SmksAction):
     """
     #-----------------------------------------------------------------------
