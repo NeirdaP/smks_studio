@@ -445,6 +445,15 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                 pass
         return result
 
+    def mandatory_sets(self):
+        return []
+
+    def optional_sets(self):
+        return []
+
+    def root_group(self):
+        return ""
+
     def _injection_provider(self, slot_name, default_type):
         """
         this function override the type of some injectable relations

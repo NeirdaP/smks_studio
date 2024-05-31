@@ -22,6 +22,7 @@ class MayaSanityChecksJob(MayaLocalJob):
 
 class SanityCheckJobs(SingleRunningJobs):
     group = flow.Parent()
+
     @classmethod
     def mapped_type(cls):
         return MayaSanityChecksJob
