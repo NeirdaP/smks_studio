@@ -10,7 +10,11 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject, SmksAction
 from smks_studio.flow.common.action.resolve import ResolveEdit
 from smks_studio.flow.common.task.status import PublishTrackedTask
-from opentimelineio_contrib.adapters.fcpx_xml import FcpxOtio
+try:
+    from opentimelineio_contrib.adapters.fcpx_xml import FcpxOtio
+except Exception:
+    pass
+
 
 from smks_studio.utils.file import compute_frame_path
 
