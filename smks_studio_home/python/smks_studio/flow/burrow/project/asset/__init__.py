@@ -381,10 +381,6 @@ class Asset(EntityWithMontage):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         return MayaAlembicBaked.SET_NAME
 
-    def get_mod_facial_output_set_name(self):
-        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
-        return "{}{}".format(self.name(), MayaModAlembicFacial.SET_SUFFIX)
-
     def get_gpu_controller_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
         return MayaGPUActor.CONTROLLER_SET_NAME
