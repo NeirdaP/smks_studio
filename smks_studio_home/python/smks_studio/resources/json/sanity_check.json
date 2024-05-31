@@ -399,6 +399,48 @@
       "set_name": "",
       "mandatory": true,
       "initial_state": true
+    },
+    {
+      "name": "Number of UV sets",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "Sets Output",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.number_of_uv_sets_fnc",
+        "fix":""
+      },
+      "description": "Check each mesh has only one UV set.",
+      "set_name": "number_of_UV_sets",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Name of UV sets",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "Number of UV sets",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.name_of_uv_sets_fnc",
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.fix_name_of_uv_sets"
+      },
+      "description": "Check each mesh has only one UV set named map1.",
+      "set_name": "name_of_UV_sets",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Compound Group",
+      "tasks": ["Mod"],
+      "category": "Nomenclature",
+      "parent": "Sets Output Content",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.compound_group_fnc",
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.fix_compound_group"
+      },
+      "description": "Check, for compound asset, modeling_compound_grp doesn't be in mod_output",
+      "set_name": "",
+      "mandatory": true,
+      "initial_state": true
     }
   ],
   "category": [
