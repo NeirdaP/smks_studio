@@ -140,6 +140,8 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
+        override_job_error_limit = settings_dict['job.override_error_limit']
+        job_error_limit = settings_dict['job.error_limit']
 
         camera = settings_dict['render.camera']
         layers = settings_dict['render.render_layers']
@@ -170,7 +172,7 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
             render_folders, render_basename, version,
             camera, layers, frames, frame_rate, image_width, image_height,
             file_format, environment, pool,
-            priority, packet_size, paused,
+            priority, packet_size, paused, override_job_error_limit, job_error_limit,
             job_folder_path=job_folder_path,
             job_name_prefix=job_prefix,
             inherit_previous_render=inherit_previous_render,
@@ -196,7 +198,8 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
                 job_name_prefix=job_prefix,
                 job_name_suffix=' CHECK FRAMES',
                 job_start_callback_oid=job_start_callback_oid,
-                job_end_callback_oid=job_end_callback_oid
+                job_end_callback_oid=job_end_callback_oid,
+                job_error_limit=job_error_limit
             )
 
         return jobs_ids
