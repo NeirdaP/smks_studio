@@ -876,7 +876,7 @@ class RenderInput(ProductRefInput):
     """
     Input that references the alembic product and it's corresponding render actor
     with a param to switch the actor type similar to AssetActorInput in Anim
-    Used in PreLightingTask
+    Used in ConfoRenderTask
     """
     ICON = "alembic"
     asset = SmksConnection(flow.Object)
@@ -1093,7 +1093,7 @@ class SetRenderActorInput(BaseInput):
 
 class GpuRenderInput(ProductRefInput):
     """
-    Render Input for gpu alembics in Prelighting Task
+    Render Input for gpu alembics in ConfoRender Task
     """
     ICON = "gpu"
     namespace = flow.Param("")
