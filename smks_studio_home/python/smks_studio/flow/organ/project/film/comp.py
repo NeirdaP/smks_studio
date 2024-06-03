@@ -479,6 +479,7 @@ class CompDispatcherSubmit(dispatcher_submit.DispatcherSubmitGroup):
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
+        job_error_limit = settings_dict['job.error_limit']
 
         template_id = int(environment.muster_template.get_template_id())
 
@@ -491,7 +492,7 @@ class CompDispatcherSubmit(dispatcher_submit.DispatcherSubmitGroup):
             color_space=color_space, pools=pools,
             priority=priority, packet_size=packet_size,
             paused=paused, all_in_one=False, job_name_prefix="",
-            job_name_suffix=""
+            job_name_suffix="", job_error_limit=job_error_limit
         )
         self.comp.layers.touch()
         return job_ids
