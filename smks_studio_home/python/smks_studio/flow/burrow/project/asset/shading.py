@@ -358,6 +358,11 @@ class MayaRenderActor(MayaActor):
     SET_NAME = "render_actor"
     TYPENAME = "ActorRender"
 
+    def pre_configure_scene(self, job, worker):
+        super().pre_configure_scene(job, worker)
+
+        self.freeze_bake_output_content()
+
     def get_environment_namespace(self):
         return "Lighting"
 
@@ -378,21 +383,6 @@ class MayaRenderActor(MayaActor):
                 new_path = "{}.tx".format(file_name)
                 utils.cmds.setAttr(file_path_plug, new_path, type="string")
 
-    def post_configure_scene(self, job, worker):
-        from mtoa.txManager import lib
-        import re
-
-        super(MayaRenderActor, self).post_configure_scene(job, worker)
-        # Convert all textures to tx
-        # try:
-        #     lib.updateAllTx(force=True)
-        # except Exception as e:
-        #     import traceback
-        #     traceback.print_exc()
-        #     worker.warning("Updating all Tx failed: {}".format(e))
-        # disable it, it does not change the colorspace and arnold will fix
-        # the auto generate normally
-        # self.change_textures_to_tx()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
