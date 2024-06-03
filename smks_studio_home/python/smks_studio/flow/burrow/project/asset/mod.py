@@ -306,6 +306,9 @@ class MayaModAlembic(MayaAlembicBaked):
             objects_to_reset.update(parents_longname)
 
         utils.reset_pivots(list(objects_to_reset))
+		utils.freeze_vertices_transforms(self.get_objects_to_export())
+        utils.apply_transforms(self.get_objects_to_export())
+
 
     def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
