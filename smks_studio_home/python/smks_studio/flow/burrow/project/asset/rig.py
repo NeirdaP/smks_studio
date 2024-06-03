@@ -526,7 +526,7 @@ class MayaAnimActor(MayaActor):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-		super().post_configure_scene(job, worker)
+        super().post_configure_scene(job, worker)
         # Remove posing unnecessary sets at the very end of the process
         posing_set_name = self.get_asset().get_posing_output_set_name()
         output_set_name = self.get_asset().get_additional_output_set_name()
