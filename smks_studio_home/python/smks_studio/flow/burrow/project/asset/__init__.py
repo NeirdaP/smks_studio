@@ -30,7 +30,7 @@ from .actors import ActorizationTask
 from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
-from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
+from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor, MayaProxyActor
 from .mod import ModTask
 from .role import AssetRoleValue
 from .rig import RigTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
@@ -85,8 +85,6 @@ class AssetTasks(Tasks):
 
     def _filter_item(self, item_name, filters, extra_filters):
         if item_name.lower() == 'asset_status':
-            return None
-        if item_name.lower() == 'actorize':
             return None
         item = super(AssetTasks, self)._filter_item(item_name, filters, extra_filters)
         if item:
@@ -302,7 +300,11 @@ class Asset(EntityWithMontage):
                 pack_name = ""
             prod_tracker.change_pack(self.name(), pack_name)
 
-    def connect_to_prod_tracker(self):
+    def connect_to_prod_tracker(self, update_children=True):
+        """
+        Connects the asset to prod tracker
+        :param bool update_children: If True, also updates the tasks of the asset
+        """
         project = self.root().project()
         prod_tracker = self.root().project().production_tracker_client()
         asset_types = project.admin.asset_types
@@ -321,9 +323,10 @@ class Asset(EntityWithMontage):
         self.set_prod_tracker_id(asset["id"])
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug("Successfully connected asset '{}' to prod tracker".format(self.name()))
-        # Also connect all tasks of asset
-        for task in self.tasks.mapped_items():
-            task.connect_to_prod_tracker()
+        if update_children:
+            # Also connect all tasks of asset
+            for task in self.tasks.mapped_items():
+                task.connect_to_prod_tracker()
 
         self.touch()
 
@@ -366,42 +369,42 @@ class Asset(EntityWithMontage):
 
     def get_bifrost_actor_set_name(self):
         from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
-        return "{}{}".format(self.name(), MayaBifrostActor.SET_SUFFIX)
+        return MayaBifrostActor.SET_NAME
 
     def get_render_actor_set_name(self):
         from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
-        return "{}{}".format(self.name(), MayaRenderActor.SET_SUFFIX)
+        return MayaRenderActor.SET_NAME
 
     def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
-
-    def get_mod_facial_output_set_name(self):
-        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
-        return "{}{}".format(self.name(), MayaModAlembicFacial.SET_SUFFIX)
+        return MayaAlembicBaked.SET_NAME
 
     def get_gpu_controller_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
-        return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
+        return MayaGPUActor.CONTROLLER_SET_NAME
 
     def get_bksn_set_name(self):
-        return "{}_BKSN".format(self.name())
+        return "BKSN"
 
     def get_mod_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
-        return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
+        return MayaModAlembic.SET_NAME
+
+    def get_mod_facial_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
+        return MayaModAlembicFacial.SET_NAME
 
     def get_substance_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaSmoothedModFBX
-        return "{}{}".format(self.name(), MayaSmoothedModFBX.SET_SUFFIX)
+        return MayaSmoothedModFBX.SET_NAME
 
     def get_posing_output_set_name(self):
         from .shared import MayaPosingOutputAlembic
-        return "{}{}".format(self.name(), MayaPosingOutputAlembic.SET_SUFFIX)
+        return MayaPosingOutputAlembic.SET_NAME
 
     def get_additional_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
-        return "{}{}".format(self.name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
+        return MayaAdditionalOutputAlembic.SET_NAME
 
     def casting_modified(self, items, type):
         """
@@ -533,6 +536,10 @@ class Asset(EntityWithMontage):
     def get_render_actor(self):
         shading_task = self.get_task_of_type(MayaShadingTask, create=True)
         return shading_task.get_product_of_type(MayaRenderActor, create=True)
+
+    def get_proxy_actor(self):
+        shading_task = self.get_task_of_type(MayaShadingTask, create=True)
+        return shading_task.get_product_of_type(MayaProxyActor, create=True)
 
     def get_anim_actor(self):
         rig_task = self.get_task_of_type(RigTask)
@@ -751,7 +758,7 @@ class SyncFromProdTracker(ProdTrackerAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
-        self._running.set(getpass.getuser())
+        self._running.set(self.root().session().cmds.Flow.current_user()["account_name"])
 
         prod_tracker_assets = prod_tracker.get_assets()
 
@@ -884,6 +891,10 @@ class AddAsset(AddTask):
         super(AddAsset, self)._connect_task_to_prod_tracker(asset)
         asset.change_pack(self.pack.get())
 
+    def get_buttons(self):
+        self.message.set("Add an asset (separate with spaces to add several assets):")
+        return [self.CANCEL, self.OK, self.OK_N_CONTINUE]
+
 
 class Assets(Tasks):
     ICON = 'bank'
@@ -892,8 +903,8 @@ class Assets(Tasks):
     settings = flow.Child(AssetsSettings)  # type: AssetsSettings
     default_cam = SmksConnection(CameraAsset)
 
-    # ingest = flow.Child(IngestAssets)
-    add_task = flow.Child(AddAsset).ui(label="Add Asset")
+    add_asset = flow.Child(AddAsset).ui(label="Add Asset")
+
     edit_settings = flow.Child(GoToSettings)
     sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
 
@@ -902,19 +913,22 @@ class Assets(Tasks):
     def columns(self):
         columns = super(Assets, self).columns()
         columns.insert(2, "Role")
-        columns.extend(["Pack", "Connected"])
+        columns.extend(["Compound", "Pack", "Connected"])
         return columns
 
     def _fill_row_cells(self, row, task):
         from smks_studio.utils import color
         super(Assets, self)._fill_row_cells(row, task)
         if task.is_connected():
-            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
+            connected_message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
         else:
-            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+            connected_message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+
+        compound_message = "Yes" if len(task.casting.mapped_items()) > 1 else "No"
 
         row["Pack"] = task.pack.get()
-        row["Connected"] = message
+        row["Compound"] = compound_message
+        row["Connected"] = connected_message
         row["Role"] = task.role.get()
 
     def mapped_type(cls):

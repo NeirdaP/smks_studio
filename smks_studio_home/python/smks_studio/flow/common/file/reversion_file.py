@@ -73,7 +73,7 @@ class ReversionSystem(VersioningSystem):
 
     def __init__(self, parent, name):
         super(ReversionSystem, self).__init__(parent, name)
-        self._rvs_client = reversion3.client.Client(user=getpass.getuser())
+        self._rvs_client = reversion3.client.Client(user=self.root().session().cmds.Flow.current_user()["account_name"])
         self.file = ''
 
     def get_client(self, file):
@@ -156,7 +156,7 @@ class ReversionSystem(VersioningSystem):
     def get_locker(self, file):
         rvs = self.get_client(file)
         locker = rvs.get_locker()
-        return locker, locker == getpass.getuser()
+        return locker, locker == self.root().session().cmds.Flow.current_user()["account_name"]
 
     def can_edit(self, file):
         """

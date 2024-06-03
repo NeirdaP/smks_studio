@@ -99,9 +99,13 @@ class CheckView(QtWidgets.QWidget):
         self.expand_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.expand_all())
         self.collapse_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.collapse_all())
         self.reset_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.reset_all())
+        self.reset_initial_state_button = mutual_widgets.ButtonModel(
+            icon=icons.IconGUI.reset_initial_state()
+        )
         self.run_all_button = mutual_widgets.ButtonModel(
             "Run Check(s)", icon=icons.IconGUI.run_check()
         )
+        self.line_separator = mutual_widgets.LineModel(0, 1)
 
         self.header_widget = QtWidgets.QWidget()
         self.footer_widget = QtWidgets.QWidget()
@@ -114,6 +118,9 @@ class CheckView(QtWidgets.QWidget):
         self.reset_all_button.setObjectName("reset_button")
         self.reset_all_button.setDisabled(True)
 
+        self.reset_initial_state_button.setObjectName("reset_initial_state")
+        self.reset_initial_state_button.setDisabled(True)
+
         self.run_all_button.setSizePolicy(
             QtWidgets.QSizePolicy.Expanding,
             QtWidgets.QSizePolicy.Preferred
@@ -122,6 +129,8 @@ class CheckView(QtWidgets.QWidget):
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.check_all_button)
         self.header_layout.addWidget(self.uncheck_all_button)
+        self.header_layout.addWidget(self.line_separator)
+        self.header_layout.addWidget(self.reset_initial_state_button)
         self.header_layout.addSpacerItem(QtWidgets.QSpacerItem(
             0, 0,
             QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred
@@ -218,9 +227,9 @@ class TreeModel(QtWidgets.QTreeWidget):
                 item = CheckItem(check, check_item_content, check_item, category.name)
                 self.checks_objects.append(item)
 
-        self._init_checks_states()
+        self.init_checks_states()
 
-    def _init_checks_states(self):
+    def init_checks_states(self):
         """
         Initialize all check's state and category's state for the beginning
         """

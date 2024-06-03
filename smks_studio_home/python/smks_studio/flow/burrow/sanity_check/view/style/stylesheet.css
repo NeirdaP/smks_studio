@@ -85,6 +85,10 @@ QLabel[cssProperty="status_error"] {
     color: #df2020;
     font: bold;
 }
+QLabel[cssProperty="status_exception"] {
+    color: #df20cf;
+    font: bold;
+}
 
 
 /* Title */
@@ -123,11 +127,11 @@ QPushButton:disabled {
     border: 2px solid #313334;
 }
 
-QPushButton#reset_button:hover {
+QPushButton#reset_button:hover, #reset_initial_state:hover {
     background-color: #DF5441;
     border: 2px solid #DF5441;
 }
-QPushButton#reset_button:pressed {
+QPushButton#reset_button:pressed, #reset_initial_state:pressed {
     background-color: #444444;
 }
 

@@ -242,13 +242,15 @@ def install_kabaret_ui_client():
             import maya.cmds as cmds  # UnresolvedImport
             import maya.mel as mel  # UnresolvedImport
 
-            if cmds.menu("KabaretMenu", exists=True):
-                return
-
             gMainWindow = mel.eval('$_=$gMainWindow')
-            kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
-            cmds.menuItem("ShowKabaretAction", parent=kMenu,
-                          label="Show Kabaret Context", command=restart_and_show_kabaret)
+            kMenu = gMainWindow + "|KabaretMenu"
+
+            if not cmds.menu('KabaretMenu', query=True, exists=True):
+                kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
+
+            if 'ShowKabaretAction' not in cmds.menu(kMenu, itemArray=True, query=True):
+                cmds.menuItem("ShowKabaretAction", parent=kMenu, insertAfter="",
+                              label="Show Kabaret Context", command=restart_and_show_kabaret)
 
         def register_view_types(self):
             self.register_view_type(MayaFlowContextView)
@@ -316,7 +318,7 @@ def install_kabaret_ui_client():
 
             self._end_callback_id = OpenMaya.MEventMessage.addEventCallback("quitApplication", self.maya_quit_callback)
 
-            current_user = getpass.getuser()
+            current_user = self.cmds.Flow.current_user()["account_name"]
             if current_user not in self.REMINDER_BLACK_LIST:
                 print("SAVE REMINDER ACTIVE")
                 self.call_save_reminder(0)

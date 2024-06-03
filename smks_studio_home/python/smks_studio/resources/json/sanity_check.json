@@ -57,6 +57,20 @@
       "initial_state": true
     },
     {
+      "name": "Forbidden Names",
+      "tasks": ["Mod", "Rig", "Shading", "Facial"],
+      "category": "Nomenclature",
+      "parent": "Sets Output",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.forbidden_names_fnc",
+        "fix": ""
+      },
+      "description": "Check for forbidden names",
+      "set_name": "forbidden_names",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
       "name": "Shape Names",
       "tasks": ["Mod", "Rig"],
       "category": "Nomenclature",
@@ -226,20 +240,6 @@
       "initial_state": true
     },
     {
-      "name": "Rendering Meshes",
-      "tasks": ["Rig"],
-      "category": "Output",
-      "parent": "Homonyms",
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.rendering_mesh_fnc",
-        "fix":""
-      },
-      "description": "Check for any rendering meshes that are not contained in the bake output set.\nRendering meshes are object of type 'mesh' that are intended for rendering, which the name contains the '_msh' suffix and, by extension, their shapes name contains the '_mshShape' suffix.",
-      "set_name": "rendering_meshes",
-      "mandatory": false,
-      "initial_state": true
-    },
-    {
       "name": "Geometry Meshes",
       "tasks": ["Rig"],
       "category": "Output",
@@ -365,7 +365,7 @@
       "parent": "Frozen Transforms",
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.pivot_point_fnc",
-        "fix":""
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.fix_pivot_point"
       },
       "description": "Check if the pivot point is in the world center.",
       "set_name": "pivot_point",
@@ -396,6 +396,48 @@
         "fix":""
       },
       "description": "Check for shape nodes that doesn't have any connections.",
+      "set_name": "",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Number of UV sets",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "Sets Output",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.number_of_uv_sets_fnc",
+        "fix":""
+      },
+      "description": "Check each mesh has only one UV set.",
+      "set_name": "number_of_UV_sets",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Name of UV sets",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "Number of UV sets",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.name_of_uv_sets_fnc",
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.fix_name_of_uv_sets"
+      },
+      "description": "Check each mesh has only one UV set named map1.",
+      "set_name": "name_of_UV_sets",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Compound Group",
+      "tasks": ["Mod"],
+      "category": "Nomenclature",
+      "parent": "Sets Output Content",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.compound_group_fnc",
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.fix_compound_group"
+      },
+      "description": "Check, for compound asset, modeling_compound_grp doesn't be in mod_output",
       "set_name": "",
       "mandatory": true,
       "initial_state": true

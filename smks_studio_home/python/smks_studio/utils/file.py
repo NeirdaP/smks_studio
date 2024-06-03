@@ -492,6 +492,24 @@ def seq_matcher():
     return SEQ_MATCHER
 
 
+def get_image_sequences_from_dir(path):
+    # Given a directory of images, parse out the image sequence(s) contained and return as list
+    if not os.path.isdir(path):
+        return
+    frame_ranges = {}
+    extensions = ["exr", "png", "jpg", "jpeg", "tiff", "tga", "hdr", "sgi", "dpx"]
+    
+    # Get all the files matching name.frame.ext
+    pattern = ".*\.([0-9]+)\.({0})$".format("|".join(extensions))    
+    frames = [f for f in os.listdir(path) if re.search(pattern, f)]
+    for frame in frames:
+        basename = ".".join(frame.split(".")[:-2])
+        # Add unique img sequences to dict
+        if basename not in frame_ranges:
+            frame_ranges[basename] = os.path.join(path, frame)
+    return list(frame_ranges.values())
+
+
 def get_nuke_sequence_pattern(frame_path):
     matcher = seq_matcher()
     match = matcher.search(frame_path)
