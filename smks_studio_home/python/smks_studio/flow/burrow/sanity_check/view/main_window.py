@@ -1,8 +1,5 @@
 import os
 
-import maya.cmds as cmds
-from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
-
 from qtpy import QtWidgets, QtCore
 from qtpy.QtWidgets import QProgressDialog
 
@@ -11,7 +8,12 @@ from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view import (
     check_view, infos_view, mutual_widgets, utils
 )
-import time
+
+try:
+    import maya.cmds as cmds
+    from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
+except ImportError:
+    cmds = MayaQWidgetDockableMixin = None
 
 """The main sanity check's window that gather all the different parts together."""
 
@@ -214,13 +216,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         Delete all set included in SANITY_CHECK set
         """
         if len(cmds.ls("SANITY_CHECK")) > 0:
-            attribute = f'{self.sanity_check_model.set_list.root_set_name}.dnSetMembers'
+            attribute = f'{self.sanity_check_model.set_list.ROOT_SET_NAME}.dnSetMembers'
             members = cmds.listConnections(attribute, s=True)
             if members:
                 for member in members:
                     cmds.delete(member)
             else:
-                cmds.delete(self.sanity_check_model.set_list.root_set_name)
+                cmds.delete(self.sanity_check_model.set_list.ROOT_SET_NAME)
 
     def check_action(self, check_object):
         self.refresh_name(check_object.get_name())

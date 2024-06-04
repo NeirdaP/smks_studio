@@ -4,15 +4,17 @@ Render Module, contains rendering folder and Muster submit actions
 
 import os
 import logging
+import re
 
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import find_attr_in_parents
+from smks_studio.utils.file import get_image_sequences_from_dir
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.reviewable import ReviewableFolder, ExportSequenceAction
-from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer, RVPlayer
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 from smks_studio.flow.common.action.nuke import NukePlayer
 from smks_studio.flow.common.file.versioning import ValidateLastVersionAction
@@ -140,8 +142,8 @@ class RenderFolderBlenderEdit(BABBlenderEdit):
 
 
 class PlayerProgramChoice(flow.values.ChoiceValue):
-    BLENDER, DJV, NUKE, MR_VIEWER = 'Blender', "DJV", "Nuke", "MrViewer"
-    CHOICES = [BLENDER, DJV, NUKE, MR_VIEWER]
+    BLENDER, DJV, NUKE, MR_VIEWER, RV = 'Blender', "DJV", "Nuke", "MrViewer", "RV"
+    CHOICES = [RV, DJV, MR_VIEWER, BLENDER, NUKE]
 
     @classmethod
     def get_default(cls):
@@ -153,8 +155,7 @@ class RenderFolderNukePlayer(NukePlayer):
 
     def _get_edited_path(self, button):
         from smks_studio.flow.common.file import get_nuke_sequence_pattern
-        path = self._open_with.get_images()[1]
-        return get_nuke_sequence_pattern(path)
+        return get_nuke_sequence_pattern(self._open_with.get_versioned_images()[0])
 
     def get_frames_range(self):
         images = self._open_with.get_images()
@@ -165,16 +166,32 @@ class RenderFolderDJVPlayer(DJVPlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        return self._open_with.get_images()[1]
-
+        return self._open_with.get_versioned_images()[0]
+    
+class RenderFolderRVPlayer(RVPlayer):
+    _open_with = flow.Parent()
+    
+    def _get_command_args(self, button):
+        '''
+        Override command args to get image sequences in 
+        '''
+        filenames = [re.sub("\.([0-9]+)\.", ".#.", frame) for frame in self._open_with.get_versioned_images()]
+        executable = self._get_executable(button)
+        if not executable:
+            raise RuntimeError("Cannot find executable for %s" % self.name())        
+        if not filenames:
+            raise RuntimeError("Could not find any image sequences in the following folder: %r. \
+                               Check output products" % filenames)
+        command_args = [executable]
+        command_args.extend(filenames)
+        return command_args
 
 class RenderFolderMRViewer(MrViewer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
         from smks_studio.utils.file import get_ffmpeg_sequence_pattern
-        path = self._open_with.get_images()[1]
-        return get_ffmpeg_sequence_pattern(path)
+        return get_ffmpeg_sequence_pattern(self._open_with.get_versioned_images()[0])
 
     def get_environment_dict(self, button, for_rendering=False):
         env_dict = super(RenderFolderMRViewer, self).get_environment_dict(button, for_rendering)
@@ -210,10 +227,18 @@ class OpenRenderWith(SmksAction):
     _mr_viewer = flow.Child(RenderFolderMRViewer)
     _djview = flow.Child(RenderFolderDJVPlayer)
     _blender = flow.Child(RenderFolderBlenderEdit)
+    _rv = flow.Child(RenderFolderRVPlayer)
 
     player = flow.Param(PlayerProgramChoice.get_default(), PlayerProgramChoice)
 
     OK = 'Open'
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        self.version = None
+    
+    def set_version(self, version):
+        self.version = version
 
     def needs_dialog(self):
         return True
@@ -230,8 +255,11 @@ class OpenRenderWith(SmksAction):
         except AttributeError:
             return find_attr_in_parents(self._shot_task, "get_settings")()
 
+    def get_versioned_images(self):
+        return get_image_sequences_from_dir(self.version)
+
     def get_images(self):
-        products = self._layer.products(direct_path=True, update=True)
+        products = self._layer.products(direct_path=True, update=True, ensure_version=False)
         if not products:
             return ""
         for product_name in products:
@@ -260,7 +288,8 @@ class OpenRenderWith(SmksAction):
             return self._blender.run('')
         if self.player.get() == PlayerProgramChoice.MR_VIEWER:
             return self._mr_viewer.run('')
-
+        if self.player.get() == PlayerProgramChoice.RV:
+            return self._rv.run('')
 
 class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
     """

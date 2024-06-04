@@ -4,6 +4,7 @@ Shot Module
 import logging
 import os
 
+import gazu.shot
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
@@ -36,7 +37,7 @@ from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
 from .anim import AnimTask
 from .comp import CompTask
 from .fx import FXTask
-from .lighting import BlenderLightingTask, MayaLightingTask, MayaPreLightingTask, ConfoAnimTask
+from .lighting import BlenderLightingTask, MayaLightingTask, MayaConfoRenderTask, ConfoAnimTask
 from .lighting import ConfoAnimTask
 from .polish import PolishTask
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
@@ -50,7 +51,7 @@ class ShotTasks(Tasks):
         AnimTask.TYPENAME: (155, 134, 69, 255),
         GroomShotTask.TYPENAME: (69, 155, 69, 255),
         FXTask.TYPENAME: (69, 130, 155, 255),
-        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
+        MayaConfoRenderTask.TYPENAME: (91, 69, 155, 255),
         MayaLightingTask.TYPENAME: (155, 69, 154, 255),
         CompTask.TYPENAME: (133, 66, 91, 255)
     }
@@ -420,7 +421,7 @@ class Shot(EntityWithMontage):
         ConfoAnimTask: 50,
         GroomShotTask: 53,
         FXTask: 54,
-        MayaPreLightingTask: 55,
+        MayaConfoRenderTask: 55,
         BlenderLightingTask: 60,
         MayaLightingTask: 60,
         CompTask: 70,
@@ -463,9 +464,9 @@ class Shot(EntityWithMontage):
             # "Confo_Layout": ConfoLayoutTask, Also the same for this one
             "Camera": CameraTask,
             "Animation": AnimTask,
-            "Confo_Anim": ConfoAnimTask,
+            "Confo Anim": ConfoAnimTask,
             "Groom": GroomShotTask,
-            "PreLighting": MayaPreLightingTask,
+            "Confo Render": MayaConfoRenderTask,
             "Lighting": lighting_task_type,
             "Compositing": CompTask,
             "Polish": PolishTask,
@@ -967,22 +968,35 @@ class Shot(EntityWithMontage):
             else:
                 return keyshot
 
-    def connect_to_prod_tracker(self):
+    def connect_to_prod_tracker(self, update_children=True):
+        """
+        Connects the shot to prod tracker
+        :param bool update_children: If True, also updates the tasks of the shot
+        """
         prod_tracker = self.root().project().production_tracker_client()
 
         film_name = self.get_film().name()
         sequence_name = self.get_sequence().name()
-        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name())
+        shot = prod_tracker.ensure_shot_exists(
+            film_name,
+            sequence_name,
+            self.name(),
+            frame_in=self.montage.first.get(),
+            frame_out=self.montage.last.get()
+        )
+
         self.set_prod_tracker_id(shot["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug(f"Successfully connected shot '{self.name()}' to prod tracker")
-        # Also connect all tasks of asset
-        for task in self.tasks.mapped_items():
-            try:
-                task.connect_to_prod_tracker()
-            except Exception as e:
-                self.logger.debug(f"Cannot connect {task.name()} to prod tracker: {str(e)}")
+
+        if update_children:
+            # Also connect all tasks of asset
+            for task in self.tasks.mapped_items():
+                try:
+                    task.connect_to_prod_tracker()
+                except NotImplementedError as e:
+                    self.logger.debug("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
 
         casting_dict = {}  # group id with number of occurrences
         for item in self.casting.mapped_items():

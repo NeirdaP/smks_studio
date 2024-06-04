@@ -250,6 +250,7 @@ class MayaPreLightingContext(MayaRenderContext):
 
     def on_maya_save(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().on_maya_save()
         references = utils.ls(rf=True)
         for ref in references:
             try:
@@ -338,7 +339,7 @@ class MayaLightingContext(MayaPreLightingContext):
             return inputs.get_mapped(namespace)
 
 
-class MayaPreLightingWork(MayaWork):
+class MayaConfoRenderWork(MayaWork):
     """
     This Work will be referenced in the Lighting work
     We use it to be able to reinitialize the lighting without losing the lighting artist's work
@@ -382,7 +383,9 @@ class MayaPreLightingWork(MayaWork):
         input_task = self._task._tasks.get_task_of_type(input_task_type)
 
         if not input_task:
-            raise Exception("Can't build PreLighting because task of type {} does not exist".format(input_task_type))
+            raise Exception("Can't build Confo Render because task of type {} does not exist".format(
+                input_task_type.TYPENAME
+            ))
 
         input_task_outputs = input_task.outputs
 
@@ -655,7 +658,7 @@ class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
         ]
 
 
-class MayaLightingWork(MayaPreLightingWork):
+class MayaLightingWork(MayaConfoRenderWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _task = flow.Parent(2)
 
@@ -685,7 +688,7 @@ class MayaLightingWork(MayaPreLightingWork):
         return self.file.get_valid_versions()
 
     def pre_build_work(self):
-        from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaBifrostActor
         for item in self._shot.get_casting().mapped_items():
             casted = item.casted.get()
@@ -701,16 +704,16 @@ class MayaLightingWork(MayaPreLightingWork):
             bifrost_input.namespace.set(item.reference_id.get())
 
         # Get pre lighting work
-        pre_lighting_task = self._shot.get_task_of_type(MayaPreLightingTask)
+        pre_lighting_task = self._shot.get_task_of_type(MayaConfoRenderTask)
         if not pre_lighting_task:
             return
 
-        pre_lighting_work = pre_lighting_task.get_work_of_type(MayaPreLightingWork)
+        pre_lighting_work = pre_lighting_task.get_work_of_type(MayaConfoRenderWork)
         if not pre_lighting_work:
             return
 
         pre_lighting_input = self._task.inputs.add_input_from_work(pre_lighting_work)
-        pre_lighting_input.namespace.set(MayaPreLightingTask.TASK_SHORT_TYPE)
+        pre_lighting_input.namespace.set(MayaConfoRenderTask.TASK_SHORT_TYPE)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

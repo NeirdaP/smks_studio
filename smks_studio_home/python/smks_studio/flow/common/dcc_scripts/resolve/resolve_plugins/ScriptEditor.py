@@ -45,7 +45,7 @@ def save_cache():
         os.makedirs(os.path.dirname(module_cache))
     except OSError:
         pass
-    with open(module_cache + getpass.getuser(), 'w') as fs:
+    with open(module_cache + getpass.getuser().lower(), 'w') as fs:
         fs.write(window.Find('Script').PlainText)
 
 
@@ -92,7 +92,7 @@ window.On.Exec.Clicked = exec_script
 window.On[window.ID].Close = on_close
 
 try:
-    with open(module_cache + getpass.getuser()) as fs:
+    with open(module_cache + getpass.getuser().lower()) as fs:
         window.Find('Script').PlainText = fs.read()
 except (OSError, IOError):
     pass

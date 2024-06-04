@@ -114,7 +114,7 @@ class ParentLoggedFuncAction(flow.Action):
         self._log_fh = None
 
     def allow_context(self, context):
-        return getpass.getuser() in self.AUTORIZED_USERS
+        return self.root().session().cmds.Flow["account_name"] in self.AUTORIZED_USERS
 
     def needs_dialog(self):
         return True
@@ -156,7 +156,7 @@ class ParentLoggedFuncAction(flow.Action):
         self._log_fh = open(path, 'w')
         self.log_progress(
             'Starting ParentLoggedFuncAction {} by {} on {}'.format(
-                self.oid(), getpass.getuser(), time.ctime()
+                self.oid(), self.root().session().cmds.Flow.current_user()["account_name"], time.ctime()
             )
         )
 

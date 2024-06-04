@@ -205,7 +205,7 @@ class FileForm(QtWidgets.QWidget):
     def fill_data(self):
         self.clear()
         if not self.author_edit.text():
-            self.author_edit.setText(getpass.getuser())
+            self.author_edit.setText(getpass.getuser().lower())
         choices = self.library.get_used_tags()
         self.tags_edit.set_completion_list(choices)
 

@@ -86,8 +86,6 @@ class AssetTasks(Tasks):
     def _filter_item(self, item_name, filters, extra_filters):
         if item_name.lower() == 'asset_status':
             return None
-        if item_name.lower() == 'actorize':
-            return None
         item = super(AssetTasks, self)._filter_item(item_name, filters, extra_filters)
         if item:
             if not self._show_done and item.status.get() == STATUS_DONE:
@@ -302,7 +300,11 @@ class Asset(EntityWithMontage):
                 pack_name = ""
             prod_tracker.change_pack(self.name(), pack_name)
 
-    def connect_to_prod_tracker(self):
+    def connect_to_prod_tracker(self, update_children=True):
+        """
+        Connects the asset to prod tracker
+        :param bool update_children: If True, also updates the tasks of the asset
+        """
         project = self.root().project()
         prod_tracker = self.root().project().production_tracker_client()
         asset_types = project.admin.asset_types
@@ -321,9 +323,10 @@ class Asset(EntityWithMontage):
         self.set_prod_tracker_id(asset["id"])
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug("Successfully connected asset '{}' to prod tracker".format(self.name()))
-        # Also connect all tasks of asset
-        for task in self.tasks.mapped_items():
-            task.connect_to_prod_tracker()
+        if update_children:
+            # Also connect all tasks of asset
+            for task in self.tasks.mapped_items():
+                task.connect_to_prod_tracker()
 
         self.touch()
 
@@ -768,7 +771,7 @@ class SyncFromProdTracker(ProdTrackerAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
-        self._running.set(getpass.getuser())
+        self._running.set(self.root().session().cmds.Flow.current_user()["account_name"])
 
         prod_tracker_assets = prod_tracker.get_assets()
 
@@ -922,19 +925,22 @@ class Assets(Tasks):
     def columns(self):
         columns = super(Assets, self).columns()
         columns.insert(2, "Role")
-        columns.extend(["Pack", "Connected"])
+        columns.extend(["Compound", "Pack", "Connected"])
         return columns
 
     def _fill_row_cells(self, row, task):
         from smks_studio.utils import color
         super(Assets, self)._fill_row_cells(row, task)
         if task.is_connected():
-            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
+            connected_message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
         else:
-            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+            connected_message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+
+        compound_message = "Yes" if len(task.casting.mapped_items()) > 1 else "No"
 
         row["Pack"] = task.pack.get()
-        row["Connected"] = message
+        row["Compound"] = compound_message
+        row["Connected"] = connected_message
         row["Role"] = task.role.get()
 
     def mapped_type(cls):

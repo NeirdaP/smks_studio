@@ -342,7 +342,7 @@ class MayaSmoothedModFBX(MayaModAlembic):
 
 
 class MayaSubstanceFBX(MayaSmoothedModFBX):
-    TYPENAME = "SubstanceOutput"
+    TYPENAME = "ForSubstanceOutput"
     SET_SUFFIX = "_substance_output"
 
     selection_set_name = flow.Param("")
@@ -442,6 +442,7 @@ class MayaModContext(MayaWorkContext):
 class MayaModWork(MayaWork):
     _maya_context = flow.Child(MayaModContext)
     asset = flow.Parent(4).ui(hidden=True)
+    group_name = "modeling_compound_grp"
 
     def get_context_node(self):
         return self._maya_context
@@ -459,13 +460,13 @@ class MayaModWork(MayaWork):
     def make_parent_object_from_actor_input(self, ipt):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
         asset = ipt.asset_from.get()
-        group = ("modeling_compound_grp", asset.name())
+        group = (self.group_name, asset.name())
         return maya_utils.make_transforms("|".join(group))
 
     def make_parent_object_from_product_input(self, ipt):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
         asset = ipt.product.get().get_asset()
-        group = ("modeling_compound_grp", asset.name())
+        group = (self.group_name, asset.name())
         return maya_utils.make_transforms("|".join(group))
 
     def get_valid_versions(self):
