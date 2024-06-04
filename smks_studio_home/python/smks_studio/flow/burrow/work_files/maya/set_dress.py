@@ -1530,7 +1530,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
 
     def get_dimensions(self, meshes):
         import maya.cmds as cmds
-        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+        from smks_core.api.smks_studio import get_node_dimensions
 
         dimension = [1, 1, 1]
         for shape in cmds.ls(meshes, shapes=True, long=True):
