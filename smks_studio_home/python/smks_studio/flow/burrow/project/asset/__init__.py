@@ -616,15 +616,6 @@ class Asset(EntityWithMontage):
 
         self.touch()
 
-    def get_task_of_type(self, task_type, create=False, strict=False):
-        """
-        :param type task_type:
-        :param bool create: create a task of this type if not exists
-        :param bool strict: if True, find exactly this type and not a subclass
-        :rtype: AssetProductTask
-        """
-        return super().get_task_of_type(task_type, create, strict)
-
     def get_child_relative_oid(self, relation):
         task = None  # type: None|AssetProductTask
         if relation is Asset.open_mod:
@@ -637,7 +628,7 @@ class Asset(EntityWithMontage):
             task = self.get_task_of_type(task_type=BlenderShadingTask)
 
         if not task:
-            # Beware to return Super if there are get_child_relative_oid in a parent
+            # Beware of returning Super if there are get_child_relative_oid in a parent
             return None
         relative = None
         try:
@@ -848,86 +839,22 @@ class Asset(EntityWithMontage):
         shading_task = self.get_task_of_type(task_type=MayaShadingTask, create=True)
         shading_task.unit_test()
 
-    def execute_mod_sanity_checks(self):
-        from smks_studio.flow.burrow.project.asset.mod import ModTask
-        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
-
-        logger = logging.getLogger("kabaret.smks_studio")
-        task_name = ModTask.TYPENAME
-        sanity_check_names = ["Homonyms", "Asset Name in Prefix"]
-        mod_task = self.get_task_of_type(ModTask)
-        if not mod_task:
-            state = State.ERROR
-            message = "No Modeling task found"
-            logger.error(message)
-
-            return Asset.generate_sanity_check_results(sanity_check_names, state, message, [])
-        mod_work = mod_task.get_default_work()
-        if not mod_work:
-            state = State.ERROR
-            message = "No Modeling work found"
-            logger.error("No Modeling work found")
-            return Asset.generate_sanity_check_results(sanity_check_names, state, message, [])
-
-        try:
-            maya_utils.open_scene(mod_work.get_direct_read_path())
-        except RuntimeError as e:
-            state = State.ERROR
-            message = e
-            return Asset.generate_sanity_check_results(sanity_check_names, state, message, [])
-
-        return self.execute_sanity_checks_for_task(mod_work, mod_task)
-
-    def execute_shading_sanity_checks(self):
-        """
-        Execute shading sanity checks
-        Returns dict{}: Executed shading sanity checks
-
-        """
-        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
-        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
-        logger = logging.getLogger("kabaret.smks_studio")
-
-        sanity_check_names = []
-
-        task_name = MayaShadingTask.TYPENAME
-        shading_task = self.get_task_of_type(MayaShadingTask)
-        if not shading_task:
-            state = State.ERROR
-            message = "No Shading task found"
-            logger.error(message)
-            return Asset.generate_sanity_check_results(sanity_check_names, state, message, [])
-
-        shading_work = shading_task.get_default_work()
-        if not shading_work:
-            state = State.ERROR
-            message = "No Shading work found"
-            logger.error("No Shading work found")
-            return Asset.generate_sanity_check_results(sanity_check_names, state, message, [])
-
-        sanity_checks = shading_work.get_sanity_checks()
-        sanity_check_names = [sanity_check.name for sanity_check in sanity_checks]
-
-        try:
-            maya_utils.open_scene(shading_work.get_direct_read_path())
-        except RuntimeError as e:
-            state = State.ERROR
-            message = e
-            return Asset.generate_sanity_check_results(sanity_check_names, state, message, [])
-
-        return self.execute_sanity_checks_for_task(shading_work, shading_task)
-
     def execute_sanity_checks_for_task(self, task_type):
         """
-        Executes sanity checks for the given work in the given task
+        Opens the default work for the given task type, and
+        executes all sanity checks for this task
         Args:
-            task_type: ProductTask type
+            task_type (AssetProductTask): Task type
 
-        Returns: {str: SanityCheckResults}: dict of sanity check results, with sanity check name as key
+        Returns: {str: SanityCheckResults}: Dict of sanity check results, with sanity check name as key
         """
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        # First we check if a task and a work exist
+        # If not, we generate sanity checks results with a sanity check name of "All sanity checks"
+        # with a state of State.ERROR, as no sanity check can run if they don't exist.
 
         sanity_check_names = ["All sanity checks"]
         task = self.get_task_of_type(task_type)
@@ -957,12 +884,12 @@ class Asset(EntityWithMontage):
     def execute_sanity_checks(work, task):
         """
         Must be in maya to use this function
-        Executes sanity checks of the given work and task
+        Executes all sanity checks for the given work and task
         Args:
-            work:
-            task:
+            work (smks_studio.flow.supa_nexus.dpa.file.work_file.BaseWork): Work where the sanity checks are executed
+            task (AssetProductTask): Task containing the work
 
-        Returns:
+        Returns: {str: smks_studio.flow.burrow.sanity_check.sanity_check_model.SanityCheckResult}: Dict with all sanity checks results, with sanity check names as key
 
         """
         sanity_check_results = {}
