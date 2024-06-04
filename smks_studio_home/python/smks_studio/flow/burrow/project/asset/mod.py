@@ -282,7 +282,6 @@ class ModInputs(AssetInputs):
 class MayaModAlembic(MayaAlembicBaked):
     TYPENAME = "ModOutput"
     SET_NAME = "mod_output"
-    SMOOTH_ATTR = "subdivision_level"
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
