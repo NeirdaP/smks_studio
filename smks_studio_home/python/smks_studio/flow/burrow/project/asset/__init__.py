@@ -42,8 +42,9 @@ from .facial import FacialTask
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
 from ..casting import Casting
-from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel, SanityCheck, SanityCheckResult
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel, SanityCheckResult
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+
 
 class IngestAction(ActionMirror):
     _asset = flow.Parent()
@@ -436,7 +437,7 @@ class SanityChecksJob(MayaLocalJob):
         self._parent.touch()
 
 
-class SanityCheckJobs(SingleRunningJobs):
+class SanityChecksJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
@@ -457,7 +458,7 @@ class SanityChecksBatchAssetAction(SmksAction):
         if button == self.CANCEL:
             return
 
-        job = self._asset.sanity_check_jobs.create_job()
+        job = self._asset.sanity_checks_jobs.create_job()
         job.tasks.set(self.tasks.get())
         job.submit()
 
@@ -535,12 +536,14 @@ class Asset(EntityWithMontage):
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=100, expanded=True)  # type: AssetTasks
 
+    sanity_check_batch_action = flow.Child(SanityChecksBatchAssetAction).ui(label="Sanity Check Batch")
     change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
     connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
     open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Mod")
     open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Texturing")
     open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Shading")
     open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Rig")
+    sanity_checks_jobs = flow.Child(SanityChecksJobs)
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
@@ -1329,6 +1332,7 @@ class AddAsset(AddTask):
     def get_buttons(self):
         self.message.set("Add an asset (separate with spaces to add several assets):")
         return [self.CANCEL, self.OK, self.OK_N_CONTINUE]
+
 
 class MultiSanityChecksBatchAction(SmksAction):
     ICON = "report"

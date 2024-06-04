@@ -3,7 +3,6 @@
 # """
 
 import os
-import getpass
 import logging
 import functools
 
@@ -32,6 +31,7 @@ from .versioning import (
 from ..action.edit_action import ExploreEditAction, EditAction
 from ..jobs.local_job import RunJobAction, SingleRunningJobs, PythonLocalJob
 from ..browsing.browser import BrowserItem
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
 
 
 class UpdateFilesThread(Thread):
@@ -1727,6 +1727,14 @@ class File(Versionable, FileMixin):
 
     def set_thumbnail(self, thumbnail_file):
         self._thumbnail_path.set(thumbnail_file)
+
+
+class TextFile(File):
+    ICON = "text_file"
+    edit = flow.Child(TextEditorsAction)
+
+    def path_extension(self):
+        return "txt"
 
 
 class CreateFolderAction(SmksAction):
