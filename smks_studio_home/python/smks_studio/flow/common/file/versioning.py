@@ -1356,6 +1356,7 @@ class PublishAll(smks_flow.SmksAction):
 
     status = flow.Param("", PublishTrackedTask)
     validate = flow.BoolParam(False, ValidateValue).ui(
+        label="Validate after publish",
         editor='bool', icon="validate",
         tooltip="Add special flag which make the published version usable in the "
                 "following steps"
