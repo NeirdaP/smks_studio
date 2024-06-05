@@ -903,6 +903,8 @@ class Assets(Tasks):
     settings = flow.Child(AssetsSettings)  # type: AssetsSettings
     default_cam = SmksConnection(CameraAsset)
 
+    # ingest = flow.Child(IngestAssets)
+    add_task = None
     add_asset = flow.Child(AddAsset).ui(label="Add Asset")
 
     edit_settings = flow.Child(GoToSettings)
