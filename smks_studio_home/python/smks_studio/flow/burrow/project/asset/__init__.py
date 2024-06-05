@@ -903,7 +903,7 @@ class Assets(Tasks):
     settings = flow.Child(AssetsSettings)  # type: AssetsSettings
     default_cam = SmksConnection(CameraAsset)
 
-    # ingest = flow.Child(IngestAssets)
+    # add_task variable overrides that of the parent and avoids duplicate button in UI
     add_task = None
     add_asset = flow.Child(AddAsset).ui(label="Add Asset")
 
