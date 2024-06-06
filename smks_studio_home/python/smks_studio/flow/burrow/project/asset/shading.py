@@ -383,7 +383,6 @@ class MayaRenderActor(MayaActor):
                 new_path = "{}.tx".format(file_name)
                 utils.cmds.setAttr(file_path_plug, new_path, type="string")
 
-
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().build(job, worker)
@@ -481,24 +480,35 @@ class MayaDisplayShader(MayaProduct):
         main_source = self.main_source.get()
         self.file.trash_local()
 
+        logger = logging.getLogger("kabaret.smks_studio.maya")
         job.set_progress(0, 100, "Initialize")
 
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
 
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
         # Remove link between SG and render shader
-        for shadingGroup in cmds.ls(type = 'shadingEngine'):
-            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source = True, plugs = True)
+        shading_groups = cmds.ls(type="shadingEngine", recursive=True)
+        for shading_group in shading_groups:
+            connection = cmds.listConnections(shading_group + ".aiSurfaceShader", source=True, plugs=True)
             if connection:
-                cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
-            connection = cmds.listConnections(shadingGroup + ".displacementShader", source = True, plugs = True)
+                try:
+                    cmds.disconnectAttr(connection[0], shading_group + ".aiSurfaceShader")
+                except RuntimeError as e:
+                    # Error could happen in maya if the connection comes from a referenced file,
+                    # connection cannot be disconnected
+                    logger.debug(e)
+            connection = cmds.listConnections(shading_group + ".displacementShader", source=True, plugs=True)
             if connection:
-                cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
+                try:
+                    cmds.disconnectAttr(connection[0], shading_group + ".displacementShader")
+                except RuntimeError as e:
+                    # Error could happen in maya if the connection comes from a referenced file,
+                    # connection cannot be disconnected
+                    logger.debug(e)
 
         shader_list = self.get_shader()
-
         utils.export_scene(self.file.path(), shader_list)
 
         if job.do_publish.get():
@@ -512,6 +522,7 @@ class MayaDisplayShader(MayaProduct):
             self.file.touch()
 
         self.update_rig_actors()
+
 
 class MayaBifrostActor(MayaActor):
     SET_NAME = "bifrost_output"
