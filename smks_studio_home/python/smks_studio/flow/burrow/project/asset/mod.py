@@ -450,7 +450,6 @@ class MayaModContext(MayaWorkContext):
         create_turn = flow.Child(CreateTurnAction)
 
     with flow.group("Tools"):
-        # sanity_checks_mod = flow.Child(SanityChecksModAction)
         shape_renamer = flow.Child(ShapeRenamer)
 
     # def get_child_relative_oid(self, relation):

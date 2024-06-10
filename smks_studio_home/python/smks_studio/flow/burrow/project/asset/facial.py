@@ -69,7 +69,6 @@ class MayaFacialContext(MayaWorkContext):
     with flow.group("Inputs"):
         import_facial_mod_output = flow.Child(ImportFacialMod)
         remove_facial_sources = flow.Child(RemoveFacialSources)
-    # sanity_checks_facial = flow.Child(SanityChecksFacialAction)
 
     with flow.group("Tools"):
         shape_renamer = flow.Child(ShapeRenamer)
