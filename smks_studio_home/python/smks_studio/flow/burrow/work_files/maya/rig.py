@@ -66,7 +66,6 @@ class MayaRigContext(MayaWorkContext):
         create_turn = flow.Child(CreateTurnAction)
 
     with flow.group("Tools"):
-        # sanity_checks_rig = flow.Child(SanityChecksRigAction)
         create_texture_previews = flow.Child(CreateTexturePreviewAction)
         shape_renamer = flow.Child(ShapeRenamer)
 
