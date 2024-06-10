@@ -108,7 +108,6 @@ class SubmitMayaTurnAction(SubmitTurnAction):
 class MayaTurnRenderSubmitGroup(MayaRenderSubmitGroup):
     _parent = flow.Parent()  # type: MayaTurn
 
-    # submit = copy_child(MayaRenderSubmitGroup.submit)
     submit = copy_child(MayaRenderSubmitGroup.submit, override_type=SubmitMayaTurnAction)
 
     def get_render_file_object(self):
