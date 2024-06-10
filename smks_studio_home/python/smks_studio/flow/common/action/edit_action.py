@@ -362,6 +362,16 @@ class EditAction(SmksAction):
             return
         env = self.get_environment_dict(button)
 
+        try:
+            file_object = self._get_edited_object()
+            vs_system = file_object.root().project().versioning_system()
+            locker, is_you = vs_system.get_locker(file_object)
+            env['KABARET_FILE_LOCK'] = "0"
+            if locker:
+                env["KABARET_FILE_LOCK"] = "1"
+        except AttributeError:
+            logger.debug("Launching DCC outside of kabaret file object context")
+
         logger.debug(' '.join(command_args))
         try:
             si = subprocess.STARTUPINFO()
