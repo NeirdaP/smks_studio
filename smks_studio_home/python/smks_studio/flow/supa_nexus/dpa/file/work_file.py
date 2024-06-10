@@ -111,7 +111,7 @@ class InitializeWorkAction(SmksAction):
 
     def get_buttons(self):
         if self._rerun_warn:
-            self.set_warning_message("A another job is running !")
+            self.set_warning_message("Another job is running !")
             return [
                 self.CANCEL, self.make_warning_button(button_text=self.STOP_N_RERUN)
             ]
@@ -141,7 +141,7 @@ class InitializeWorkAction(SmksAction):
         )
 
 
-class UpdateInputsAction(InitializeWorkAction):
+class UpdateInputsAndPublishValidateAction(InitializeWorkAction):
 
     DEFAULT_MESSAGE = "Update Inputs"
     OK = "Update"
@@ -157,7 +157,7 @@ class UpdateInputsAction(InitializeWorkAction):
             force=True,
             do_publish=self.publish.get(),
             do_validate=self.validate.get(),
-            udpate=True
+            update=True
         )
 
     def get_buttons(self):
@@ -348,7 +348,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
     initialize_action = flow.Child(InitializeWorkAction).ui(label="Initialize...")  # type: InitializeWorkAction
-    update_inputs_action = flow.Child(UpdateInputsAction).ui(label="Update Inputs...")  # type: UpdateInputsAction
+    update_inputs_action = flow.Child(UpdateInputsAndPublishValidateAction).ui(
+        label="Update Inputs + Publish and Validate...")  # type: UpdateInputsAndPublishValidateAction
     edit = smks_flow.SmksRelative(default_type=flow.Action)  # Hidden for non-contextual menu
 
     last_sanity_check_result = flow.Param(None).ui(hidden=True)  # type: flow.values.Value
@@ -614,7 +615,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         for key, value in kwargs.items():
             try:
                 getattr(job, key).set(value)
-            except AttributeError:
+            except AttributeError as e:
+                print("Could not set value {} to attribute {}: {}".format(value, key, e))
                 pass
 
     def get_build_work_job_type(self):
