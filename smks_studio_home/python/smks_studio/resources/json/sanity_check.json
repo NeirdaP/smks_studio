@@ -317,7 +317,7 @@
 	{
       "name": "Posing Output",
       "tasks": ["Mod", "Rig"],
-      "category": "Output",
+      "category": "Nomenclature",
       "parent": "Sets Output",
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.posing_output_fnc",
@@ -327,6 +327,17 @@
       "set_name": "posing_output",
       "selection_tool": false,
       "mandatory": false,
+      "initial_state": true
+    },
+    {
+      "name": "Viewport Shaders",
+      "tasks": ["Shading"],
+      "category": "Shading",
+      "parent": "",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_shading.viewport_shaders", "fix":""},
+      "description": "Check if shaders are compatible with GPU cache.",
+      "set_name": "conflicting_shader_engines",
+      "mandatory": true,
       "initial_state": true
     },
     {
@@ -392,6 +403,11 @@
       "name": "Output",
       "tasks": ["Mod", "Rig", "Shading"],
       "description": "Holds checks that manage the selection sets used to pass data from one task to another."
+    },
+    {
+      "name": "Shading",
+      "tasks": ["Shading"],
+      "description": ""
     },
     {
       "name": "Nomenclature",
