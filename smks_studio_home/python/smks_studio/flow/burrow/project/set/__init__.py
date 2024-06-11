@@ -10,6 +10,7 @@ from smks_studio.flow.burrow.project.asset import ActorizationTask, PackValue
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask, SetProductTask
 from smks_studio.flow.burrow.project.set.lighting import MayaConfoRenderSetTask
 from smks_studio.flow.burrow.project.shot import MayaConfoRenderTask, MayaLightingTask
+from smks_studio.flow.burrow.project.shot.lighting import MayaSetLightingTask
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.entity import Entity, EntityWithMontage
@@ -20,7 +21,7 @@ class SetTasks(Tasks):
     TASK_COLORS = {
         SetDressTask.TYPENAME: (142, 155, 69, 255),
         MayaConfoRenderTask.TYPENAME: (91, 69, 155, 255),
-        MayaLightingTask.TYPENAME: (155, 69, 154, 255),
+        MayaSetLightingTask.TYPENAME: (155, 69, 154, 255),
         ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
 
@@ -70,13 +71,14 @@ class Set(EntityWithMontage):
     TASKS_ORDER = {
         SetDressTask: 50,
         MayaConfoRenderSetTask: 55,
-        MayaLightingTask: 60,
+        MayaSetLightingTask: 60,
         ActorizationTask: 70
     }
 
     casting = flow.Child(SetCasting).ui(show_filter=True)
     pack = flow.Param("").ui(hidden=True)
     tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
+    _film = flow.Parent(2)
     change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
     connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
 
@@ -87,7 +89,7 @@ class Set(EntityWithMontage):
         self.task_types = {
             "Set Dress": SetDressTask,
             "Confo Render": MayaConfoRenderSetTask,
-            "Lighting": self.root().project().settings.get_lighting_task_type(),
+            "Lighting": MayaSetLightingTask,
         }
 
         # Create SetDress task by default
@@ -96,6 +98,9 @@ class Set(EntityWithMontage):
 
     def get_casting(self):
         return self.casting
+    
+    def get_film(self):
+        return self._film
 
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50) + (

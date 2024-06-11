@@ -11,7 +11,7 @@ from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct, \
-    MayaLightingRenderProduct
+    MayaLightingRenderProduct, MayaSetLightingRenderProduct
 from smks_studio.flow.burrow.products.maya.baked import CameraBaked
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI, \
     BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
@@ -77,6 +77,18 @@ class AddAnimInputs(SmksAction):
 
 class BaseLightingInputs(CastingInputs):
     add_anim_inputs = flow.Child(AddAnimInputs)
+
+
+class SetLightingTaskTracker(TaskTracker):
+    """
+    Connect set lighting work and set lighting render to set lighting tasks in Kitsu.
+    """
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        lighting = prod_tracker.lighting_set_task_name.get()  # 'Set Lighting'
+        lighting_render = prod_tracker.lighting_render_set_task_name.get()  # 'Set Render Lighting'
+
+        return [lighting, lighting_render]
 
 
 class LightingTaskTracker(TaskTracker):
@@ -358,6 +370,16 @@ class MayaLightingTask(BaseLightingTask):
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         return basename
+
+
+class MayaSetLightingTask(MayaLightingTask):
+    task_tracker = indexed_relation(flow.Child(SetLightingTaskTracker), 1)
+
+    def available_product_types(self):
+        return [MayaSetLightingRenderProduct]
+
+    def default_images_product(self):
+        return self.get_product_of_type(MayaSetLightingRenderProduct, create=True)
 
 
 class BlenderLightingTask(BaseLightingTask):
