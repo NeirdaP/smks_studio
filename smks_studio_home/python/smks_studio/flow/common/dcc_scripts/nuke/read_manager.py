@@ -183,6 +183,10 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
 
         return items
 
+    def edit_node(self, clear_selection=True, fit_view=True, show_properties=True):
+        if show_properties:
+            nuke.show(self.node)
+
     def fix(self):
         path = self.get_path()
         if '/WORK/' in path:
@@ -288,9 +292,19 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         folder = os.path.basename(os.path.dirname(path))
         leaf = os.path.basename(path)
 
-        base, v = folder.rsplit('.', 1)
+        base_folder, v = folder.rsplit('.', 1)
+        leaf_split = leaf.split('.', 1)
+
         for name in sorted(os.listdir(root)):
-            if base + "." + version == name:
+
+            if base_folder + "." + version == name:
+
+                # check if filename contains the version (ex 'CLSH_SEQ001_SH0010_LGT.V030_RGB_Utilities.####.exr')
+                leaf_has_version = (leaf_split[1][0:4] == v[-4:])
+                if leaf_has_version:
+                    leaf_split[1] = version[-4:] + leaf_split[1][4:]
+                    leaf = '.'.join(leaf_split)  # update leaf with new version number
+
                 return root + '/' + name + '/' + leaf
 
     def set_path(self, path):
@@ -442,10 +456,29 @@ class TreeWidget(QtWidgets.QTreeWidget):
 
     def mouseReleaseEvent(self, event):
         self.selected_items = self.selectedItems()
+
+        event_pos = event.pos()
+        self.released_index = self.indexAt(event_pos)
+
+        if ((self.start_index.row() < 0 or self.start_index.column() < 0)
+                and (self.released_index.row() < 0 or self.released_index.column() < 0)):
+            self.selected_items = []
+            self._double_clicked = False
+            super(TreeWidget, self).mouseReleaseEvent(event)
+            return
+
         if self._double_clicked:
             self._double_clicked = False
-            event_pos = event.pos()
-            self.released_index = self.indexAt(event_pos)
+            if self.released_index.row() < 0:
+                model = self.model()
+
+                # get column
+                col_point = QtCore.QPoint(event_pos.x(), 0)
+                col = self.indexAt(col_point).column()
+
+                index = model.index(self.topLevelItemCount() - 1, col)
+                self.released_index = index
+
             self.doubleClicked.emit(self.released_index)
         super(TreeWidget, self).mouseReleaseEvent(event)
 
@@ -629,6 +662,11 @@ class ReadManagerPanel(QtWidgets.QWidget):
     def _add_item(self, node):
         return ReadItem(self.tree, node)
 
+    def _edit_selected_node(self):
+        items = self.tree.selectedItems()
+        for item in items:
+            item.edit_node()
+
     def _edit_item(self, item, column, content):
         header = self.tree.headerItem()
         if header.text(column) == self.tree.column_name_label:
@@ -664,6 +702,12 @@ class ReadManagerPanel(QtWidgets.QWidget):
     def localize_all(self):
         for node in self.nodelist:
             node.knob('updateLocalization').execute()
+
+    def open_path(self, item):
+        path = item.get_path().replace("/", "\\")
+        print(path)
+        import subprocess
+        subprocess.Popen( r'explorer /select, {}'.format(path))
 
     def set_valid(self, items):
         for item in items:
@@ -752,6 +796,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
             m.addSeparator()
         elif items:
             m.addAction('Change Path', lambda i=items[0]: self._on_edit_item_path(i))
+            m.addAction('Open Path', lambda i=items[0]: self.open_path(i))
             m.addSeparator()
             m.addAction('Copy Range', lambda i=items[0]: self._on_copy_range(i))
             m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
@@ -760,6 +805,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
             m.addAction('Fix Read', lambda il=items: self._on_fix_items(il))
             m.addSeparator()
         m.addAction('Add Sequence', self.add_sequence)
+        m.addAction('Edit Nodes', self._edit_selected_node)
         m.addAction('Refresh List', self.refresh)
 
         m.popup(self.tree.viewport().mapToGlobal(pos))
