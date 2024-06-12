@@ -16,6 +16,7 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.entity import Entity
 from smks_studio.utils.flow_utils import ActionMirror
+from smks_kabaret.flow import SmksObject
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -230,6 +231,14 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
         return len(to_update)
 
 
+class SequenceAnimatic(SmksObject):
+    ICON = "supa_prod"
+    path = flow.Param(None).ui(tooltip="Path of the animatic's image sequence's first frame",
+                               editor="path",
+                               mode="r"
+                               )
+
+
 class Sequence(Entity):
     TYPENAME = "Sequence"
 
@@ -246,6 +255,7 @@ class Sequence(Entity):
 
     index = flow.Param(0).ui(hidden=True)
     montage = flow.Child(Montage)
+    animatic = flow.Child(SequenceAnimatic)
     status = flow.Child(ShotStatus).ui(hidden=True)
 
     casting = flow.Child(ShotCasting).ui(show_filter=True)

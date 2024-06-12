@@ -3,6 +3,7 @@
 # """
 
 import logging
+import os.path
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -18,6 +19,7 @@ from smks_studio.flow.burrow.project.asset.actors import ActorsJson
 from smks_studio.flow.common.action.maya_client_actions import ShowPlayBlastManager
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
 
 class ShowKabaretEditShotAction(SmksAction):
@@ -171,6 +173,13 @@ class MayaLayoutWork(BaseMayaAnimWork):
         for shot in cmds.sequenceManager(listShots=True) or []:
             cmds.shot(shot, edit=True, lock=True)
 
+    def get_camera_input(self):
+        for item in self.get_task().inputs.mapped_items():
+            if isinstance(item, AssetActorInput):
+                asset = item.asset.get()
+                if isinstance(asset, CameraAsset):
+                    return item
+
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -189,6 +198,16 @@ class MayaLayoutWork(BaseMayaAnimWork):
 
         if not self.get_task().get_settings().global_settings.use_one_cam_per_sequence.get():
             self.create_n_import_cameras(camera_parent, sequence_in, worker)
+
+        # Add animatic
+        animatic_path = self._sequence.animatic.path.get().replace("\\", "/")
+        if animatic_path and os.path.exists(animatic_path):
+            camera = self.get_camera_input()
+            if camera:
+                camera_namespace = camera.namespace.get()
+                cameras = utils.cmds.ls("{}:*".format(camera_namespace), type="camera")
+                for camera in cameras:
+                    utils.add_image_plane(animatic_path, camera)
 
 
 class LayoutTaskTracker(TaskTracker):
