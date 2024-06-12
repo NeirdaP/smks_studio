@@ -83,11 +83,25 @@ class MayaSceneAov(MayaScene):
         return self.parent.path_dirname()
 
 
+class SelectDefaultMap(SmksAction):
+    ICON = 'check'
+
+    render_setting = flow.Parent()
+    render_settings_map = flow.Parent(2)
+
+    def run(self, button):
+        self.render_setting.is_default.set(True)
+        self.render_settings_map.touch()
+        return super(SelectDefaultMap, self).run(button)
+
+
 class MayaAov(CommonResourceJsonFile):
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
     maya_file = flow.Child(MayaSceneAov)
     is_default = flow.BoolParam().watched()
+
+    change_to_default = flow.Child(SelectDefaultMap)
 
     def child_value_changed(self, child_value):
         if child_value.get():
@@ -105,6 +119,8 @@ class MayaRenderSettings(CommonResourceJsonFile):
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
     is_default = flow.BoolParam().watched()
+
+    change_to_default = flow.Child(SelectDefaultMap)
 
     def child_value_changed(self, child_value):
         if child_value.get():
