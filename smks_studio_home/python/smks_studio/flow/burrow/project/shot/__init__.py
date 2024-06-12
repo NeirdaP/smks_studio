@@ -4,10 +4,12 @@ Shot Module
 import logging
 import os
 
+import gazu.shot
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.flow import indexed_relation
+from smks_kabaret.flow import GenericRemoveFromMapAction
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.values.user_value import UserValue
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
@@ -36,7 +38,7 @@ from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
 from .anim import AnimTask
 from .comp import CompTask
 from .fx import FXTask
-from .lighting import BlenderLightingTask, MayaLightingTask, MayaPreLightingTask, ConfoAnimTask
+from .lighting import BlenderLightingTask, MayaLightingTask, MayaConfoRenderTask, ConfoAnimTask
 from .lighting import ConfoAnimTask
 from .polish import PolishTask
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
@@ -50,7 +52,7 @@ class ShotTasks(Tasks):
         AnimTask.TYPENAME: (155, 134, 69, 255),
         GroomShotTask.TYPENAME: (69, 155, 69, 255),
         FXTask.TYPENAME: (69, 130, 155, 255),
-        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
+        MayaConfoRenderTask.TYPENAME: (91, 69, 155, 255),
         MayaLightingTask.TYPENAME: (155, 69, 154, 255),
         CompTask.TYPENAME: (133, 66, 91, 255)
     }
@@ -409,6 +411,17 @@ class CloneShotAction(SmksAction):
 
         self._shots.clone_shot(self._shot, self.shot_name.get())
 
+class ShotRemoveFromMapAction(GenericRemoveFromMapAction):
+    remove_shot_in_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(
+        hidden=False,
+        tooltip="Ensure shot exists "
+                "in production tracker.")
+
+    def run(self, button):
+        if self.remove_shot_in_prod_tracker.get():
+            self._item.delete_shot_in_prod_tracker()
+        super().run(button)
+
 
 class Shot(EntityWithMontage):
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
@@ -420,7 +433,7 @@ class Shot(EntityWithMontage):
         ConfoAnimTask: 50,
         GroomShotTask: 53,
         FXTask: 54,
-        MayaPreLightingTask: 55,
+        MayaConfoRenderTask: 55,
         BlenderLightingTask: 60,
         MayaLightingTask: 60,
         CompTask: 70,
@@ -442,6 +455,8 @@ class Shot(EntityWithMontage):
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     explore = flow.Child(ExploreEditAction)
     connect = flow.Child(ConnectToProdTrackerAction)
+    remove_task = None
+    remove = flow.Child(ShotRemoveFromMapAction)
     update_all_inputs = flow.Child(UpdateAllInputs)
     related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
     clone_shot = flow.Child(CloneShotAction)
@@ -463,9 +478,9 @@ class Shot(EntityWithMontage):
             # "Confo_Layout": ConfoLayoutTask, Also the same for this one
             "Camera": CameraTask,
             "Animation": AnimTask,
-            "Confo_Anim": ConfoAnimTask,
+            "Confo Anim": ConfoAnimTask,
             "Groom": GroomShotTask,
-            "PreLighting": MayaPreLightingTask,
+            "Confo Render": MayaConfoRenderTask,
             "Lighting": lighting_task_type,
             "Compositing": CompTask,
             "Polish": PolishTask,
@@ -966,23 +981,59 @@ class Shot(EntityWithMontage):
                 logger.warning("Cannot find Keyshot %s in the asset manager" % keyshot_name)
             else:
                 return keyshot
+            
+    def delete_shot_in_prod_tracker(self):
+        prod_tracker = self.root().project().production_tracker_client()
+        shot = prod_tracker.get_shot(self.get_prod_tracker_id())
+        prod_tracker.remove_shot(shot)
 
-    def connect_to_prod_tracker(self):
+    def connect_to_prod_tracker(self, update_children=True):
+        """
+        Connects the shot to prod tracker
+        :param bool update_children: If True, also updates the tasks of the shot
+        """
         prod_tracker = self.root().project().production_tracker_client()
 
         film_name = self.get_film().name()
         sequence_name = self.get_sequence().name()
-        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name())
+        shot = prod_tracker.ensure_shot_exists(
+            film_name,
+            sequence_name,
+            self.name(),
+            frame_in=self.montage.first.get(),
+            frame_out=self.montage.last.get()
+        )
+
         self.set_prod_tracker_id(shot["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-        logger.debug("Successfully connected shot '{}' to prod tracker".format(self.name()))
-        # Also connect all tasks of asset
-        for task in self.tasks.mapped_items():
-            try:
-                task.connect_to_prod_tracker()
-            except NotImplementedError as e:
-                self.logger.debug("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
+        logger.debug(f"Successfully connected shot '{self.name()}' to prod tracker")
+
+        if update_children:
+            # Also connect all tasks of asset
+            for task in self.tasks.mapped_items():
+                try:
+                    task.connect_to_prod_tracker()
+                except NotImplementedError as e:
+                    self.logger.debug("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
+
+        casting_dict = {}  # group id with number of occurrences
+        for item in self.casting.mapped_items():
+            item_id = item.casted.get().get_prod_tracker_id()
+            if item_id != 0:
+                if item_id in casting_dict:
+                    casting_dict[item_id] = casting_dict[item_id] + 1
+                else:
+                    casting_dict[item_id] = 1
+
+        casting_kitsu = []  # format information for kitsu
+        for key in casting_dict.keys():
+            casting_kitsu.append({"asset_id": key, "nb_occurences": casting_dict[key]})
+
+        try:
+            prod_tracker.set_casting(shot, casting_kitsu)
+        except Exception as e:
+            self.logger.debug(e)
 
         self.touch()
 
@@ -2564,8 +2615,10 @@ class Shots(Tasks):
             os.makedirs(img_seq_dest)
         except OSError:
             pass
-        img_seq_source = os.path.join(folder, 'Animation', 'OUTPUTS', os.path.split(folder)[1] + '-Blast')
-        logger.debug('Copy Image Sequence blasts from {} to {}'.format(img_seq_source, img_seq_dest))
+        img_seq_source = os.path.join(folder, 'Animation', 'OUTPUTS',
+                                      os.path.split(folder)[1] + '-Blast')
+        logger.debug(
+            'Copy Image Sequence blasts from {} to {}'.format(img_seq_source, img_seq_dest))
 
         for file in os.listdir(img_seq_source):
             shutil.copyfile(os.path.join(img_seq_source, file), os.path.join(img_seq_dest, file))
@@ -2573,8 +2626,7 @@ class Shots(Tasks):
         product.auto_send_to_prod_tracker.set(False)
         product.folder.do_publish("Anima Delivery", True)
 
-    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None,
-                              force=False):
+    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None, force=False):
         # Add blasts to Kitsu
         logger = logging.getLogger('kabaret.smks_studio.ingest')
         prod_tracker = self.root().project().production_tracker_client()
@@ -2585,9 +2637,9 @@ class Shots(Tasks):
                 task_id = task['id']
         try:
             prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview, status=status, force=force)
-            logger.debug('Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
+            logger.debug(f'Added previews to {task_name} for shot {sequence_name}_{shot_name}')
         except NameError:
-            logger.error('Cannot update previews for {}_{} {}'.format(sequence_name, shot_name, task_name))
+            logger.error(f'Cannot update previews for {sequence_name}_{shot_name} {task_name}')
 
     def ingest_do_confo_anim(self, task):
         logger = logging.getLogger("kabaret.smks_studio.ingest")
@@ -2613,8 +2665,7 @@ class Shots(Tasks):
                     anim_folders[os.path.join(root, folder)] = dict()
         return anim_folders
 
-    def ingest_from_ubisoft(self, source_folders, ingest_edits=True, ingest_boards=True, ingest_cameras=True,
-                            ingest_previz=True, ingest_sounds=True, wait_jobs=False):
+    def ingest_from_ubisoft(self, source_folders, ingest_edits=True, ingest_boards=True, ingest_cameras=True, ingest_previz=True, ingest_sounds=True, wait_jobs=False):
         import tempfile
         from smks_studio.utils.file import file_size
 
@@ -2653,7 +2704,8 @@ class Shots(Tasks):
 
             edit_folder = os.path.join(seq_folder, "Edit")
             if ingest_edits and os.path.isdir(edit_folder):
-                logger.info("Ingest %s XML Edit\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
+                logger.info("Ingest %s XML Edit\nprogress:%d" % (
+                os.path.basename(seq_folder), 100 * step / steps))
                 timeline_file, result = self.ingest_edit(seq_folder, edit_folder, prod_tracker)
                 handled[timeline_file] = [result]
 
@@ -2677,8 +2729,7 @@ class Shots(Tasks):
                                 references = sequence[0].get_task("Reference S")
                             except flow.MappedNameError:
                                 references = sequence[0].add_task("Reference S", ProductTask)
-                            input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage",
-                                                                          copy=True)
+                            input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage", copy=True)
                             if file not in handled:
                                 handled[file_path] = [input.path()]
                     elif ingest_sounds and file.endswith(".wav") or file.endswith(".mp3"):

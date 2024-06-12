@@ -410,12 +410,7 @@ class PlayBlastParams(CtrlWidget):
             if self.camera.itemText(i) == default_camera:
                 self.camera.setCurrentIndex(i)
                 break
-        default_audio = self.playblast_panel.manager.get_default_audio()
-        self.sound.setCurrentIndex(0)
-        for i in range(self.sound.count()):
-            if self.sound.itemText(i) == default_audio:
-                self.sound.setCurrentIndex(i)
-                break
+        self.sound.setCurrentText(self.playblast_panel.manager.get_current_audio())
         for display_option in self.display_options:
             display_option.set_default()
         self.hud_options.set_defaults()

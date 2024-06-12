@@ -24,15 +24,16 @@ from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
 
 
 class RigModAlembic(MayaModAlembic):
-    SET_SUFFIX = "_bake_output"
+    SET_NAME = "bake_output"
 
 
 class MayaAdditionalOutputAlembic(MayaAlembicBaked):
     TYPENAME = "AdditionalOutput"
-    SET_SUFFIX = "_additional_output"
+    SET_NAME = "additional_output"
 
     def get_export_set_name(self):
-        return self.get_asset().get_additional_output_set_name()
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        return maya_utils.find_backward_compatible_set(self.get_asset().get_additional_output_set_name())
 
     def get_descendants(self):
         return False
@@ -93,7 +94,7 @@ class RigProduct(MayaProduct):
 
     def _process_scene(self, job, worker):
         import maya.cmds as cmds
-        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+        from third_party.smks_core.api.smks_studio import remove_all_anim_curves
         from smks_studio.flow.common.dcc_scripts.maya import shading
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import compute_smart_path, make_smart_path
@@ -380,7 +381,7 @@ class MayaLayoutActor(MayaActor):
 
     def process_actor_dimension(self, meshes, worker):
         import maya.cmds as cmds
-        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+        from third_party.smks_core.api.smks_studio import get_node_dimensions
 
         dimension = [1, 1, 1]
         for shape in cmds.ls(meshes, shapes=True, long=True):
@@ -402,9 +403,9 @@ class MayaLayoutActor(MayaActor):
         """
         import maya.cmds as cmds
 
-        from smks_core.rigging.actor import actorize
+        from third_party.smks_core.api.smks_studio import actorize
         try:
-            from smks_core.naming_conventions import get_convention
+            from smks_core.api.smks_studio import get_convention
         except ImportError as e:
             print(e)
             from smks_core.naming import get_convention
@@ -514,17 +515,25 @@ class MayaAnimActor(MayaActor):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        main_source = self.main_source.get()
+        super().pre_configure_scene(job, worker)
 
-        job.set_progress(0, 100, "Initialize")
-
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
-
-        if main_source:
-            utils.import_file(main_source.get_direct_read_path())
-            self.retrieve_shader()
+        rig_root_grp = utils.cmds.ls("rig_root_grp")
+        if rig_root_grp:
+            utils.cmds.lockNode("rig_root_grp", lock=False)
+        self.retrieve_shader()
 
         super(MayaAnimActor, self).pre_configure_scene(job, worker)
+
+    def post_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().post_configure_scene(job, worker)
+        # Remove posing unnecessary sets at the very end of the process
+        posing_set_name = self.get_asset().get_posing_output_set_name()
+        output_set_name = self.get_asset().get_additional_output_set_name()
+        if len(utils.cmds.ls(posing_set_name)) > 0:
+            utils.cmds.delete(posing_set_name)
+        if len(utils.cmds.ls(output_set_name)) > 0:
+            utils.cmds.delete(output_set_name)
 
 
 class MayaGPUActor(MayaActor):
@@ -533,7 +542,7 @@ class MayaGPUActor(MayaActor):
     """
     TYPENAME = 'ActorGPU'
     products = flow.Parent()
-    CONTROLLER_SET_SUFFIX = "_gpu_controller"
+    CONTROLLER_SET_NAME = "gpu_controller"
 
     @classmethod
     def type_name(cls):
@@ -548,7 +557,7 @@ class MayaGPUActor(MayaActor):
     def process_actor_dimension(self, source_path, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+        from third_party.smks_core.api.smks_studio import get_node_dimensions
 
         alembic_nodes = utils.import_file(source_path)
         dimension = [1, 1, 1]
@@ -568,15 +577,15 @@ class MayaGPUActor(MayaActor):
     def actorize_cache(self, source_path, cache_node, worker):
         import maya.cmds as cmds
 
-        from smks_core.rigging.actor import actorize
+        from third_party.smks_core.api.smks_studio import actorize
         try:
-            from smks_core.naming_conventions import get_convention
+            from smks_core.api.smks_studio import get_convention
         except ImportError as e:
             print(e)
             from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        gpu_controller_set = self.get_asset().get_gpu_controller_set_name()
+        gpu_controller_set = utils.find_backward_compatible_set(self.get_asset().get_gpu_controller_set_name())
         world_ctrl = utils.filter_set_content(
             gpu_controller_set,
             object_types=["transform"],
@@ -688,7 +697,8 @@ class MayaGPUCacheActor(MayaActor):
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        objects = utils.filter_set_content(self._asset.get_bake_output_set_name())
+        bake_output_set_name = maya_utils.find_backward_compatible_set(self._asset.get_bake_output_set_name())
+        objects = utils.filter_set_content(bake_output_set_name)
         objects = utils.ls(objects, visible=True)
 
         utils.delete_others(objects)

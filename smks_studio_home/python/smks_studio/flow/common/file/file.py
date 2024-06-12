@@ -1088,7 +1088,7 @@ class InjectFileAction(SmksAction):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return True
-        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.ARTIST)
 
     def needs_dialog(self):
         return True
@@ -1438,11 +1438,10 @@ class File(Versionable, FileMixin):
             self.local_pulled_dependencies.touch()
             progress_visitor(100, "Updated.")
 
-    @classmethod
-    def session_uid(cls):
+    def session_uid(self):
         import platform
         return '%s@%s' % (
-            getpass.getuser(),
+            self.root().session().cmds.Flow.current_user()["account_name"],
             platform.node()
         )
 

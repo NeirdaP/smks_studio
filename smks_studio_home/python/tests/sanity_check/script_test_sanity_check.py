@@ -7,6 +7,7 @@ from tests.sanity_check.category.test_functions_nomenclature import TestSanityCh
 from tests.sanity_check.category.test_functions_output import TestSanityCheckOutput
 from tests.sanity_check.category.test_functions_rig import TestSanityCheckRig
 from tests.sanity_check.category.test_functions_topology import TestSanityCheckTopology
+from tests.sanity_check.category.test_functions_shading import TestSanityCheckShading
 
 LOG_TEST = r"sanity_check_test_log.txt"
 
@@ -36,5 +37,7 @@ if __name__ == '__main__':
     write_log(topology.run_all_test("Category : Topology"))
     rig = TestSanityCheckRig()
     write_log(rig.run_all_test("Category : Rig"))
+    shading = TestSanityCheckShading()
+    write_log(shading.run_all_test("Category : Shading"))
     write_log("======       End     ======")
 

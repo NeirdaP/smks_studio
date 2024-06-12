@@ -1,17 +1,19 @@
 import os
 
-import maya.cmds as cmds
-from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
-
 from qtpy import QtWidgets, QtCore
-from qtpy.QtWidgets import QProgressDialog
+from qtpy.QtWidgets import QProgressDialog, QMessageBox
 
 from smks_studio.flow.burrow.sanity_check.view.infos_view import Link
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view import (
-    check_view, infos_view, mutual_widgets
+    check_view, infos_view, mutual_widgets, utils
 )
-import time
+
+try:
+    import maya.cmds as cmds
+    from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
+except ImportError:
+    cmds = MayaQWidgetDockableMixin = None
 
 """The main sanity check's window that gather all the different parts together."""
 
@@ -26,11 +28,20 @@ class LongOperation(QtCore.QThread):
         super().__init__(parent)
 
 
+class MayaErrorPopUp(QMessageBox):
+
+    def __init__(self, text):
+        super().__init__()
+        self.setWindowTitle("Error Maya")
+        self.setText(text)
+        self.exec_()
+
+
 class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     TOOL_NAME = "Sanity Check"
     check_ended = QtCore.Signal()
 
-    def __init__(self, sanity_check_model, parent=None):
+    def __init__(self, sanity_check_model, validate=False, parent=None):
         """Main frame of the sanity check's GUI that act like the controller for view stuff.
 
         :param sanity_check_model: Model that contain all the information about
@@ -42,6 +53,10 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         super().__init__(parent=parent)
 
         self.sanity_check_model = sanity_check_model
+        self.validate = validate
+        task_name = self.sanity_check_model.set_list.task_name
+        if task_name != "Rig" and task_name != "Mod" and task_name != "Shading":
+            self.validate = False
 
         self.long_operation = None
         self.progress_dialog = None
@@ -110,6 +125,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.tree.currentItemChanged.connect(self.update_current_item_view)
         self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
         self.infos_view.auto_fix_button.clicked.connect(self.fix)
+        self.check_view.reset_initial_state_button.clicked.connect(self.reset_initial_state)
+
+        for item in self.check_view.tree.checks_objects:
+            item.check_item_widget.checkbox_item.stateChanged.connect(
+                self.update_reset_initial_state_button_state
+            )
 
     @QtCore.Slot(bool)  # TODO: see if necessary
     def check(self):
@@ -123,7 +144,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
             if number_of_sanity_check > 0:
                 if self.long_operation is None or not self.long_operation.isRunning():
-
                     # Initialize progress dialog
                     self.progress_dialog = QProgressDialog("Checks in progress...", "cancel", 0,
                                                            number_of_sanity_check, self)
@@ -152,6 +172,17 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def update_reset_button_state(self):
         self.check_view.reset_all_button.setDisabled(not self.reset_button_state)
+
+    def update_reset_initial_state_button_state(self):
+        state_list = []
+
+        for item in self.check_view.tree.checks_objects:
+            current_state = item.check_item_widget.checkbox_item.checkState()
+            initial_state = item.check.initial_state
+            state_list.append(current_state == initial_state)
+
+        with utils.block_method_signals(self):
+            self.check_view.reset_initial_state_button.setEnabled(not all(state_list))
 
     @QtCore.Slot(int)
     def progression(self, i):
@@ -184,7 +215,22 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 self.check_action(self.check_view.tree.get_check_object(check))
                 self.progression(index)
 
+        if self.validate:
+            self.delete_all_set()
         self.update_checked_category_view()
+
+    def delete_all_set(self):
+        """
+        Delete all set included in SANITY_CHECK set
+        """
+        if len(cmds.ls("SANITY_CHECK")) > 0:
+            attribute = f'{self.sanity_check_model.set_list.ROOT_SET_NAME}.dnSetMembers'
+            members = cmds.listConnections(attribute, s=True)
+            if members:
+                for member in members:
+                    cmds.delete(member)
+            else:
+                cmds.delete(self.sanity_check_model.set_list.ROOT_SET_NAME)
 
     def check_action(self, check_object):
         self.refresh_name(check_object.get_name())
@@ -236,6 +282,10 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.update_checked_check_view()
         self.update_checked_category_view()
 
+    def reset_initial_state(self):
+        self.check_view.tree.init_checks_states()
+        self.check_view.reset_initial_state_button.setDisabled(True)
+
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)
         self.infos_view.item_description.setText(check.description)
@@ -283,18 +333,22 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             check_state_value.setProperty("cssProperty", "status_blocking")
         elif check_result.state.value == State.ERROR.value:
             check_state_value.setProperty("cssProperty", "status_error")
+        elif check_result.state.value == State.EXCEPTION.value:
+            check_state_value.setProperty("cssProperty", "status_exception")
 
         check_message = QtWidgets.QLabel(check_result.message)
         check_message.setWordWrap(True)
 
         self.infos_view.rapport.layout.addWidget(check_state_value)
         spacer_item = QtWidgets.QSpacerItem(0, self.vertical_item_space)
-        self.infos_view.rapport.layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
+        self.infos_view.rapport.layout.addSpacerItem(
+            spacer_item)  # each item should be unique in a layout
 
         self.infos_view.rapport.layout.addWidget(check_message)
 
         spacer_item = QtWidgets.QSpacerItem(0, self.vertical_item_space)
-        self.infos_view.rapport.layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
+        self.infos_view.rapport.layout.addSpacerItem(
+            spacer_item)  # each item should be unique in a layout
 
         for item in check_result.found_items:
             self.infos_view.rapport.layout.addWidget(
@@ -315,8 +369,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 if nb_result == 0:
                     category_message = QtWidgets.QLabel("Summary of checks status:")
                     self.infos_view.rapport.layout.addWidget(category_message)
-                    self.infos_view.rapport.layout.addSpacerItem(QtWidgets.QSpacerItem(0, self.vertical_item_space))
-                    nb_result = nb_result+1
+                    self.infos_view.rapport.layout.addSpacerItem(
+                        QtWidgets.QSpacerItem(0, self.vertical_item_space))
+                    nb_result = nb_result + 1
 
                 line_widget = QtWidgets.QWidget()
                 line_layout = QtWidgets.QHBoxLayout()
@@ -341,5 +396,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def fix(self):
         self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)
+        check_name = self.infos_view.check.name
+        self.check_view.tree.get_check_object_by_name(check_name).update_check_icon()
         self.display_rapport_check(self.infos_view.check.result)
         self.infos_view.auto_fix_button.setEnabled(False)

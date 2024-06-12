@@ -191,14 +191,25 @@ def meshes_suffix_fnc(set_list):
     """
     Check for any objects that use neither the '_msh' nor the '_grp' suffix.
     """
-    result = []
-    valid_log = "All mesh have good name."
-    all_geometry = cmds.ls(geometry=True, long=True)
+
+    result = set()
+    valid_log = "All objects have the required suffix."
+    all_transforms = cmds.ls(type="transform", long=True)
     all_obj_in_bake_output = list_set_content(set_list.mandatory_sets, True)
-    utils_elements = intersection(all_geometry, all_obj_in_bake_output)
-    for item in utils_elements:
-        if not item.endswith("_grpShape") and not item.endswith("_mshShape"):
-            result.append(item)
+    final_elements = intersection(all_transforms, all_obj_in_bake_output)
+
+    for item in final_elements:
+        item_children = cmds.listRelatives(item, children=True)
+
+        for node in item_children:
+            if cmds.nodeType(node) == "transform":
+                if not item.endswith("_grp"):
+                    result.add(item)
+            if cmds.nodeType(node) == "mesh":
+                if not item.endswith("_msh"):
+                    result.add(item)
+
+    result = list(result)
 
     return make_log({"list of result": result, "valid log": valid_log,
                      "type of error": State.WARNING})

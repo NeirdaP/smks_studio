@@ -1356,6 +1356,7 @@ class PublishAll(smks_flow.SmksAction):
 
     status = flow.Param("", PublishTrackedTask)
     validate = flow.BoolParam(False, ValidateValue).ui(
+        label="Validate after publish",
         editor='bool', icon="validate",
         tooltip="Add special flag which make the published version usable in the "
                 "following steps"
@@ -1484,30 +1485,10 @@ class PublishAll(smks_flow.SmksAction):
     def get_task(self):
         return self._parent.get_task()
 
-    def apply_status(self):
+    def apply_status(self, comment="", attachments=None):
         task = self._parent.get_task()
         task_status = task.task_tracker.get_tracked_tasks()[0]
-        task_status.set(self.status.get())
-
-    def update_prod_tracker(self, message, attachments=None):
-        prod_tracker = self.root().project().production_tracker_client()
-        # type: smks_studio.flow.common.prod_trackers.kitsu.KitsuClient
-        task = self._parent.get_task()
-
-        task_status = task.task_tracker.get_tracked_tasks()[0]
-        self.apply_status()
-        task_id = task_status.get_prod_tracker_id()
-
-        if not task_id:
-            self.logger.debug(
-                "Can't find task {} from prod tracker, "
-                "skipping status send".format(self.oid())
-            )
-            return
-        prod_tracker.post_task_comment(
-            task_id, message, status=task_status.get_status(),
-            attachments=attachments
-        )
+        task_status.publish_status(self.status.get(), comment=comment, attachments=None)
 
     def run(self, button):
         if button == self.CANCEL:
@@ -1547,7 +1528,7 @@ class PublishAll(smks_flow.SmksAction):
             file.touch()
 
         attachments = [self.thumbnail.get()]
-        self.update_prod_tracker(
+        self.apply_status(
             message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
         )
         return result

@@ -2,7 +2,8 @@ import json
 import logging
 
 from typing import Optional
-from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State, \
+    that_is_only_in_list1
 
 try:
     import maya.cmds as cmds
@@ -23,7 +24,7 @@ class SanityCheckModel:
         :param task: Context used to get task information
         """
         self.categories = []
-        self.set_list = SetList(work, task)
+        self.set_list = SanityCheckSetList(work, task)
         self.task_name = work.get_task().name()
         self.family_tree = {}
         self.ordered_checks = []
@@ -283,7 +284,7 @@ class SanityCheck:
         """Launch and execute a check function.
 
         :param str name: Define which function is used ('default' or 'fix')
-        :param SetList argument: Useful to execute the function
+        :param SanityCheckSetList argument: Useful to execute the function
         """
         import importlib
 
@@ -296,33 +297,39 @@ class SanityCheck:
     def run_function(self, set_list):
         """Run the 'default' function and do additional treatments.
 
-        :param SetList set_list: Useful to get mandatory set
+        :param SanityCheckSetList set_list: Useful to get mandatory set
         """
         try:
             self.launch_function("default", set_list)
         except Exception as e:
             import traceback
             traceback.print_exc()
+            self.exception_result(str(e))
             self.result.message = "Error when executing {}: {}".format(self.name, e)
             self.result.state = State.ERROR
-
-            return
-
-        if self.set_name != "":
-            try:
-                set_list.add_a_set(self.set_name, self.result.found_items)
-            except Exception as e:
-                # TODO: Do not use directly logging to log, use logging.getLogger
-                logging.warning("Cannot add new set: {}".format(e))
+        else:
+            if len(self.result.found_items) > 0 and self.set_name != "":
+                try:
+                    set_list.add_a_set(self.set_name, self.result.found_items)
+                except Exception as e:
+                    self.exception_result(str(e))
 
     def run_fix_function(self, set_list):
         """Run the 'fix' function and do additional treatments.
 
-        :param SetList set_list: Useful to get mandatory set
+        :param SanityCheckSetList set_list: Useful to get mandatory set
         """
-        self.launch_function("fix", self.result)
-        set_list.remove_a_set(self.set_name)
-        self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
+        try:
+            self.launch_function("fix", self.result)
+        except Exception as e:
+            self.exception_result(str(e))
+        else:
+            set_list.remove_a_set(self.set_name)
+            self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
+            try:
+                self.run_function(set_list)
+            except Exception as e:
+                self.exception_result(str(e))
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])
@@ -330,8 +337,13 @@ class SanityCheck:
     def has_a_fix(self):
         return len(self.functions["fix"]) > 0
 
+    def exception_result(self, info):
+        self.result = SanityCheckResult(State.EXCEPTION, info, [])
 
-class SetList:
+
+class SanityCheckSetList:
+
+    ROOT_SET_NAME = "SANITY_CHECK"
 
     def __init__(self, work=None, task=None):
         """Define all set use in the sanity checks.
@@ -346,7 +358,6 @@ class SetList:
         self.posing_sets = None
         self.inputs = task.inputs.mapped_items()
         self.gpu_controller = None
-        self.root_set_name = "SANITY_CHECK"
         self.controller_names = ['*_anim']
         self.is_compound_asset = False
 
@@ -359,21 +370,25 @@ class SetList:
         if len(work.get_entity().casting) > 0:
             self.is_compound_asset = True
 
+        self.group_name = None
+        if self.task_name == "Mod":
+            self.group_name = work.group_name
+
     def is_already_exist(self, name):
         """Check if a set is contained the root selection set.
 
         :param str name: Selection set name
         """
-        if len(cmds.ls(self.root_set_name)) > 0:
-            child = cmds.sets(self.root_set_name, q=True) or []
+        if len(cmds.ls(self.ROOT_SET_NAME)) > 0:
+            child = cmds.sets(self.ROOT_SET_NAME, q=True) or []
 
             return name in child
 
     def create_root(self):
         """Create the Maya root selection set.
         """
-        if len(cmds.ls(self.root_set_name)) == 0:
-            pm.sets(name=self.root_set_name, empty=True)
+        if len(cmds.ls(self.ROOT_SET_NAME)) == 0:
+            pm.sets(name=self.ROOT_SET_NAME, empty=True)
 
     def add_a_set(self, name, elem_list):
         """Create a new selection set using the given elements as a list.
@@ -387,8 +402,15 @@ class SetList:
                 cmds.delete(name)
 
             self.create_root()
-            neo_set = pm.sets(elem_list, name=name)
-            pm.sets(self.root_set_name, add=name)
+            list_error = []
+            for item in elem_list:
+                attr = item + ".intermediateObject"
+                if pm.getAttr(attr):
+                    list_error.append(item)
+            list_to_save = that_is_only_in_list1(elem_list, list_error)
+            if len(list_to_save) > 0:
+                cmds.sets(list_to_save, name=name)
+                pm.sets(self.ROOT_SET_NAME, add=name)
 
             return True
         else:
@@ -404,7 +426,7 @@ class SanityCheckResult:
     def __init__(self, state, message, found_items):
         """Generate all the result data at checks launch.
 
-        :param bool state: The status of a launched check
+        :param State state: The status of a launched check
         :param str message: Message of a launched check
         :param list found_items: List of all the problematic items found at launch
         """

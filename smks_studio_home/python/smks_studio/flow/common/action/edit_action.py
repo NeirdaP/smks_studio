@@ -285,7 +285,8 @@ class EditAction(SmksAction):
             if isinstance(file_object, File):  # Can be none if we are in Appz
                 if file_object.is_versioned():  # Check if the file is versioned to get the user
                     lock_info = file_object.get_lock_info()[0]
-                    if lock_info and lock_info != getpass.getuser():  # Check if it's not lock by ourself
+                    if lock_info and lock_info != self.root().session().cmds.Flow.current_user()["account_name"]:
+                        # Check if it's not lock by ourself
                         self.set_warning_message("This file is locked by <b>{}</b>, are you"
                                          " sure to open it ?".format(lock_info))
                         return True
@@ -360,6 +361,16 @@ class EditAction(SmksAction):
         if command_args is None:
             return
         env = self.get_environment_dict(button)
+
+        try:
+            file_object = self._get_edited_object()
+            vs_system = file_object.root().project().versioning_system()
+            locker, is_you = vs_system.get_locker(file_object)
+            env['KABARET_FILE_LOCK'] = "0"
+            if locker:
+                env["KABARET_FILE_LOCK"] = "1"
+        except AttributeError:
+            logger.debug("Launching DCC outside of kabaret file object context")
 
         logger.debug(' '.join(command_args))
         try:

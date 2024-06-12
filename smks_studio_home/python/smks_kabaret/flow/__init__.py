@@ -86,12 +86,15 @@ class VirtualChild(flow.Child):
 
         try:
             related = object_type(parent, self.name)
-        except:
-            logging.getLogger('kabaret.flow').error(
-                'Creating related object: %s(%r, %r)' % (
-                    object_type.__name__, parent.oid(), self.name
+        except Exception as e:
+            logger = logging.getLogger("kabaret.flow")
+            logger.error(
+                "Creating related object: {}({}, {}), {}".format(
+                    object_type.__name__, parent.oid(), self.name, e
                 )
             )
+
+            logger.error(str(e))
             raise
         return related
 

@@ -1051,7 +1051,7 @@ class ConvertVideo(object):
             sequence_duration = sequence.get("duration", 1)
             end = start + sequence_duration
 
-            args += ['-t', str(sequence_duration / frame_rate)]
+            args += ['-t', str(duration / frame_rate)]
 
             args += ['-f', 'image2']
             if frame_rate:
@@ -1382,7 +1382,7 @@ class ConvertVideo(object):
                 try:
                     ImageConverter.convert_color(
                         file_pattern, file_pattern + '.png', input_color, "Output - sRGB",
-                        frames=(sequence["sequence_start"], sequence["sequence_start"] + sequence["duration"] - 1)
+                        frames=(sequence["sequence_start"], sequence["sequence_start"] + sequence["duration"])
                     )
                 except ValueError as e:
                     success = False

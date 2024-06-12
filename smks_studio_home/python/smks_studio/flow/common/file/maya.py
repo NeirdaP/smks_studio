@@ -8,9 +8,20 @@ import kabaret.flow as flow
 from smks_kabaret.flow import indexed_relation
 
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
-# smks_studio.flow.organ imports
 from smks_studio.flow.common.action.maya import MayaEdit
 from smks_studio.flow.common.file.file import File
+
+
+class AssFile(File):
+    ICON = "arnold"
+    IS_TEXT_FILE = True
+    edit = flow.Child(TextEditorsAction)
+
+    def path_extension(self):
+        return "ass"
+
+    def get_edit_action(self):
+        return self.edit
 
 
 class MayaScene(File):

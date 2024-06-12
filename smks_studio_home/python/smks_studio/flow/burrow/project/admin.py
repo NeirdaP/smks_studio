@@ -179,6 +179,8 @@ class ProdTrackerSettings(SmksObject):
     fx_task_name = flow.Param("FX 3D")
     lighting_task_name = flow.Param("Lighting")
     lighting_render_task_name = flow.Param("Render Lighting")
+    lighting_set_task_name = flow.Param("Set Lighting")
+    lighting_render_set_task_name = flow.Param("Set Render Lighting")
     anim_blocking_task_name = flow.Param("Blocking")
     anim_spline_task_name = flow.Param("Spline")
     anim_polish_task_name = flow.Param("Polish anim")
@@ -193,6 +195,7 @@ class ProdTrackerSettings(SmksObject):
     groom_shot_task_name = flow.Param("Groom Shot")
     texturing_task_name = flow.Param("Texturing")
     animatic_task_name = flow.Param("Animatic")
+    set_dress_task_name = flow.Param("Set Dress")
 
     def __init__(self, parent, name):
         super(ProdTrackerSettings, self).__init__(parent, name)
@@ -238,6 +241,7 @@ class ProdTrackerSettings(SmksObject):
             self.layout_task_name.get(): LayoutTask.TYPENAME,
             self.fx_task_name.get(): FXTask.TYPENAME,
             self.lighting_task_name.get(): BlenderLightingTask.TYPENAME,
+            self.lighting_set_task_name.get():BlenderLightingTask.TYPENAME,
             self.lighting_render_task_name.get(): BlenderLightingTask.TYPENAME,
             self.anim_polish_task_name.get(): AnimTask.TYPENAME,
             self.anim_spline_task_name.get(): AnimTask.TYPENAME,
@@ -294,6 +298,7 @@ class AssetTypes(SmksObject):
     matte_painting = flow.Param("Matte Painting")
     prop = flow.Param("Props_set")
     set = flow.Param("Set")
+    fx = flow.Param("FX")
 
 
 class Admin(SmksObject):
@@ -348,7 +353,7 @@ class ConnectToProdTrackerAction(SmksAction):
 
     def get_buttons(self):
         if self._parent.is_connected():
-            self.message.set("Update this with prod tracker info? \n"
+            self.message.set("Update prod tracker with these data ? \n"
                              "(Will force all tasks to be updated")
 
             self.OK = "Update"
