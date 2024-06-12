@@ -954,6 +954,16 @@ class MayaBlastManager(PlayblastManager):
     def get_default_audio(self):
         return "*"
 
+    def get_current_audio(self):
+        try:
+            maya = self._get_maya()
+        except PlayblastError:
+            return []
+
+        import maya.mel
+        aPlayBackSliderPython = maya.mel.eval('$tmpVar=$gPlayBackSlider')
+        return maya.cmds.timeControl(aPlayBackSliderPython, sound=True, query=True)
+
     def get_available_audios(self):
         try:
             maya = self._get_maya()
