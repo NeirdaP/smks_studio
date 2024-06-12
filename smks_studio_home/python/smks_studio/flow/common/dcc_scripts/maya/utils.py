@@ -3764,6 +3764,27 @@ def show_only(patterns):
     cmds.hide()
 
 
+def add_image_plane(path="", camera=None):
+    """
+    Adds an image plane with the given image path, if a camera is given, adds it to the camera.
+    If you want to give an image sequence, give the path of the first frame of your sequence.
+    :param str path: path of the image
+    :param str or None camera: camera (optional)
+    :return: Image plane
+    :rtype: str
+    """
+    image_plane = cmds.createNode("imagePlane")
+    cmds.setAttr("{}.imageName".format(image_plane), path, type="string")
+    cmds.setAttr("{}.useFrameExtension".format(image_plane), True)
+    cmds.setAttr("{}.fit".format(image_plane), 0)
+
+    if camera:
+        cmds.connectAttr("{}.message".format(image_plane), "{}.imagePlane".format(camera))
+        cmds.parent(image_plane, camera)
+
+    return image_plane
+
+
 def export_usd(path, objects):
     cmds.select(objects)
     cmds.mayaUSDExport(
