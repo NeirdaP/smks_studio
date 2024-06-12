@@ -443,8 +443,6 @@ class MayaModContext(MayaWorkContext):
         remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
         add_substance_output = flow.Child(AddSubstanceOutputAction)
         export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
-    # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
-    # submit = SmksRelative(default_type=flow.Action)
 
     with flow.group("Turn"):
         create_turn = flow.Child(CreateTurnAction)
@@ -452,14 +450,23 @@ class MayaModContext(MayaWorkContext):
     with flow.group("Tools"):
         shape_renamer = flow.Child(ShapeRenamer)
 
-    # def get_child_relative_oid(self, relation):
-    #     if relation is MayaModContext.submit:
-    #         return self.submit_group.submit.oid()
-    #     return super(MayaModContext, self).get_child_relative_oid(relation)
-
-
     def get_turn(self):
         return self.get_task().turns.get_mapped("intern")
+
+    def on_maya_save(self):
+        import maya.cmds as cmds
+        all_scene_sets = cmds.listSets(allSets=True)
+
+        facial_set_name = self.get_task().get_entity().get_mod_facial_output_set_name()
+
+        if facial_set_name in all_scene_sets:
+            new_product = self._work.get_task().outputs.get_product_of_type(
+                MayaModAlembicFacial,
+                create=True,
+                strict=True
+            )
+            if not new_product.main_source.get():
+                new_product.main_source.set(self._work)
 
 
 class MayaModWork(MayaWork):
