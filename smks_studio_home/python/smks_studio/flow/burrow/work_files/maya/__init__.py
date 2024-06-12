@@ -520,7 +520,28 @@ class MayaWork(Work):
         asset = variation_input.asset.get()
         path = variation_input.get_direct_read_path()
         parent_object = self.make_parent_object_from_input(variation_input)
-        maya_utils.import_file(path, namespace=variation_input.namespace.get(), parent=parent_object)
+
+        # Check if namespace already exists, if so, remove all of it's objects, and remove the namespace
+        # This can happen in the case of an update inputs, since it's not a reference but a direct import, we have to
+        # remove the previous import
+        namespace = variation_input.namespace.get()
+        if maya_utils.cmds.namespace(exists=namespace):
+            references_under_namespace = maya_utils.cmds.ls("{}:*".format(namespace), type="reference", recursive=True)
+            for ref in references_under_namespace:
+                maya_utils.remove_reference(ref)
+            objects_under_namespace = maya_utils.cmds.ls("{}:*".format(namespace))
+
+            if objects_under_namespace:
+                for obj in objects_under_namespace:
+                    maya_utils.cmds.lockNode(obj, lock=False)
+                maya_utils.cmds.delete(objects_under_namespace)
+            # In case non-deletable objects exist in this namespace, move remaining objects of this namespace
+            # to the root namespace
+            maya_utils.cmds.namespace(moveNamespace=[namespace, ":"])
+
+            maya_utils.cmds.namespace(removeNamespace=namespace)
+
+        maya_utils.import_file(path, namespace=namespace, parent=parent_object)
 
         # Rename sets if related to casted asset
         old_selection_sets = maya_utils.cmds.ls("{}*".format(asset.name()), type="objectSet")
