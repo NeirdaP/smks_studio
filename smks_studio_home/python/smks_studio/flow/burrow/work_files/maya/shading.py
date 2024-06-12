@@ -31,7 +31,6 @@ class MayaShadingContext(MayaRenderContext):
         update_inputs = flow.Child(UpdateInputsAction)
 
     with flow.group("Tools"):
-        # sanity_checks_shading = flow.Child(SanityChecksShadingAction)
         shape_renamer = flow.Child(ShapeRenamer)
         anim_shader_maker = flow.Child(AnimShaderMaker)
 
@@ -88,6 +87,12 @@ class MayaShadingWork(MayaWork):
     _maya_context = flow.Child(MayaShadingContext) # type: MayaShadingContext
     dispatcher = flow.Child(MayaShadingRenderSubmitGroup)
     submit = SmksRelative(default_type=flow.Action)
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        maya_utils.cmds.colorManagementFileRules(add='png', pattern='*', extension='png', colorSpace='sRGB')
+        maya_utils.cmds.colorManagementFileRules(add='exr_acesCG', pattern='*- ACEScg*', extension='exr', colorSpace='ACEScg')
+        maya_utils.cmds.colorManagementFileRules(add='exr_raw', pattern='*- Raw*', extension='exr', colorSpace='Raw')
 
     def get_child_relative_oid(self, relation):
         """Used for SmksRelative to forward the submit action"""

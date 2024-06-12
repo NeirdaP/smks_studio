@@ -649,13 +649,19 @@ class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
         return ""
 
     def get_job_path(self):
-        shot = self.get_entity()
-        return [
-            shot.get_film().name(),
-            shot.get_sequence().name(),
-            shot.name(),
-            self.get_dept()
-        ]
+        from smks_studio.flow.burrow.project.shot import Shot
+        entity = self.get_entity()
+        job_path = [
+                entity.get_film().name(),
+                entity.name(),
+                self.get_dept()
+            ]
+
+        # Entity is either Shot or Set, respectively Kitsu shot and asset. Asset is not part of a sequence.
+        if type(entity) is Shot:
+            job_path.insert(1, entity.get_sequence().name())
+
+        return job_path
 
 
 class MayaLightingWork(MayaConfoRenderWork):
@@ -665,6 +671,12 @@ class MayaLightingWork(MayaConfoRenderWork):
     _maya_context = flow.Child(MayaLightingContext)
     dispatcher = flow.Child(MayaLightingRenderSubmitGroup)
     submit = SmksRelative(default_type=flow.Action)
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        maya_utils.cmds.colorManagementFileRules(add='png', pattern='*', extension='png', colorSpace='sRGB')
+        maya_utils.cmds.colorManagementFileRules(add='exr_acesCG', pattern='*- ACEScg*', extension='exr', colorSpace='ACEScg')
+        maya_utils.cmds.colorManagementFileRules(add='exr_raw', pattern='*- Raw*', extension='exr', colorSpace='Raw')
 
     def get_child_relative_oid(self, relation):
         if relation is MayaLightingWork.submit:

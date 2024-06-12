@@ -63,3 +63,11 @@ def create_joint():
     import maya.cmds as cmds
     cmds.circle(n="test_anim")
     cmds.sets('test_anim', n='test_output')
+
+
+def create_shaders():
+    import maya.cmds as cmds
+    cmds.loadPlugin('mtoa')
+    cmds.shadingNode('aiStandardSurface', name='arnold', asShader=True)
+    cmds.shadingNode('lambert', name='lambert', asShader=True)
+    cmds.sets(name='shadingEngine', empty=True, renderable=True, noSurfaceShader=True)
