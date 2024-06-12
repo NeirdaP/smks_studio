@@ -106,8 +106,9 @@ class MayaShadingWork(MayaWork):
 
     def pre_build_work(self):
         # Get the outputs from other task of this asset
-        self.add_inputs_from_asset(self._asset, self._asset.name())
+        self.get_task().inputs.clear()
         super().pre_build_work()
+        self.add_inputs_from_asset(self._asset, self._asset.name())
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
