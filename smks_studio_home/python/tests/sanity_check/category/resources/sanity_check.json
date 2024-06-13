@@ -27,12 +27,12 @@
 	  "initial_state": true
     },
     {
-      "name": "Bake Output Content",
+      "name": "No Joint In Bake Output",
       "tasks": ["Rig"],
       "category": "Output",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.bake_output_content_fnc", "fix":""},
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.no_joint_in_bake_output_fnc", "fix":""},
       "description": "Check that the bake output have no joint.",
       "set_name": "joint_in_bake_output",
       "input": "",

@@ -983,7 +983,7 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
 
 def find_backward_compatible_set(set_name, namespace=None):
     """
-    Output sets used to have the asset name in there names, but it's not the case anymore
+    Output sets used to have the asset name in their names, but it's not the case anymore
     This function makes the old set names still compatible with the new system
     :param str set_name: set name to find
     :param str namespace: namespace that has the set
