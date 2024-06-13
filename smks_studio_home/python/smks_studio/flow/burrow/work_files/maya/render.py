@@ -336,9 +336,6 @@ class MayaRenderContext(MayaWorkContext):
         for layer in maya_utils.cmds.ls(type="renderLayer"):
             layers[maya_utils.mel.eval("renderLayerDisplayName " + layer)] = layer
 
-        print("AAAAAAAAAAAAAAAAAa")
-        print("SETTING LAYERS")
-        print(layers)
         self.get_task().maya_render_layers.set(layers)
 
     def on_maya_load(self):

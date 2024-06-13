@@ -90,10 +90,9 @@ class AssetTasks(Tasks):
         ))
 
     def _filter_item(self, item_name, filters, extra_filters):
-        if item_name.lower() == 'asset_status':
+        if item_name.lower() in ["asset_status", "actorize"]:
             return None
-        if item_name.lower() == 'actorize':
-            return None
+
         item = super(AssetTasks, self)._filter_item(item_name, filters, extra_filters)
         if item:
             if not self._show_done and item.status.get() == STATUS_DONE:
