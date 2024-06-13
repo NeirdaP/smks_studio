@@ -619,9 +619,9 @@ class MattePaintingTask(Asset):
 class FXAssetTask(Asset):
     ICON = "fx"
 
-    ASSET_TYPE = 'FX Asset'
+    ASSET_TYPE = 'FX'
     ASSET_SHORT_TYPE = 'FX'
-    FOLDER = 'FX_Assets'
+    FOLDER = 'FX'
     LONG_TYPE = ASSET_TYPE
 
     TYPENAME = ASSET_TYPE
