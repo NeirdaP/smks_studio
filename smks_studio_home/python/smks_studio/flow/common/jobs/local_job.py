@@ -68,6 +68,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksAction, SmksObject, SmksMap
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.utils import color
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
 
 class LocalJobLogEditAction(TextEditorsAction):
@@ -275,6 +276,30 @@ class LocalJob(SmksObject):
             i = i + 1
         self.log_filename.set(log_path)
         return log_path
+
+    def get_status_color_from_status(self, status):
+        correspondence_dict = {
+            "error": color.ERROR_COLOR,
+            "warning": color.WARNING_COLOR,
+            "valid": color.VALID_COLOR
+        }
+        status_color = correspondence_dict.get(status)
+        if not status_color:
+            status_color = color.WARNING_COLOR
+
+        return status_color
+
+    def get_job_status_from_check_state(self, state):
+        correspondence_dict = {
+            State.ERROR: "error",
+            State.VALID: "valid",
+            State.WARNING: "warning",
+            State.BLOCKING: "error",
+        }
+        status = correspondence_dict.get(state)
+        if not status:
+            status = "error"
+        return status
 
     def get_script(self):
         """

@@ -28,6 +28,8 @@ from .common_resources import CommonResources
 from .hook import HookScriptsMap
 from .launchers import Launchers
 from smks_studio.flow.burrow.project.shot.edit import Edit
+from smks_studio.flow.burrow.project.asset import MultiSanityChecksJobs
+from smks_studio.flow.common.file.file import TextFile
 
 
 def register_work_files():
@@ -95,6 +97,8 @@ class BurrowProject(SmksProject):
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
     common_resources = flow.Child(CommonResources)  # type: CommonResources
+    sanity_checks_results = flow.Child(TextFile)
+    sanity_checks_batch_jobs = flow.Child(MultiSanityChecksJobs)
 
     with flow.group('Admin'):
         batches = flow.Child(Batches).ui(hidden=True).ordered(100)  # type: Batches
