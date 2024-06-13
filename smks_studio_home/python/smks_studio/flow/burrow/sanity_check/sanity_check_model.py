@@ -23,8 +23,9 @@ class SanityCheckModel:
         :param work: Context used to get work information
         :param task: Context used to get task information
         """
-        self.categories = []
+        self.categories = []  # type: list[Category]
         self.set_list = SanityCheckSetList(work, task)
+        self.work = work
         self.task_name = work.get_task().name()
         self.family_tree = {}
         self.ordered_checks = []
@@ -194,7 +195,7 @@ class Category:
         """Define a category object.
         """
         self.name = None
-        self.all_sanity = []
+        self.all_sanity = []  # type: list[SanityCheck]
         self.description = None
 
     def initialization_from_json(self, name, description):
@@ -209,14 +210,11 @@ class Category:
     def run(self, set_list):
         """Launch all sanity checks of this category object.
 
-        :param list set_list: Useful to get mandatory set
+        :param SanityCheckSetList set_list: Useful to get mandatory set
         """
-        log = ""
 
         for check in self.all_sanity:
-            log = log + check.run_function(set_list)
-
-        return log
+            check.run_function(set_list)
 
     def get_a_sanity_check(self, name):
         """Get a sanity check based on its name.
@@ -351,6 +349,8 @@ class SanityCheckSetList:
         :param work: Context used to get work information
         :param task: Context used to get task information
         """
+        self.work = work
+        self.task = task
         self.task_name = work.get_task().name()
         self.mandatory_sets = work.mandatory_sets()
         self.optional_sets = work.optional_sets()
