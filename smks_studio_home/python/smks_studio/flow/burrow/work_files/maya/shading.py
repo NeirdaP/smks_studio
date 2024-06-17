@@ -158,6 +158,13 @@ class MayaShadingWork(MayaWork):
             worker.message
         )
 
+        # Import a shading shading network scene just for jobs
+        # Veeeeeery dirty but welp, it's jobs so the workflow is garbage anyway...
+        maya_utils.import_file(
+            file_path=r"M:\KABARET_PROJECTS\JOBS\USERS\Florian\JOBS_SHADING_network\JOBS_SHADING_network.ma",
+            preserve_references=False
+        )
+
     def add_inputs_from_asset(self, asset, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic
