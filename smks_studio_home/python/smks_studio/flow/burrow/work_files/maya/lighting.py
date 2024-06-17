@@ -672,17 +672,6 @@ class MayaLightingWork(MayaConfoRenderWork):
     dispatcher = flow.Child(MayaLightingRenderSubmitGroup)
     submit = SmksRelative(default_type=flow.Action)
 
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.cmds.colorManagementFileRules(add='png', pattern='*', extension='png', colorSpace='sRGB')
-        maya_utils.cmds.colorManagementFileRules(add='exr_acesCG', pattern='*', extension='exr', colorSpace='ACEScg')
-        maya_utils.cmds.colorManagementFileRules(add='exr_raw', pattern='*', extension='exr', colorSpace='Raw')
-
-        rule_list = maya_utils.cmds.colorManagementFileRules(listRules=True)
-        rule_index = rule_list.index('exr')
-        for i in range(0, len(rule_list) - rule_index - 1):
-            maya_utils.cmds.colorManagementFileRules(up='exr')
-
     def get_child_relative_oid(self, relation):
         if relation is MayaLightingWork.submit:
             return self.dispatcher.submit.oid()
