@@ -369,8 +369,8 @@ class EditAction(SmksAction):
             env['KABARET_FILE_LOCK'] = "0"
             if locker:
                 env["KABARET_FILE_LOCK"] = "1"
-        except AttributeError:
-            logger.debug("Launching DCC outside of kabaret file object context")
+        except Exception as e:
+            logger.debug("Error acquiring file object handle: {}".format(e))
 
         logger.debug(' '.join(command_args))
         try:
