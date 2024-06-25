@@ -404,7 +404,6 @@ class MayaRenderActor(MayaActor):
 
 
 class MayaDisplayShader(MayaProduct):
-    SET_NAME = "display_shader"
     TYPENAME = "DisplayShader"
 
     def get_environment_namespace(self):
