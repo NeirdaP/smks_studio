@@ -543,7 +543,6 @@ class MayaWork(Work):
         elif isinstance(input, ProductRefInput):
             version = input.version.get()
             input = input.product.get()
-
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             if ext in ('.ma', '.mb', '.abc', '.fbx'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
@@ -571,6 +570,14 @@ class MayaWork(Work):
                     shading.repath_texture(input_path, worker.message)
                     reference = input_path
 
+        elif isinstance(input, MayaWork):
+            maya_utils.ensure_reference(
+                input_path,
+                namespace=namespace,
+                loaded=enabled,
+                messager=worker.message,
+                parent=parent
+            )
         elif enabled and ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
             # For files not handled by smks_studio (which is not versioned)
             try:
