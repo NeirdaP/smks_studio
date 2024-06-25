@@ -310,6 +310,45 @@ class MayaUSDEnvironment(PluginEnvironment):
         return True, "Ready (Directory: {})".format(maya_usd_version_path)
 
 
+class MGearEnvironment(PluginEnvironment):
+    mgear_root = flow.Param(r"C:\software\mgear")
+    mgear_version = flow.Param("4.2.2")
+
+    def _install_plugin(self, maya_version):
+        self.add_environment_path("PYTHONPATH", self.get_scripts_path())
+        self.add_environment_path("MAYA_PLUG_IN_PATH", self.get_plugins_path(maya_version))
+        self.add_environment_path("XBMLANGPATH", self.get_icons_path())
+        self.add_environment_path("MAYA_SCRIPT_PATH", self.get_scripts_path())
+        self.add_environment_path("MGEAR_MODULE_PATH", self.get_plugin_root_path())
+        self.add_environment_path("MAYA_MODULE_PATH", self.get_plugin_root_path())
+
+    def get_plugin_root_path(self):
+        return "{}/{}/{}".format(self.mgear_root.get(), self.mgear_version.get(), "release")
+
+    def get_plugins_path(self, maya_version):
+        return "{}/platforms/{}/windows/x64/plug-ins".format(self.get_plugin_root_path(), maya_version)
+
+    def get_icons_path(self):
+        return "{}/icons".format(self.get_plugin_root_path())
+
+    def get_scripts_path(self):
+        return "{}/scripts".format(self.get_plugin_root_path())
+
+    def _load_plugin(self, maya_version):
+        self.load_plugin("mgear_solvers")
+        self.load_plugin("weightDriver")
+        self.execute_plugin_user_setup()
+
+    def execute_plugin_user_setup(self):
+        import maya
+        user_setup_file = self.get_user_setup_path()
+        with open(user_setup_file, 'r') as file:
+            maya.utils.executeDeferred(file.read())
+
+    def get_user_setup_path(self):
+        return "{}/userSetup.py".format(self.get_scripts_path())
+
+
 class ArnoldEnvironment(PluginEnvironment):
     arnold_root = flow.Param(r'C:\software\Autodesk')  # type: flow.values.Value
     local_arnold_root = flow.Param(r'C:\software\Autodesk')  # type: flow.values.Value
@@ -995,6 +1034,7 @@ class PluginChoices(flow.values.ChoiceValue):
     CHOICES = {
         "Vray": VrayEnvironment,
         "Arnold": ArnoldEnvironment,
+        "MGear": MGearEnvironment,
         "Bifrost": BifrostEnvironment,
         'Vray Next': VrayNextEnvironment,
         "RenderMan": RenderManEnvironment,

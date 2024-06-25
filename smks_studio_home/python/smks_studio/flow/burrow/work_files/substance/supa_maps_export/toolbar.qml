@@ -4,10 +4,3 @@ import AlgWidgets.Style 2.0
 
 // Q:\[PROJECT]\ASSETS\CHARS\*********\Texturing\WORKS ----> répertoire source
 // Q:\[PROJECT]\ASSETS\CHARS\*********\Texturing\OUTPUTS\********_Textures\hi ----> répertoire destination
-
-AlgButton
-{
-	tooltip: "Export maps using project presets (it uses project name as presets name)"
-	iconName: "SUPAMONKS-PICTO_whitesmall.png"
-	text: "Supa Export Maps"
-}

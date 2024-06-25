@@ -651,15 +651,12 @@ class MayaActor(MayaProduct):
 
             assignation = cmds.getAttr(shader[0]+".shader_assignation")
 
-            casting = list(self._asset.casting.get_casting_info().keys())
-
             for obj in assignation.split(";"):
-                shapes = cmds.ls("*" + obj.split(":")[-1], recursive=True)
+                shapes = cmds.ls("*" + obj.split("|")[-1], recursive=True)
 
                 for shape in shapes:
-                    if shape.split(":")[0] not in casting:  # exclude shapes from casting
-                        relative = cmds.listRelatives(shape, parent=True, fullPath=True)
-                        cmds.sets(relative, e=True, forceElement=shading_engine)
+                    relative = cmds.listRelatives(shape, parent=True, fullPath=True)
+                    cmds.sets(relative, e=True, forceElement=shading_engine)
 
     def send_to_actorize_task(self):
         actorize_task = self.get_asset().get_task_of_type(ActorizationTask, create=True)

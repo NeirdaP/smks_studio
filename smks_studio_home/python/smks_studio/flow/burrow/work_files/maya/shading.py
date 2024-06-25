@@ -31,7 +31,6 @@ class MayaShadingContext(MayaRenderContext):
         update_inputs = flow.Child(UpdateInputsAction)
 
     with flow.group("Tools"):
-        # sanity_checks_shading = flow.Child(SanityChecksShadingAction)
         shape_renamer = flow.Child(ShapeRenamer)
         anim_shader_maker = flow.Child(AnimShaderMaker)
 

@@ -33,10 +33,13 @@ class Entity(Task):
 
     def get_task_of_type(self, task_type, create=False, strict=False):
         """
-        :param type task_type:
-        :param bool create: create a task of this type if not exists
-        :param bool strict: if True, find exactly this type and not a subclass
-        :rtype: smks_studio.flow.common.task.product_task.ProductTask
+        Args:
+            task_type (type[smks_studio.flow.common.task.product_task.ProductTask]) : Task type to get
+            create (bool): Create a task of this type if does not exist
+            strict (bool): If True, finds exactly this type and not a subclass
+
+        Returns:
+            (smks_studio.flow.common.task.product_task.ProductTask): Found Task type, None if nothing found
         """
         return self.tasks.get_task_of_type(task_type, create=create, strict=strict)
 

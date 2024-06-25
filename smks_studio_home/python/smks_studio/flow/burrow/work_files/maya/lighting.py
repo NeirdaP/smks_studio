@@ -649,13 +649,19 @@ class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
         return ""
 
     def get_job_path(self):
-        shot = self.get_entity()
-        return [
-            shot.get_film().name(),
-            shot.get_sequence().name(),
-            shot.name(),
-            self.get_dept()
-        ]
+        from smks_studio.flow.burrow.project.shot import Shot
+        entity = self.get_entity()
+        job_path = [
+                entity.get_film().name(),
+                entity.name(),
+                self.get_dept()
+            ]
+
+        # Entity is either Shot or Set, respectively Kitsu shot and asset. Asset is not part of a sequence.
+        if type(entity) is Shot:
+            job_path.insert(1, entity.get_sequence().name())
+
+        return job_path
 
 
 class MayaLightingWork(MayaConfoRenderWork):

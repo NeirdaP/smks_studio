@@ -305,8 +305,8 @@ class AssetProductTask(ProductTask):
         if not render_name or render_name == "All" or "default" in render_name:
             # default layer for blender, to get retro compatibility, we
             # get the original render folder name
-            return "{}-Rendered".format(self._asset.name())
-        return "{}-Rendered_{}".format(self._asset.name(), render_name)
+            return "{}-Rendered".format(scene_basename)
+        return "{}-Rendered_{}".format(scene_basename, render_name)
 
     def get_default_work_type(self, for_basename=''):
         from smks_studio.flow.burrow.work_files.maya import MayaWork, MayaBinaryWork
