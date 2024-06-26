@@ -363,17 +363,23 @@ class BiomesPlugin(PluginEnvironment):
         self.add_environment_path("BIFROST_LIB_CONFIG_FILES", self.get_lib_config_path())
 
     def get_lib_config_path(self):
+        biomes_bifrost_version = self.get_biomes_bifrost_version_from_kabaret_bifrost_version()
+        return "{}/biomes/files/bifrost/{}/plugin_config.json".format(
+            self.get_plugin_root_path(),
+            biomes_bifrost_version
+        )
+
+    def get_biomes_bifrost_version_from_kabaret_bifrost_version(self):
+        kabaret_bifrost_version = None
         biomes_bifrost_version = "2.3.1"
         kabaret_plugins = self._plugins.mapped_items()
-        kabaret_bifrost_version = None
         for plugin in kabaret_plugins:
             if isinstance(plugin, BifrostEnvironment):
                 kabaret_bifrost_version = plugin.bifrost_version.get()
-
         if kabaret_bifrost_version:
             if int(kabaret_bifrost_version.replace(".", "")) > int(biomes_bifrost_version.replace(".", "")):
                 biomes_bifrost_version = "2.7.1"
-        return "{}/biomes/files/bifrost/{}/plugin_config.json".format(self.get_plugin_root_path(), biomes_bifrost_version)
+        return biomes_bifrost_version
 
     def _load_plugin(self, maya_version):
         self.load_plugin("biomes")
