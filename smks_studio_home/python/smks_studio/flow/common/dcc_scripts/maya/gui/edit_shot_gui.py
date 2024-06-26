@@ -2379,7 +2379,7 @@ class LayoutPanel(QtWidgets.QWidget):
                 self._maya.cmds.modelPanel(model_panel, e=True, camera=shot.camera)
         scene_first = self.layout_task.get_montage().get_scene_range()[0]
         self._maya.cmds.currentTime(int(scene_first + (shot.first + shot.last) / 2))
-        self._maya.cmds.playbackOptions(min=scene_first + shot.first, max=scene_first + shot.last - 1)
+        self._maya.cmds.playbackOptions(min=scene_first + shot.first - 1, max=scene_first + shot.last - 1)
 
     def update_casted(self, casting):
         self.casting_tree.update_casted(casting)
