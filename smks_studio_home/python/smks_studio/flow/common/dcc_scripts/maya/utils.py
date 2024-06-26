@@ -1976,11 +1976,16 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
     try:
         existing_path = cmds.referenceQuery(node, filename=True)
     except RuntimeError as e:
+        messager(e)
         return add_reference(ref_scene_path, parent=parent, namespace=namespace, loaded=loaded, messager=messager)
     if loaded:
         if reload or not cmds.referenceQuery(node, isLoaded=True) or \
                 os.path.abspath(existing_path) != os.path.abspath(ref_scene_path):
-            cmds.file(ref_scene_path, loadReference=node)
+            try:
+                cmds.file(ref_scene_path, loadReference=node)
+            except RuntimeError as e:
+                # In case the reference node cannot be loaded, if it points on a file that does not exist
+                messager(e)
         for root in reference_roots(namespace):
             try:
                 locked = cmds.lockNode(root, q=True)[0]
