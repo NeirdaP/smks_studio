@@ -349,6 +349,63 @@ class MGearEnvironment(PluginEnvironment):
         return "{}/userSetup.py".format(self.get_scripts_path())
 
 
+class BiomesPlugin(PluginEnvironment):
+    _plugins = flow.Parent()
+    biomes_root = flow.Param(r"C:\software\biomes")
+    biomes_version = flow.Param("1.0.0")
+
+    def _install_plugin(self, maya_version):
+        self.add_environment_path("PYTHONPATH", self.get_scripts_path())
+        self.add_environment_path("MAYA_PLUG_IN_PATH", self.get_plugins_path(maya_version))
+        self.add_environment_path("XBMLANGPATH", self.get_icons_path())
+        self.add_environment_path("MAYA_SCRIPT_PATH", self.get_scripts_path())
+        self.add_environment_path("MAYA_MODULE_PATH", self.get_plugin_root_path())
+        self.add_environment_path("BIFROST_LIB_CONFIG_FILES", self.get_lib_config_path())
+
+    def get_lib_config_path(self):
+        biomes_bifrost_version = self.get_biomes_bifrost_version_from_kabaret_bifrost_version()
+        return "{}/biomes/files/bifrost/{}/plugin_config.json".format(
+            self.get_plugin_root_path(),
+            biomes_bifrost_version
+        )
+
+    def get_biomes_bifrost_version_from_kabaret_bifrost_version(self):
+        kabaret_bifrost_version = None
+        biomes_bifrost_version = "2.3.1"
+        kabaret_plugins = self._plugins.mapped_items()
+        for plugin in kabaret_plugins:
+            if isinstance(plugin, BifrostEnvironment):
+                kabaret_bifrost_version = plugin.bifrost_version.get()
+        if kabaret_bifrost_version:
+            if int(kabaret_bifrost_version.replace(".", "")) > int(biomes_bifrost_version.replace(".", "")):
+                biomes_bifrost_version = "2.7.1"
+        return biomes_bifrost_version
+
+    def _load_plugin(self, maya_version):
+        self.load_plugin("biomes")
+
+    def execute_plugin_user_setup(self):
+        import maya
+        user_setup_file = self.get_user_setup_path()
+        with open(user_setup_file, 'r') as file:
+            maya.utils.executeDeferred(file.read())
+
+    def get_plugin_root_path(self):
+        return "{}/{}".format(self.biomes_root.get(), self.biomes_version.get())
+
+    def get_scripts_path(self):
+        return self.get_plugin_root_path()
+
+    def get_plugins_path(self, maya_version):
+        return "{}/biomes/plugins/maya/plug-ins".format(self.get_plugin_root_path())
+
+    def get_icons_path(self):
+        return "{}/plugins/maya/icons".format(self.get_plugin_root_path())
+
+    def get_user_setup_path(self):
+        return "{}/plugins/maya/scripts/userSetup.py".format(self.get_scripts_path())
+
+
 class ArnoldEnvironment(PluginEnvironment):
     arnold_root = flow.Param(r'C:\software\Autodesk')  # type: flow.values.Value
     local_arnold_root = flow.Param(r'C:\software\Autodesk')  # type: flow.values.Value
@@ -1044,6 +1101,7 @@ class PluginChoices(flow.values.ChoiceValue):
         "SOuP": SOuPEnvironment,
         "Stickerface": StickerFaceEnvironment,
         "MayaUSD": MayaUSDEnvironment,
+        "Biomes": BiomesPlugin,
         "Custom": CustomPluginEnvironment
     }
 
