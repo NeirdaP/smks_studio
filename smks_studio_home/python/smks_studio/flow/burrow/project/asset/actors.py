@@ -658,7 +658,6 @@ class MayaActor(MayaProduct):
                     obj_shortname_without_namespace = obj_shortname.split(":")[-1]
                     shapes = cmds.ls("*" + obj_shortname_without_namespace, recursive=True)
 
-
                 for shape in shapes:
                     relative = cmds.listRelatives(shape, parent=True, fullPath=True)
                     cmds.sets(relative, e=True, forceElement=shading_engine)
