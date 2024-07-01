@@ -640,8 +640,9 @@ class MayaActor(MayaProduct):
         utils.import_file(file_path, namespace="MayaDisplayShader")
 
         list_shader = cmds.ls(type="shadingEngine")
-
-        for shading_engine in list_shader:
+        imported_shaders = [shader for shader in list_shader if shader.startswith("MayaDisplayShader")]
+        
+        for shading_engine in imported_shaders:
             shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
 
             if not shader:
