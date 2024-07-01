@@ -433,6 +433,7 @@ class MayaDisplayShader(MayaProduct):
 
         # assignation.keys() contains shader only (not SG)
         shader_list = list(assignation.keys())
+        shader_list = self._filter_to_keep_only_shader_from_uncasted_assets(shader_list, casting_namespaces)
         maya_objects = set(cmds.listRelatives(maya_objects, shapes=True, fullPath=True) or [])
 
         for shader, assigned in assignation.items():
@@ -451,6 +452,15 @@ class MayaDisplayShader(MayaProduct):
                 shader_list.append(shading_engine[0])
 
         return shader_list
+
+    def _filter_to_keep_only_shader_from_uncasted_assets(self, shader_list, casting_namespaces):
+        filtered = []
+        for shader in shader_list:
+            if any([shader.startswith(namespace + ":") for namespace in casting_namespaces]):
+                continue
+            else:
+                filtered.append(shader)
+        return filtered
 
     def update_rig_actors(self):
         """
@@ -502,6 +512,7 @@ class MayaDisplayShader(MayaProduct):
                 cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
 
         shader_list = self.get_shader()
+        print('shader_list :', shader_list)
         if not shader_list:
             raise RuntimeError(
                 "No shader found. \n"
