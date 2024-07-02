@@ -512,7 +512,6 @@ class MayaDisplayShader(MayaProduct):
                 cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
 
         shader_list = self.get_shader()
-        print('shader_list :', shader_list)
         if not shader_list:
             raise RuntimeError(
                 "No shader found. \n"
