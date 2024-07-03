@@ -56,7 +56,8 @@ def remove_keys(first, last, attributes=None, messager=None, changes=None):
     else:
         curves = cmds.listConnections(attributes, type="animCurve")
 
-    cmds.select(curves)
+    anim_curves = _filter_to_keep_only_temporal(curves)
+    cmds.select(anim_curves)
     sel = om.MGlobal.getActiveSelectionList()
 
     if not changes:
@@ -79,6 +80,17 @@ def remove_keys(first, last, attributes=None, messager=None, changes=None):
             else:
                 k += 1
     return changes
+
+def _filter_to_keep_only_temporal(self, curves):
+    """
+    Filter animation curves by keeping only temporaly animated ones
+    """
+    ANIM_CURVE_TYPES = [f'animCurve{_}' for _ in ('TL', 'TU', 'TA', 'TT')]
+    anim_curves = []
+    for curve in curves:
+        if cmds.nodeType(curve) in ANIM_CURVE_TYPES:
+            anim_curves.append(curve)
+    return anim_curves
 
 
 def get_animation_keys(first=-1, last=-1, attributes=None, messager=None):
