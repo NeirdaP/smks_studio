@@ -458,8 +458,7 @@ class MayaDisplayShader(MayaProduct):
         for shader in shader_list:
             if any([shader.startswith(namespace + ":") for namespace in casting_namespaces]):
                 continue
-            else:
-                filtered.append(shader)
+            filtered.append(shader)
         return filtered
 
     def update_rig_actors(self):
