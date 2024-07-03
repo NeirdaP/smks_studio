@@ -640,8 +640,9 @@ class MayaActor(MayaProduct):
         utils.import_file(file_path, namespace="MayaDisplayShader")
 
         list_shader = cmds.ls(type="shadingEngine")
-
-        for shading_engine in list_shader:
+        imported_shaders = [shader for shader in list_shader if shader.startswith("MayaDisplayShader")]
+        
+        for shading_engine in imported_shaders:
             shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
 
             if not shader:
@@ -652,7 +653,11 @@ class MayaActor(MayaProduct):
             assignation = cmds.getAttr(shader[0]+".shader_assignation")
 
             for obj in assignation.split(";"):
-                shapes = cmds.ls("*" + obj.split("|")[-1], recursive=True)
+                obj_shortname = obj.split("|")[-1]
+                shapes = cmds.ls("*" + obj_shortname, recursive=True)
+                if not shapes: # if 0 shape found, removes the namespace and try again
+                    obj_shortname_without_namespace = obj_shortname.split(":")[-1]
+                    shapes = cmds.ls("*" + obj_shortname_without_namespace, recursive=True)
 
                 for shape in shapes:
                     relative = cmds.listRelatives(shape, parent=True, fullPath=True)
