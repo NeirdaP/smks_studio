@@ -520,7 +520,6 @@ class MayaAnimActor(MayaActor):
         rig_root_grp = utils.cmds.ls("rig_root_grp")
         if rig_root_grp:
             utils.cmds.lockNode("rig_root_grp", lock=False)
-        self.retrieve_shader()
 
         super(MayaAnimActor, self).pre_configure_scene(job, worker)
 
@@ -534,6 +533,7 @@ class MayaAnimActor(MayaActor):
             utils.cmds.delete(posing_set_name)
         if len(utils.cmds.ls(output_set_name)) > 0:
             utils.cmds.delete(output_set_name)
+        self.retrieve_shader()
 
 
 class MayaGPUActor(MayaActor):
