@@ -81,7 +81,7 @@ def remove_keys(first, last, attributes=None, messager=None, changes=None):
                 k += 1
     return changes
 
-def _filter_to_keep_only_temporal(self, curves):
+def _filter_to_keep_only_temporal(curves):
     """
     Filter animation curves by keeping only temporaly animated ones
     """
