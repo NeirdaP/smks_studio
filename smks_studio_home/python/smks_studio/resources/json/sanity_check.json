@@ -29,17 +29,33 @@
       "initial_state": true
     },
     {
-      "name": "Bake Output Content",
+      "name": "No Joint in Bake Output",
       "tasks": ["Rig"],
       "category": "Output",
       "parent": "Sets Output",
       "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.bake_output_content_fnc",
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.no_joint_in_bake_output_fnc",
         "fix":""
       },
       "description": "Check that the bake output set does not contains any joint.",
-      "set_name": "bake_output_content",
+      "set_name": "no_joint_in_bake_output",
       "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Bake Output Content",
+      "tasks": ["Rig"],
+      "category": "Output",
+      "parent": "Sets Output",
+      "priority": 0,
+      "functions": {
+        "default":  "smks_studio.flow.burrow.sanity_check.Script.functions_output.bake_output_content_fnc",
+        "fix": "smks_studio.flow.burrow.sanity_check.Script.functions_output.fix_output_content_fnc"
+      },
+      "description": "Checks that the bake output contains all meshes coming from the mod output reference",
+      "set_name": "bake_output_content",
+      "input": "",
+      "mandatory": false,
       "initial_state": true
     },
     {
