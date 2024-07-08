@@ -249,7 +249,7 @@ def import_alembic_cache(cache_path, cache_namespace, root_path, messager=None):
     return root_path
 
 
-def import_gpu_cache(file_path, namespace, parent=None, messager=None):
+def import_gpu_cache(file_path, prefix, parent=None, messager=None):
     from .utils import _ensure_gpuCache_loaded, print_message
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -257,17 +257,17 @@ def import_gpu_cache(file_path, namespace, parent=None, messager=None):
         messager = print_message
 
     _ensure_gpuCache_loaded()
-    messager('Loading GPU Cache (%s:)%s' % (namespace, file_path))
+    messager('Loading GPU Cache (%s:)%s' % (prefix, file_path))
 
     if parent:
         maya_utils.make_transforms(parent)
-        node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=parent)
+        node = cmds.createNode("gpuCache", n="%s_cache_node" % prefix, p=parent)
         cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
         messager(parent)
         return parent
     else:
-        transform = cmds.group(empty=True, n=namespace)
-        node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=transform)
+        transform = cmds.group(empty=True, n=prefix)
+        node = cmds.createNode("gpuCache", n="%s_cache_node" % prefix, p=transform)
         cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
         messager(transform)
         return transform

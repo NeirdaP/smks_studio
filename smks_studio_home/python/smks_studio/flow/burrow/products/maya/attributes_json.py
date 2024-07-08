@@ -147,7 +147,7 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
         return
 
         to_evaluate = []
-        for input in self._task.inputs.mapped_items():
+        for input in self._work.inputs.mapped_items():
             if input.enabled.get() and isinstance(input, AssetActorInput):
                 namespace = input.namespace.get()
                 to_evaluate.append(namespace)

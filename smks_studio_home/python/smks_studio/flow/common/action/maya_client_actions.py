@@ -818,7 +818,7 @@ class OpenLibraryBrowserAction(flow.Action):
 
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
-
+    _task = flow.Parent(4)
     make_thumbnail = flow.BoolParam(False).ui(
         tooltip="Take an auto snapshot from viewport", icon="thumbnail"
     )
@@ -859,6 +859,7 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
                 ".thumbnail", os.path.basename(scene_path)
             )
             thumbnail_file = maya_utils.take_snapshot(thumbnail_file)
+            self._work.set_thumbnail(thumbnail_file)
             self._task.set_thumbnail(thumbnail_file)
             try:
                 publish_action.thumbnail.set(thumbnail_file)
@@ -1493,7 +1494,7 @@ class MayaContext(SmksObject):
                 file_path = work.path()
 
             if self.__class__.PARTIAL_LOAD:
-                maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
+                maya_utils.open_scene(file_path, loadReferenceDepth="none")
             else:
                 maya_utils.open_scene(file_path)
 

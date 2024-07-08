@@ -50,11 +50,11 @@ class ShotsChoiceValue(SmksMultiChoice):
     _action = flow.Parent()
 
     def unfiltered_choices(self):
-        return [shot.name() for shot in self._action._task.get_sequence_shots()]
+        return [shot.name() for shot in self._action._work.get_sequence_shots()]
 
     def get_shots(self):
         names = self.get()
-        return [shot for shot in self._action._task.get_sequence_shots() if shot.name() in names]
+        return [shot for shot in self._action._work.get_sequence_shots() if shot.name() in names]
 
 
 class AddObjectsToShotAction(SmksAction):

@@ -427,7 +427,7 @@ class UpdateSceneAction(SmksAction):
         from smks_studio.flow.common.dcc_scripts.houdini import utils
         import hou
         work = self._context.get_work()
-        inputs = sorted(work._task.inputs.mapped_items(), key=work.get_input_priority)
+        inputs = sorted(work._work.inputs.mapped_items(), key=work.get_input_priority)
         steps = len(inputs)
         imported = False
         actor_layout_exists = False
@@ -539,7 +539,7 @@ class HoudiniFXWork(HoudiniWork):
         Function to change the ingest order of specific inputs for this task
         This is used to override the sort behavior of map.mapped_items()
         E.G:
-        >>> sorted(self._task.inputs.mapped_items(), key=self.get_input_priority)
+        >>> sorted(self._work.inputs.mapped_items(), key=self.get_input_priority)
         :param ipt: mapped input
         :return: sort number
         :rtype: int

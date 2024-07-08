@@ -588,7 +588,7 @@ class MayaGPUActor(MayaActor):
         gpu_controller_set = utils.find_backward_compatible_set(self.get_asset().get_gpu_controller_set_name())
         world_ctrl = utils.filter_set_content(
             gpu_controller_set,
-            object_types=["transform"],
+            object_types=["nurbsCurve"],
             all_descendants=False
         )
 

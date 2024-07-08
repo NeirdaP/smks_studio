@@ -290,6 +290,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
                 return self.file.inject_file.oid()
             except AttributeError:
                 return None
+
         return super(BaseProduct, self).get_child_relative_oid(relation)
 
     @classmethod

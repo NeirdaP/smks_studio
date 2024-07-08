@@ -147,7 +147,7 @@ class SynchronizeCasting(flow.Action):
             shot.casting.notify_modification(removed, 'remove')
         if added:
             shot.casting.notify_modification(added, 'add')
-        self._work._task.inputs.update_from_casting()
+        self._work._work.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
 
@@ -478,7 +478,7 @@ class SwitchActorAction(flow.Action):
             if not "reference_id" in collection.keys():
                 continue
 
-            input = self._work._task.inputs.get_mapped(collection["reference_id"])
+            input = self._work._work.inputs.get_mapped(collection["reference_id"])
             input.actor.set(actor_choose)
             new_filepath = input.actor.get_actor().get_direct_read_path()
             replace_linked_collection(collection.all_objects, new_filepath)
