@@ -1456,13 +1456,15 @@ class MayaContext(SmksObject):
         """
         import maya.cmds as cmds
 
-        # clean the scene from useless plugin
-        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
-            print(plugin, cmds.unknownPlugin(plugin, q=True, nodeTypes=True))
-            cmds.unknownPlugin(plugin, remove=True)
+        logger = logging.getLogger("kabaret.smks_studio.maya")
 
-        for object in cmds.ls(type="unknown"):
-            print("Unknown Object", object, cmds.unknownNode(object, q=True, plugin=True))
+        # Clean the scene from useless plugin
+        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
+            try:
+                logger.debug("Removing unknown plugin '{}'".format(plugin))
+                cmds.unknownPlugin(plugin, remove=True)
+            except RuntimeError as e:
+                logger.debug("Failed to remove unknown plugin '{}': {}".format(plugin, e))
 
         try:
             self._parent.on_maya_save()
