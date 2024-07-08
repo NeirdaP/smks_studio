@@ -1682,7 +1682,6 @@ def merge_alembic(alembic_path, merge_list, worker=None):
 
             destination_points_array = om.MPointArray()
             destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
-
             if source_points_array.length() != destination_points_array.length():
                 worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
                                "You may find unexpected results for this mesh".format(obj))
@@ -1916,7 +1915,6 @@ def load_reference(ref, force=False, messager=None, **kwargs):
         if 'RN' not in node:
             node += 'RN'
         ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
-
     if force or not cmds.referenceQuery(node, isLoaded=True):
         try:
             cmds.file(ref_scene_path, loadReference=node, **kwargs)
