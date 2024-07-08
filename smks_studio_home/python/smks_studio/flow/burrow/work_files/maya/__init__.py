@@ -15,6 +15,7 @@ from smks_studio.flow.common.file.versioning import VersionHistoryEntry, Version
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
+from smks_studio.utils.file import file_modification_date
 
 
 def repath_broken_textures(job, messager=None):
@@ -272,6 +273,7 @@ class _MayaWorkScene(MayaScene):
 
 
 class MayaWork(Work):
+    _parent = flow.Parent()
     _maya_context = flow.Child(MayaContext)
 
     def get_environment_namespace(self):
@@ -350,47 +352,15 @@ class MayaWork(Work):
         Override this function to add start behavior when opening Maya
         """
         self._apply_save_hooks(work=self)
+        self.file.lock()
+        self.file.touch()
+        self.touch()
 
     def get_context_node(self):
         return self._maya_context
 
     def get_build_work_job_type(self):
         return BuildMayaWorkJob
-
-    def update_sets_inputs_casting_from_scene(self):
-        from collections import defaultdict
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
-
-        sets = defaultdict(list)
-        inputs = self.get_task().inputs
-
-        references = utils.ls(rf=True)
-        for ref in references:
-            try:
-                namespace = utils.cmds.referenceQuery(ref, namespace=True)
-            except RuntimeError:
-                continue
-            if namespace.startswith(':'):
-                namespace = namespace[1:]
-            if ":" not in namespace:
-                continue
-            set_namespace, asset_namespace = namespace.split(":")
-            sets[set_namespace] += [asset_namespace]
-
-        for set_name, asset_names in sets.items():
-            if not inputs.has_mapped_name(set_name):
-                continue
-            set_input = inputs.get_mapped(set_name)
-            if not isinstance(set_input, SetActorInput):
-                continue
-            set_casting = set_input.actors.mapped_items()
-            casted_names = [i.name() for i in set_casting]
-            casting_diff = set(casted_names) - set(asset_names)
-            if not casting_diff:
-                continue
-            for diff in casting_diff:
-                set_input.actors.remove(diff)
 
     def update_actors_types_from_scene(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -592,7 +562,6 @@ class MayaWork(Work):
         elif isinstance(input, ProductRefInput):
             version = input.version.get()
             input = input.product.get()
-
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             if ext in ('.ma', '.mb', '.abc', '.fbx'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
@@ -620,6 +589,14 @@ class MayaWork(Work):
                     shading.repath_texture(input_path, worker.message)
                     reference = input_path
 
+        elif isinstance(input, MayaWork):
+            maya_utils.ensure_reference(
+                input_path,
+                namespace=namespace,
+                loaded=enabled,
+                messager=worker.message,
+                parent=parent
+            )
         elif enabled and ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
             # For files not handled by smks_studio (which is not versioned)
             try:

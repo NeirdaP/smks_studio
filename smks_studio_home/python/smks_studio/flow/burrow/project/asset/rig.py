@@ -515,21 +515,25 @@ class MayaAnimActor(MayaActor):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        main_source = self.main_source.get()
+        super().pre_configure_scene(job, worker)
 
-        if main_source:
-            rig_root_grp = utils.cmds.ls("rig_root_grp")
-            if rig_root_grp:
-                utils.cmds.lockNode("rig_root_grp", lock=False)
-            self.retrieve_shader()
+        rig_root_grp = utils.cmds.ls("rig_root_grp")
+        if rig_root_grp:
+            utils.cmds.lockNode("rig_root_grp", lock=False)
+
+        super(MayaAnimActor, self).pre_configure_scene(job, worker)
+
+    def post_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().post_configure_scene(job, worker)
+        # Remove posing unnecessary sets at the very end of the process
         posing_set_name = self.get_asset().get_posing_output_set_name()
         output_set_name = self.get_asset().get_additional_output_set_name()
         if len(utils.cmds.ls(posing_set_name)) > 0:
             utils.cmds.delete(posing_set_name)
         if len(utils.cmds.ls(output_set_name)) > 0:
             utils.cmds.delete(output_set_name)
-
-        super(MayaAnimActor, self).pre_configure_scene(job, worker)
+        self.retrieve_shader()
 
 
 class MayaGPUActor(MayaActor):

@@ -370,6 +370,13 @@ class MayaActor(MayaProduct):
                     if utils.cmds.namespace(exists=namespace):
                         utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
 
+    def freeze_bake_output_content(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        objects = utils.list_set_content(self.get_asset().get_bake_output_set_name())
+        utils.freeze_vertices_transforms(objects)
+        utils.apply_transforms(objects)
+
     def should_reap_references(self):
         return True
 
@@ -633,8 +640,9 @@ class MayaActor(MayaProduct):
         utils.import_file(file_path, namespace="MayaDisplayShader")
 
         list_shader = cmds.ls(type="shadingEngine")
-
-        for shading_engine in list_shader:
+        imported_shaders = [shader for shader in list_shader if shader.startswith("MayaDisplayShader")]
+        
+        for shading_engine in imported_shaders:
             shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
 
             if not shader:
@@ -644,15 +652,16 @@ class MayaActor(MayaProduct):
 
             assignation = cmds.getAttr(shader[0]+".shader_assignation")
 
-            casting = list(self._asset.casting.get_casting_info().keys())
-
             for obj in assignation.split(";"):
-                shapes = cmds.ls("*" + obj.split(":")[-1], recursive=True)
+                obj_shortname = obj.split("|")[-1]
+                shapes = cmds.ls("*" + obj_shortname, recursive=True)
+                if not shapes: # if 0 shape found, removes the namespace and try again
+                    obj_shortname_without_namespace = obj_shortname.split(":")[-1]
+                    shapes = cmds.ls("*" + obj_shortname_without_namespace, recursive=True)
 
                 for shape in shapes:
-                    if shape.split(":")[0] not in casting:  # exclude shapes from casting
-                        relative = cmds.listRelatives(shape, parent=True, fullPath=True)
-                        cmds.sets(relative, e=True, forceElement=shading_engine)
+                    relative = cmds.listRelatives(shape, parent=True, fullPath=True)
+                    cmds.sets(relative, e=True, forceElement=shading_engine)
 
     def send_to_actorize_task(self):
         actorize_task = self.get_asset().get_task_of_type(ActorizationTask, create=True)

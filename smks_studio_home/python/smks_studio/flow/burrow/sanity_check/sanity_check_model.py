@@ -23,8 +23,9 @@ class SanityCheckModel:
         :param work: Context used to get work information
         :param task: Context used to get task information
         """
-        self.categories = []
+        self.categories = []  # type: list[Category]
         self.set_list = SanityCheckSetList(work, task)
+        self.work = work
         self.task_name = work.get_task().name()
         self.family_tree = {}
         self.ordered_checks = []
@@ -194,7 +195,7 @@ class Category:
         """Define a category object.
         """
         self.name = None
-        self.all_sanity = []
+        self.all_sanity = []  # type: list[SanityCheck]
         self.description = None
 
     def initialization_from_json(self, name, description):
@@ -209,14 +210,11 @@ class Category:
     def run(self, set_list):
         """Launch all sanity checks of this category object.
 
-        :param list set_list: Useful to get mandatory set
+        :param SanityCheckSetList set_list: Useful to get mandatory set
         """
-        log = ""
 
         for check in self.all_sanity:
-            log = log + check.run_function(set_list)
-
-        return log
+            check.run_function(set_list)
 
     def get_a_sanity_check(self, name):
         """Get a sanity check based on its name.
@@ -304,33 +302,41 @@ class SanityCheck:
         except Exception as e:
             import traceback
             traceback.print_exc()
+            self.exception_result(str(e))
             self.result.message = "Error when executing {}: {}".format(self.name, e)
             self.result.state = State.ERROR
-
-            return
-
-        if len(self.result.found_items) > 0 and self.set_name != "":
-            try:
-                set_list.add_a_set(self.set_name, self.result.found_items)
-            except Exception as e:
-                # TODO: Do not use directly logging to log, use logging.getLogger
-                logging.warning("Cannot add new set: {}".format(e))
+        else:
+            if len(self.result.found_items) > 0 and self.set_name != "":
+                try:
+                    set_list.add_a_set(self.set_name, self.result.found_items)
+                except Exception as e:
+                    self.exception_result(str(e))
 
     def run_fix_function(self, set_list):
         """Run the 'fix' function and do additional treatments.
 
         :param SanityCheckSetList set_list: Useful to get mandatory set
         """
-        self.launch_function("fix", self.result)
-        set_list.remove_a_set(self.set_name)
-        self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
-        self.run_function(set_list)
+        try:
+            self.launch_function("fix", self.result)
+        except Exception as e:
+            self.exception_result(str(e))
+        else:
+            set_list.remove_a_set(self.set_name)
+            self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
+            try:
+                self.run_function(set_list)
+            except Exception as e:
+                self.exception_result(str(e))
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])
 
     def has_a_fix(self):
         return len(self.functions["fix"]) > 0
+
+    def exception_result(self, info):
+        self.result = SanityCheckResult(State.EXCEPTION, info, [])
 
 
 class SanityCheckSetList:
@@ -343,6 +349,8 @@ class SanityCheckSetList:
         :param work: Context used to get work information
         :param task: Context used to get task information
         """
+        self.work = work
+        self.task = task
         self.task_name = work.get_task().name()
         self.mandatory_sets = work.mandatory_sets()
         self.optional_sets = work.optional_sets()

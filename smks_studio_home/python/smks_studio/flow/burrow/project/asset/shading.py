@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
 import os
 import shutil
 import tempfile
@@ -358,6 +359,11 @@ class MayaRenderActor(MayaActor):
     SET_NAME = "render_actor"
     TYPENAME = "ActorRender"
 
+    def pre_configure_scene(self, job, worker):
+        super().pre_configure_scene(job, worker)
+
+        self.freeze_bake_output_content()
+
     def get_environment_namespace(self):
         return "Lighting"
 
@@ -377,22 +383,6 @@ class MayaRenderActor(MayaActor):
             if extension != ".tx":
                 new_path = "{}.tx".format(file_name)
                 utils.cmds.setAttr(file_path_plug, new_path, type="string")
-
-    def post_configure_scene(self, job, worker):
-        from mtoa.txManager import lib
-        import re
-
-        super(MayaRenderActor, self).post_configure_scene(job, worker)
-        # Convert all textures to tx
-        # try:
-        #     lib.updateAllTx(force=True)
-        # except Exception as e:
-        #     import traceback
-        #     traceback.print_exc()
-        #     worker.warning("Updating all Tx failed: {}".format(e))
-        # disable it, it does not change the colorspace and arnold will fix
-        # the auto generate normally
-        # self.change_textures_to_tx()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -414,7 +404,6 @@ class MayaRenderActor(MayaActor):
 
 
 class MayaDisplayShader(MayaProduct):
-    SET_NAME = "display_shader"
     TYPENAME = "DisplayShader"
 
     def get_environment_namespace(self):
@@ -434,23 +423,24 @@ class MayaDisplayShader(MayaProduct):
         logger = logging.getLogger("kabaret.smks_studio.shading")
 
         casting = self._asset.casting.mapped_items()
+        casting_namespaces = [casted.namespace.get() for casted in casting]
 
         output_set = utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())
         maya_objects = utils.filter_set_content(output_set)
-
-        # exclude casting obj from research
-        for source in casting:
-            namespace = source.namespace.get() + ':'
-            maya_objects = [o for o in maya_objects if namespace not in o]
 
         # dict() with shader as key, and list of object with shader as assigned material
         assignation = get_shaders_assignations(maya_objects)[0]
 
         # assignation.keys() contains shader only (not SG)
         shader_list = list(assignation.keys())
+        shader_list = self._filter_to_keep_only_shader_from_uncasted_assets(shader_list, casting_namespaces)
         maya_objects = set(cmds.listRelatives(maya_objects, shapes=True, fullPath=True) or [])
 
         for shader, assigned in assignation.items():
+            # Don't assign if assigned starts with a namespace coming from the casting
+            if any([shader.startswith(namespace + ":") for namespace in casting_namespaces]):
+                continue
+
             # extra attribute to save objects with the currently assigned shader
             cmds.addAttr(shader, ln="shader_assignation", dt="string")
             assigned = set(cmds.ls(assigned, l=True)).intersection(maya_objects)
@@ -462,6 +452,14 @@ class MayaDisplayShader(MayaProduct):
                 shader_list.append(shading_engine[0])
 
         return shader_list
+
+    def _filter_to_keep_only_shader_from_uncasted_assets(self, shader_list, casting_namespaces):
+        filtered = []
+        for shader in shader_list:
+            if any([shader.startswith(namespace + ":") for namespace in casting_namespaces]):
+                continue
+            filtered.append(shader)
+        return filtered
 
     def update_rig_actors(self):
         """
@@ -493,22 +491,31 @@ class MayaDisplayShader(MayaProduct):
 
         job.set_progress(0, 100, "Initialize")
 
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
 
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
+        # Import references for assets coming from casting
+        for casted in self.get_entity().casting.mapped_items():
+            namespace = casted.namespace.get()
+            utils.reap_reference(namespace, rmv_namespace=False)
+
         # Remove link between SG and render shader
-        for shadingGroup in cmds.ls(type = 'shadingEngine'):
-            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source = True, plugs = True)
+        for shadingGroup in cmds.ls(type="shadingEngine"):
+            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source=True, plugs=True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
-            connection = cmds.listConnections(shadingGroup + ".displacementShader", source = True, plugs = True)
+            connection = cmds.listConnections(shadingGroup + ".displacementShader", source=True, plugs=True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
 
         shader_list = self.get_shader()
-
+        if not shader_list:
+            raise RuntimeError(
+                "No shader found. \n"
+                "Check your render actor selection set"
+            )
         utils.export_scene(self.file.path(), shader_list)
 
         if job.do_publish.get():
@@ -522,6 +529,7 @@ class MayaDisplayShader(MayaProduct):
             self.file.touch()
 
         self.update_rig_actors()
+
 
 class MayaBifrostActor(MayaActor):
     SET_NAME = "bifrost_output"

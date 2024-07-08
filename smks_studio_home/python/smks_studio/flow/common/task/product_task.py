@@ -393,18 +393,12 @@ class ProductTask(Task):
         return self.AVAILABLE_INPUT_TYPES
 
     def get_default_work(self, create=False):
-        type = self.get_default_work_type()
-        if type is not None:
-            for work in self.works.mapped_items():
-                if isinstance(work, type):
-                    return work
-            if create:
-                return self.add_work_file('', type)
+        work_type = self.get_default_work_type()
         try:
-            return next(self.works.mapped_items())
-        except:
+            return self.works.mapped_items()[0]
+        except IndexError as e:
             if create:
-                return self.add_work_file('', None)
+                return self.add_work_file('', work_type)
 
     def get_default_work_name(self):
         try:

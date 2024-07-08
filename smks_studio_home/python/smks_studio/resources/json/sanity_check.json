@@ -29,17 +29,33 @@
       "initial_state": true
     },
     {
-      "name": "Bake Output Content",
+      "name": "No Joint in Bake Output",
       "tasks": ["Rig"],
       "category": "Output",
       "parent": "Sets Output",
       "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.bake_output_content_fnc",
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.no_joint_in_bake_output_fnc",
         "fix":""
       },
       "description": "Check that the bake output set does not contains any joint.",
-      "set_name": "bake_output_content",
+      "set_name": "no_joint_in_bake_output",
       "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Bake Output Content",
+      "tasks": ["Rig"],
+      "category": "Output",
+      "parent": "Sets Output",
+      "priority": 0,
+      "functions": {
+        "default":  "smks_studio.flow.burrow.sanity_check.Script.functions_output.bake_output_content_fnc",
+        "fix": "smks_studio.flow.burrow.sanity_check.Script.functions_output.fix_output_content_fnc"
+      },
+      "description": "Checks that the bake output contains all meshes coming from the mod output reference",
+      "set_name": "bake_output_content",
+      "input": "",
+      "mandatory": false,
       "initial_state": true
     },
     {
@@ -331,7 +347,7 @@
 	{
       "name": "Posing Output",
       "tasks": ["Mod", "Rig"],
-      "category": "Output",
+      "category": "Nomenclature",
       "parent": "Sets Output",
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.posing_output_fnc",
@@ -341,6 +357,17 @@
       "set_name": "posing_output",
       "selection_tool": false,
       "mandatory": false,
+      "initial_state": true
+    },
+    {
+      "name": "Viewport Shaders",
+      "tasks": ["Shading"],
+      "category": "Shading",
+      "parent": "",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_shading.viewport_shaders", "fix":""},
+      "description": "Check if shaders are compatible with GPU cache.",
+      "set_name": "conflicting_shader_engines",
+      "mandatory": true,
       "initial_state": true
     },
     {
@@ -401,6 +428,34 @@
       "initial_state": true
     },
     {
+      "name": "Number of UV sets",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "Sets Output",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.number_of_uv_sets_fnc",
+        "fix":""
+      },
+      "description": "Check each mesh has only one UV set.",
+      "set_name": "number_of_UV_sets",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Name of UV sets",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "Number of UV sets",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.name_of_uv_sets_fnc",
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.fix_name_of_uv_sets"
+      },
+      "description": "Check each mesh has only one UV set named map1.",
+      "set_name": "name_of_UV_sets",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
       "name": "Compound Group",
       "tasks": ["Mod"],
       "category": "Nomenclature",
@@ -420,6 +475,11 @@
       "name": "Output",
       "tasks": ["Mod", "Rig", "Shading"],
       "description": "Holds checks that manage the selection sets used to pass data from one task to another."
+    },
+    {
+      "name": "Shading",
+      "tasks": ["Shading"],
+      "description": ""
     },
     {
       "name": "Nomenclature",

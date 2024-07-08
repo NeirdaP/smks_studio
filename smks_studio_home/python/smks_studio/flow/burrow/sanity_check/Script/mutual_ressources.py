@@ -18,6 +18,7 @@ class State(enum.Enum):
     WARNING = "Warning"
     ERROR = "Error"
     FIX = "Fix"
+    EXCEPTION = "Exception"
 
 
 def make_log(result_dict):

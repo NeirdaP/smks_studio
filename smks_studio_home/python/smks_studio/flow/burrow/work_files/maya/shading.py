@@ -31,7 +31,6 @@ class MayaShadingContext(MayaRenderContext):
         update_inputs = flow.Child(UpdateInputsAction)
 
     with flow.group("Tools"):
-        # sanity_checks_shading = flow.Child(SanityChecksShadingAction)
         shape_renamer = flow.Child(ShapeRenamer)
         anim_shader_maker = flow.Child(AnimShaderMaker)
 
@@ -145,6 +144,7 @@ class MayaShadingWork(MayaWork):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic
         from ...project.asset.shared import MayaPosingOutputAlembic
+        from smks_studio.flow.burrow.project.asset.groom import GroomAssetTask, MayaGroomAssetWork
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaRenderActor
         if asset is not self.asset:
             # Add Render Actor of asset
@@ -186,6 +186,16 @@ class MayaShadingWork(MayaWork):
             additional_input = self.get_task().inputs.add_input_from_product(additional_output)
             additional_input.namespace.set(additional_output.TYPENAME)
 
+        # Add groom from this asset if it exists
+        groom_task = asset.get_task_of_type(GroomAssetTask)
+        if not groom_task:
+            return
+        groom_work = groom_task.get_default_work()
+        if not groom_work or not isinstance(groom_work, MayaGroomAssetWork):
+            return
+        groom_input = self.get_task().inputs.add_input_from_work(groom_work)
+        groom_input.namespace.set(groom_task.TASK_SHORT_TYPE)
+
     def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         asset = ipt.asset_from.get()
@@ -197,6 +207,7 @@ class MayaShadingWork(MayaWork):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
+        from smks_studio.flow.burrow.project.asset.groom import MayaGroomAssetWork
         from ...project.asset.shared import MayaPosingOutputAlembic
         product = ipt.product.get()
         group = ["shad_root_grp"]
@@ -206,6 +217,9 @@ class MayaShadingWork(MayaWork):
 
         elif isinstance(product, MayaPosingOutputAlembic):
             group = ["posing_output"]
+
+        elif isinstance(product, MayaGroomAssetWork):
+            group = ["groom_output"]
 
         else:
             asset = product.get_asset()

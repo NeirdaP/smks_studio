@@ -295,6 +295,15 @@ def apply_transforms(objects):
         )
 
 
+def freeze_vertices_transforms(objects):
+    """
+    Apply vertices transforms of the given objects
+    """
+    for object in objects:
+        cmds.lattice(object, objectCentered=True)
+        cmds.delete(object, constructionHistory=True)
+
+
 def clear_transforms(objects):
     for object in objects:
         set_transformations(object, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(1, 1, 1))
@@ -974,7 +983,7 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
 
 def find_backward_compatible_set(set_name, namespace=None):
     """
-    Output sets used to have the asset name in there names, but it's not the case anymore
+    Output sets used to have the asset name in their names, but it's not the case anymore
     This function makes the old set names still compatible with the new system
     :param str set_name: set name to find
     :param str namespace: namespace that has the set
@@ -1669,7 +1678,6 @@ def merge_alembic(alembic_path, merge_list, worker=None):
 
             destination_points_array = om.MPointArray()
             destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
-
             if source_points_array.length() != destination_points_array.length():
                 worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
                                "You may find unexpected results for this mesh".format(obj))
@@ -1903,7 +1911,6 @@ def load_reference(ref, force=False, messager=None, **kwargs):
         if 'RN' not in node:
             node += 'RN'
         ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
-
     if force or not cmds.referenceQuery(node, isLoaded=True):
         try:
             cmds.file(ref_scene_path, loadReference=node, **kwargs)
@@ -1963,11 +1970,16 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
     try:
         existing_path = cmds.referenceQuery(node, filename=True)
     except RuntimeError as e:
+        messager(e)
         return add_reference(ref_scene_path, parent=parent, namespace=namespace, loaded=loaded, messager=messager)
     if loaded:
         if reload or not cmds.referenceQuery(node, isLoaded=True) or \
                 os.path.abspath(existing_path) != os.path.abspath(ref_scene_path):
-            cmds.file(ref_scene_path, loadReference=node)
+            try:
+                cmds.file(ref_scene_path, loadReference=node)
+            except RuntimeError as e:
+                # In case the reference node cannot be loaded, if it points on a file that does not exist
+                messager(e)
         for root in reference_roots(namespace):
             try:
                 locked = cmds.lockNode(root, q=True)[0]
