@@ -15,6 +15,7 @@ from smks_studio.flow.common.file.versioning import VersionHistoryEntry, Version
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
+from smks_studio.utils.file import file_modification_date
 
 
 def repath_broken_textures(job, messager=None):
@@ -272,6 +273,7 @@ class _MayaWorkScene(MayaScene):
 
 
 class MayaWork(Work):
+    _parent = flow.Parent()
     _maya_context = flow.Child(MayaContext)
 
     def get_environment_namespace(self):
@@ -301,6 +303,9 @@ class MayaWork(Work):
         Override this function to add start behavior when opening Maya
         """
         self._apply_save_hooks(work=self)
+        self.file.lock()
+        self.file.touch()
+        self.touch()
 
     def get_context_node(self):
         return self._maya_context

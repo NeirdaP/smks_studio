@@ -18,10 +18,12 @@ from six import string_types as basestring
 from smks_kabaret import flow as smks_flow
 from smks_kabaret.flow.user import UserType
 from smks_kabaret.utils import find_attr_in_parents
+
+from smks_studio.utils.file import file_modification_date
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task.status import PublishTrackedTask
-from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 
+from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 _TestFile = None
 
 
@@ -1044,7 +1046,7 @@ class TrashWorkAction(VersioningAction):
         if not success:
             self.set_error_message('ERROR: ' + msg)
             return self.get_result(close=False)
-
+        self._file.last_modification.set(file_modification_date(self._file.path()))
         self._file.touch()
         self._file._mng.parent.touch()
         return self.get_result(refresh=True)
