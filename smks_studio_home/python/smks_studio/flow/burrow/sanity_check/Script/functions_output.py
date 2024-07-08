@@ -1,7 +1,7 @@
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 from smks_studio.flow.common.dcc_scripts.maya import utils
-from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
+from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content, filter_set_content
 
 try:
     import maya.cmds as cmds
@@ -108,8 +108,9 @@ def sets_output_content_fnc(set_list):
         return SanityCheckResult(State.ERROR, "No set output found.", [])
 
 
-def bake_output_content_fnc(set_list):
-    """Check that the bake output does not contain any joints.
+def no_joint_in_bake_output_fnc(set_list):
+    """
+    Check that the bake output does not contain any joints.
     """
     bake_output = cmds.ls(set_list.mandatory_sets, sets=True)
     joint_list = cmds.ls(type="joint")
@@ -145,6 +146,63 @@ def bake_output_content_fnc(set_list):
             )
     else:
         return SanityCheckResult(State.ERROR, "No bake output found.", found_items=[])
+
+
+def bake_output_content_fnc(set_list):
+    """
+    Checks that the bake output selection set contains all meshes coming from the mod reference
+    Args:
+        set_list (smks_studio.flow.burrow.sanity_check.sanity_check_model.SanityCheckSetList): Sanity check set list
+
+    Returns:
+        SanityCheckResult: Result of the sanity check
+    """
+    from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+    from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+    bake_output_set = set_list.mandatory_sets
+    bake_output_content = filter_set_content(bake_output_set)
+    mapped_inputs = set_list.task.inputs.mapped_items()
+
+    # Here we get the input corresponding to the mod alembic coming from the mod
+    # He contains the namespace in which the reference is imported
+    mod_input = None
+    for mapped_input in mapped_inputs:
+        if isinstance(mapped_input, ProductRefInput) and isinstance(mapped_input.product.get(), MayaModAlembic):
+            mod_input = mapped_input
+    if not mod_input:
+        return SanityCheckResult(State.WARNING, "No ModAlembic found in inputs", [])
+    namespace = mod_input.namespace.get()
+
+    # List all objects contained in that namespace
+    objects_under_namespace = utils.cmds.ls("{}:*".format(namespace))
+    meshes_transforms_under_namespace = utils.filter_objects(
+        objects_under_namespace,
+        object_types=["mesh"]
+    )
+    # Do the diff between bake output set and objects in the namespace
+    missing_meshes = set(meshes_transforms_under_namespace).difference(set(bake_output_content))
+    if missing_meshes:
+        return SanityCheckResult(
+            State.WARNING,
+            "Some meshes from ModOutput are not in the bake output set",
+            list(missing_meshes)
+        )
+    return SanityCheckResult(
+        State.VALID,
+        "All meshes of ModOutput are in the bake output set",
+        []
+    )
+
+
+def fix_output_content_fnc(result):
+    """
+    Fixes output content by adding the missing meshes to the bake output selection set
+    Args:
+        result (SanityCheckResult): sanity check result
+    """
+    from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+    missing_meshes = result.found_items
+    utils.add_objects_to_set(missing_meshes, utils.find_backward_compatible_set(MayaAlembicBaked.SET_NAME))
 
 
 def rendering_mesh_fnc(set_list):
