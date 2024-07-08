@@ -117,6 +117,17 @@ def not_undoable():
         cmds.undoInfo(stateWithoutFlush=True)
 
 
+def reset_pivots(objects):
+    for obj in objects:
+        cmds.move(0, 0, 0, "{}.scalePivot".format(obj), "{}.rotatePivot".format(obj))
+        try:
+            cmds.makeIdentity(obj, apply=True)
+            cmds.deformer(obj, type='ffd')
+            cmds.delete(obj, constructionHistory=True)
+        except RuntimeError as e:
+            print(e)
+
+
 def remove_transforms(objects):
     for object in objects:
         for attr in AXES_TRANSFORM_ATTRS:
@@ -282,6 +293,15 @@ def apply_transforms(objects):
             object, apply=True, translate=True, rotate=True, scale=True,
             normal=True, preserveNormals=True
         )
+
+
+def freeze_vertices_transforms(objects):
+    """
+    Apply vertices transforms of the given objects
+    """
+    for object in objects:
+        cmds.lattice(object, objectCentered=True)
+        cmds.delete(object, constructionHistory=True)
 
 
 def clear_transforms(objects):
@@ -959,6 +979,33 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
                 break
 
             cmds.delete(to_delete)
+
+
+def find_backward_compatible_set(set_name, namespace=None):
+    """
+    Output sets used to have the asset name in their names, but it's not the case anymore
+    This function makes the old set names still compatible with the new system
+    :param str set_name: set name to find
+    :param str namespace: namespace that has the set
+    :return: backward compatible set name
+    :rtype: str
+    """
+    base_set_name = set_name
+    if namespace:
+        set_name = "{}:{}".format(namespace, set_name)
+
+    if not cmds.objExists(set_name):
+        sets = cmds.ls(type="objectSet")
+        for selection_set in sets:
+            if namespace:
+                if selection_set.startswith(namespace) and selection_set.endswith(base_set_name):
+                    set_name = selection_set
+                    break
+            else:
+                if selection_set.endswith(set_name):
+                    set_name = selection_set
+                    break
+    return set_name
 
 
 def get_smks_attribute(object, max_level=-1):
@@ -1927,11 +1974,16 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
     try:
         existing_path = cmds.referenceQuery(node, filename=True)
     except RuntimeError as e:
+        messager(e)
         return add_reference(ref_scene_path, parent=parent, namespace=namespace, loaded=loaded, messager=messager)
     if loaded:
         if reload or not cmds.referenceQuery(node, isLoaded=True) or \
                 os.path.abspath(existing_path) != os.path.abspath(ref_scene_path):
-            cmds.file(ref_scene_path, loadReference=node)
+            try:
+                cmds.file(ref_scene_path, loadReference=node)
+            except RuntimeError as e:
+                # In case the reference node cannot be loaded, if it points on a file that does not exist
+                messager(e)
         for root in reference_roots(namespace):
             try:
                 locked = cmds.lockNode(root, q=True)[0]
@@ -2176,6 +2228,38 @@ def import_render_settings(file_path):
         data = json.load(file)
     renderSettings.decode(data)
 
+def import_render_layers(file_path):
+    import maya.app.renderSetup.model.renderSetup as renderSetup
+    import json
+    render_layer_encoding = []
+
+    for layer in renderSetup.instance().getRenderLayers():
+        render_layer_encoding.append(layer.encode())
+
+    with open(file_path, 'r') as file:
+        json_dicts = json.load(file)
+
+        for json_dict in json_dicts:
+            render_layer_encoding.append(json_dict)
+
+        renderSetup.instance().decode({'renderSetup': {'renderLayers': render_layer_encoding}},
+                                      renderSetup.DECODE_AND_OVERWRITE, None)
+
+def export_render_layers(file_path):
+    """
+    Exports render layers of the current scene to the given file path (as a json file)
+    :param file_path: full path of the json
+    """
+    import maya.app.renderSetup.model.renderSetup as renderSetup
+    import json
+
+    render_layer_encoding = []
+
+    for layer in renderSetup.instance().getRenderLayers():
+        render_layer_encoding.append(layer.encode())
+
+    with open(file_path, "w+") as file:
+        json.dump(render_layer_encoding, fp=file, indent=2, sort_keys=True)
 
 def export_render_settings(file_path):
     """
@@ -2248,7 +2332,7 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
 
 
 def handle_baked_assignations(messager):
-    from smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
+    from third_party.smks_core.api.smks_studio import assign_from_baked_assignations
     assign_from_baked_assignations(None)
 
 
@@ -3042,7 +3126,7 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
-    from smks_core.utils.maya.surfacing import shading
+    from third_party.smks_core.api.smks_studio import get_shaders_from_objects, assign_shader
 
     if not messager:
         messager = print_message
@@ -3056,11 +3140,11 @@ def fix_broken_shader(messager=None):
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
 
     for my_referenced_object in cmds.ls(type='mesh'):
-        shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
+        shadingGrps = get_shaders_from_objects([my_referenced_object])
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
             try:
-                shading.assign_shader(material, [my_referenced_object])
+                assign_shader(material, [my_referenced_object])
             except Exception as e:
                 messager("\tCannot fix it ! %r" % e)
 

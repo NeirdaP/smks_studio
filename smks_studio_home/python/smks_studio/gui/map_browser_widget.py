@@ -196,9 +196,10 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
         self.separator.setMinimumSize(50, 3)
 
         columns = self.page.table_data[0]
-        text = '<h3><b>%s</b></h3>' % info.get(columns[0], '?')
+        text = "<h3><b>%s</b></h3>" % info.get(columns[0], "?")
         for column in columns[1:]:
-            text += '%s\n<br/>' % info.get(column, '?')
+            text += "%s\n<br/>" % info.get(column, "?")
+
 
         tooltip = "<font color='#FED0AF' style='font-weight:bold;'>%s</font>" % text
         self.setToolTip(tooltip)
@@ -384,7 +385,6 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
         )
 
         result = []
-
         for (child_oid, name, relation_type, is_action, is_map, ui_config) in relations:
             if is_action:
                 text = ui_config.get('label')

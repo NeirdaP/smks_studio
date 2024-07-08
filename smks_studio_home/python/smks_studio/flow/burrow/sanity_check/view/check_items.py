@@ -35,13 +35,15 @@ class CheckItem:
         """Update the icon and widget state used depending of the result state.
         """
         if self.check.result.state == State.VALID:
-            self.check_item_widget.set_icon(icons.IconGUI.check_valid())
+            self.check_item_widget.set_icon(icons.IconGUI.check_valid(), False)
         elif self.check.result.state == State.WARNING:
-            self.check_item_widget.set_icon(icons.IconGUI.check_warning())
+            self.check_item_widget.set_icon(icons.IconGUI.check_warning(), self.check.has_a_fix())
         elif self.check.result.state == State.BLOCKING:
-            self.check_item_widget.set_icon(icons.IconGUI.check_blocking())
+            self.check_item_widget.set_icon(icons.IconGUI.check_blocking(), self.check.has_a_fix())
+        elif self.check.result.state == State.EXCEPTION:
+            self.check_item_widget.set_icon(icons.IconGUI.check_error(), self.check.has_a_fix())
         elif self.check.result.state == State.ERROR:
-            self.check_item_widget.set_icon(icons.IconGUI.check_blocking())
+            self.check_item_widget.set_icon(icons.IconGUI.check_blocking(), False)
             self.check_item_widget.text.setEnabled(False)
 
     def reset(self):
@@ -100,10 +102,10 @@ class CheckItemWidget(QtWidgets.QWidget):
         super().__init__(parent=parent)
 
         self.name = name
-
         self.checkbox_item = QtWidgets.QCheckBox()
         self.text = QtWidgets.QLabel(name)
         self.line_item = None
+        self.auto_fix_item = QtWidgets.QLabel()
         self.item_widget = QtWidgets.QLabel()
         self.icon_size = 17
 
@@ -120,7 +122,7 @@ class CheckItemWidget(QtWidgets.QWidget):
         """
         self.state_check_changed.emit(self.name)
 
-    def set_icon(self, icon):
+    def set_icon(self, icon, has_a_fix):
         """Set the icon and a line to the current check.
 
         :param QPixmap icon: The icon to be set
@@ -132,6 +134,16 @@ class CheckItemWidget(QtWidgets.QWidget):
                 QtWidgets.QSizePolicy.Preferred
             )
             self.main_layout.addWidget(self.line_item)
+
+        if has_a_fix:
+            auto_fix_icon = icons.IconGUI.auto_fix()
+            self.auto_fix_item.setPixmap(auto_fix_icon.scaled(
+                self.icon_size,
+                self.icon_size,
+                QtCore.Qt.KeepAspectRatio,
+                QtCore.Qt.SmoothTransformation
+            ))
+            self.main_layout.addWidget(self.auto_fix_item)
 
         self.item_widget.setPixmap(icon.scaled(
             self.icon_size,

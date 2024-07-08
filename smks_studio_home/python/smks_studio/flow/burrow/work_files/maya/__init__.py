@@ -15,6 +15,7 @@ from smks_studio.flow.common.file.versioning import VersionHistoryEntry, Version
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
+from smks_studio.utils.file import file_modification_date
 
 
 def repath_broken_textures(job, messager=None):
@@ -272,6 +273,7 @@ class _MayaWorkScene(MayaScene):
 
 
 class MayaWork(Work):
+    _parent = flow.Parent()
     _maya_context = flow.Child(MayaContext)
 
     def get_environment_namespace(self):
@@ -280,7 +282,7 @@ class MayaWork(Work):
     @classmethod
     def get_main_output_set_name_from_asset(cls, asset_name):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
-        return "{}{}".format(asset_name, MayaModAlembic.SET_SUFFIX)
+        return "{}{}".format(asset_name, MayaModAlembic.SET_NAME)
 
     def get_main_output_set_name(self):
         return self.get_main_output_set_name_from_asset(self._task.get_entity().name())
@@ -301,6 +303,9 @@ class MayaWork(Work):
         Override this function to add start behavior when opening Maya
         """
         self._apply_save_hooks(work=self)
+        self.file.lock()
+        self.file.touch()
+        self.touch()
 
     def get_context_node(self):
         return self._maya_context
@@ -458,7 +463,7 @@ class MayaWork(Work):
             AssetRef, MayaActorAnimBaked, MayaActorGPUBaked
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset import CameraAsset
-        from smks_studio.flow.burrow.work_files.maya.lighting import MayaPreLightingWork
+        from smks_studio.flow.burrow.work_files.maya.lighting import MayaConfoRenderWork
         product = ipt.product.get()
         if isinstance(product, MayaActorAnimBaked):
             if isinstance(product, (MayaSetActorAnimBaked, MayaSetActorGPUBaked)):
@@ -474,7 +479,7 @@ class MayaWork(Work):
 
                 if isinstance(asset, CameraAsset):
                     group = group[:-1]
-        elif isinstance(product, MayaPreLightingWork):
+        elif isinstance(product, MayaConfoRenderWork):
             return
         else:
             group = ("ASSETS", product.get_asset().ASSET_SHORT_TYPE)
@@ -508,7 +513,6 @@ class MayaWork(Work):
         elif isinstance(input, ProductRefInput):
             version = input.version.get()
             input = input.product.get()
-
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             if ext in ('.ma', '.mb', '.abc', '.fbx'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
@@ -536,6 +540,14 @@ class MayaWork(Work):
                     shading.repath_texture(input_path, worker.message)
                     reference = input_path
 
+        elif isinstance(input, MayaWork):
+            maya_utils.ensure_reference(
+                input_path,
+                namespace=namespace,
+                loaded=enabled,
+                messager=worker.message,
+                parent=parent
+            )
         elif enabled and ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
             # For files not handled by smks_studio (which is not versioned)
             try:

@@ -17,7 +17,7 @@ def decorator(function):
     @wraps(function)  # essential to conserve the doc
     def check_controller(set_list):
         if len(get_controllers(set_list.controller_names)) == 0:
-            return SanityCheckResult(State.ERROR, "No controller find.", [])
+            return SanityCheckResult(State.ERROR, "No controller found.", [])
         else:
             return make_log(function(set_list))
 
@@ -145,7 +145,7 @@ def reference_mod_rig_fnc(set_list):
     Check for all input references if there have a parent.
     """
     if len(get_controllers(set_list.controller_names)) == 0:
-        return SanityCheckResult(State.ERROR, "No controller find.", [])
+        return SanityCheckResult(State.ERROR, "No controller found.", [])
 
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     result = []
@@ -245,7 +245,8 @@ def reference_edits_uvs_fnc(set_list):
     [result.append(path) for path in intermediate_result if path not in result]
 
     if len(result) > 0:
-        message = "The following reference{} have UVs edits :".format("s" if len(result) > 1 else "")
+        letter = "s" if len(result) > 1 else ""
+        message = "The following reference{} have UVs edits :".format(letter)
         return SanityCheckResult(State.WARNING, message, result)
     else:
         message = "No UVs edits have been found on references."

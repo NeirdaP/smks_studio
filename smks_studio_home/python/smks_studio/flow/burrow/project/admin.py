@@ -179,6 +179,8 @@ class ProdTrackerSettings(SmksObject):
     fx_task_name = flow.Param("FX 3D")
     lighting_task_name = flow.Param("Lighting")
     lighting_render_task_name = flow.Param("Render Lighting")
+    lighting_set_task_name = flow.Param("Set Lighting")
+    lighting_render_set_task_name = flow.Param("Set Render Lighting")
     anim_blocking_task_name = flow.Param("Blocking")
     anim_spline_task_name = flow.Param("Spline")
     anim_polish_task_name = flow.Param("Polish anim")
@@ -239,6 +241,7 @@ class ProdTrackerSettings(SmksObject):
             self.layout_task_name.get(): LayoutTask.TYPENAME,
             self.fx_task_name.get(): FXTask.TYPENAME,
             self.lighting_task_name.get(): BlenderLightingTask.TYPENAME,
+            self.lighting_set_task_name.get():BlenderLightingTask.TYPENAME,
             self.lighting_render_task_name.get(): BlenderLightingTask.TYPENAME,
             self.anim_polish_task_name.get(): AnimTask.TYPENAME,
             self.anim_spline_task_name.get(): AnimTask.TYPENAME,

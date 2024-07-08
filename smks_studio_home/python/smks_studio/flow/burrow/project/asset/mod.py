@@ -281,20 +281,45 @@ class ModInputs(AssetInputs):
 
 class MayaModAlembic(MayaAlembicBaked):
     TYPENAME = "ModOutput"
-    SET_SUFFIX = "_mod_output"
-    SMOOTH_ATTR = "subdivision_level"
+    SET_NAME = "mod_output"
+
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        super().pre_configure_scene(job, worker)
+
+        # Reset pivot of all objects, as parents of meshes may not be exported,
+        # so parent space will change, and change the pivot of meshes as a consequence.
+        objects_to_reset = set()
+
+        for obj in utils.cmds.ls(type="deformableShape", long=True):
+            parents = obj.split("|")
+            parents = parents[1:-1]
+            parents_longname = []
+
+            for i, parent, in enumerate(parents):
+                hierarchy = parents[:i]
+                parent_longname = "|".join(hierarchy) + "|" + parent
+                parents_longname.append(parent_longname)
+
+            objects_to_reset.update(parents_longname)
+
+        utils.reset_pivots(list(objects_to_reset))
+        utils.freeze_vertices_transforms(self.get_objects_to_export())
+        utils.apply_transforms(self.get_objects_to_export())
 
     def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        bksn_set_name = self._asset.get_bksn_set_name()
+        bksn_set_name = maya_utils.find_backward_compatible_set(self._asset.get_bksn_set_name())
         mod_output_set_name = self.get_export_set_name()
         objects = maya_utils.list_set_content(bksn_set_name) + \
                   maya_utils.list_set_content(mod_output_set_name)
         return objects
 
     def get_export_set_name(self):
-        return self.get_asset().get_mod_output_set_name()
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        return maya_utils.find_backward_compatible_set(self.get_asset().get_mod_output_set_name())
 
 
 class MayaSmoothedModFBX(MayaModAlembic):
@@ -341,8 +366,8 @@ class MayaSmoothedModFBX(MayaModAlembic):
 
 
 class MayaSubstanceFBX(MayaSmoothedModFBX):
-    TYPENAME = "SubstanceOutput"
-    SET_SUFFIX = "_substance_output"
+    TYPENAME = "ForSubstanceOutput"
+    SET_NAME = "substance_output"
 
     selection_set_name = flow.Param("")
 
@@ -374,7 +399,7 @@ class UpdateInputsAction(SmksAction):
 class SubstanceOutputChoices(SmksMultiChoice):
     def unfiltered_choices(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        choices = maya_utils.ls("*{}".format(MayaSubstanceFBX.SET_SUFFIX), type="objectSet")
+        choices = maya_utils.ls("*{}".format(MayaSubstanceFBX.SET_NAME), type="objectSet")
         return choices
 
 
@@ -393,7 +418,7 @@ class ExportSubstanceOutputsAction(SmksAction):
             return
         maya_utils.cmds.undoInfo(openChunk=True)
         for selection_set_name in self.substance_outputs.get():
-            output_name = selection_set_name[:-len(MayaSubstanceFBX.SET_SUFFIX)]
+            output_name = selection_set_name[:-len(MayaSubstanceFBX.SET_NAME)]
             if outputs.has_mapped_name(output_name):
                 output = outputs.get_mapped(output_name)
             else:
@@ -418,29 +443,36 @@ class MayaModContext(MayaWorkContext):
         remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
         add_substance_output = flow.Child(AddSubstanceOutputAction)
         export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
-    # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
-    # submit = SmksRelative(default_type=flow.Action)
 
     with flow.group("Turn"):
         create_turn = flow.Child(CreateTurnAction)
 
     with flow.group("Tools"):
-        # sanity_checks_mod = flow.Child(SanityChecksModAction)
         shape_renamer = flow.Child(ShapeRenamer)
-
-    # def get_child_relative_oid(self, relation):
-    #     if relation is MayaModContext.submit:
-    #         return self.submit_group.submit.oid()
-    #     return super(MayaModContext, self).get_child_relative_oid(relation)
-
 
     def get_turn(self):
         return self.get_task().turns.get_mapped("intern")
+
+    def on_maya_save(self):
+        import maya.cmds as cmds
+        all_scene_sets = cmds.listSets(allSets=True)
+
+        facial_set_name = self.get_task().get_entity().get_mod_facial_output_set_name()
+
+        if facial_set_name in all_scene_sets:
+            new_product = self._work.get_task().outputs.get_product_of_type(
+                MayaModAlembicFacial,
+                create=True,
+                strict=True
+            )
+            if not new_product.main_source.get():
+                new_product.main_source.set(self._work)
 
 
 class MayaModWork(MayaWork):
     _maya_context = flow.Child(MayaModContext)
     asset = flow.Parent(4).ui(hidden=True)
+    group_name = "modeling_compound_grp"
 
     def get_context_node(self):
         return self._maya_context
@@ -458,13 +490,13 @@ class MayaModWork(MayaWork):
     def make_parent_object_from_actor_input(self, ipt):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
         asset = ipt.asset_from.get()
-        group = ("modeling_compound_grp", asset.name())
+        group = (self.group_name, asset.name())
         return maya_utils.make_transforms("|".join(group))
 
     def make_parent_object_from_product_input(self, ipt):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
         asset = ipt.product.get().get_asset()
-        group = ("modeling_compound_grp", asset.name())
+        group = (self.group_name, asset.name())
         return maya_utils.make_transforms("|".join(group))
 
     def get_valid_versions(self):
@@ -494,22 +526,13 @@ class ModTaskTracker(TaskTracker):
         return [mod]
 
 
-class MayaModAlembicFacial(MayaAlembicBaked):
+class MayaModAlembicFacial(MayaModAlembic):
     TYPENAME = "ModFacialOutput"
-    SET_SUFFIX = "_mod_facial_output"
-
-    def get_objects_to_export(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        bksn_set_name = self._asset.get_bksn_set_name()
-        mod_output_set_name = self.get_export_set_name()
-        objects = maya_utils.list_set_content(bksn_set_name) + \
-            maya_utils.list_set_content(mod_output_set_name)
-        return objects
+    SET_NAME = "mod_facial_output"
 
     def get_export_set_name(self):
-        return self.get_asset().get_mod_facial_output_set_name()
-
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        return maya_utils.find_backward_compatible_set(self.get_asset().get_mod_facial_output_set_name())
 
 
 class ModTask(AssetDispatcherTask):

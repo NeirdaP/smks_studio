@@ -22,7 +22,7 @@ from smks_studio.utils.color import (
     GREEN_BUTTON_COLOR, GRAY_BUTTON_COLOR, ORANGE_BUTTON_COLOR, RED_BUTTON_COLOR,
     LIGHT_ORANGE_BUTTON_COLOR
 )
-
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckSetList
 # lib imports
 
 def _do_add_selection_to_set(name):
@@ -837,6 +837,15 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
         if button == self.CANCEL:
             return
 
+        if (
+                maya_utils.cmds.objExists(SanityCheckSetList.ROOT_SET_NAME) and
+                maya_utils.cmds.objectType(SanityCheckSetList.ROOT_SET_NAME) == "objectSet"
+        ):
+            set_content = maya_utils.list_set_content(SanityCheckSetList.ROOT_SET_NAME)
+            for obj in set_content:
+                if maya_utils.cmds.objectType(obj) == "objectSet":
+                    maya_utils.cmds.delete(obj)
+
         publish_action = self._get_publish_action()
         try:
             publish_action.thumbnail.set("")
@@ -1288,7 +1297,7 @@ class MayaCheckAndPublish(SmksAction):
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
 
-        self.sanity_ui = MainWindow(self.sanity_check_model)
+        self.sanity_ui = MainWindow(self.sanity_check_model, True)
         self.sanity_ui.show(dockable=True)
 
         self._validate_btn = self.sanity_ui.add_extra_button(
@@ -1453,13 +1462,15 @@ class MayaContext(SmksObject):
         """
         import maya.cmds as cmds
 
-        # clean the scene from useless plugin
-        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
-            print(plugin, cmds.unknownPlugin(plugin, q=True, nodeTypes=True))
-            cmds.unknownPlugin(plugin, remove=True)
+        logger = logging.getLogger("kabaret.smks_studio.maya")
 
-        for object in cmds.ls(type="unknown"):
-            print("Unknown Object", object, cmds.unknownNode(object, q=True, plugin=True))
+        # Clean the scene from useless plugin
+        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
+            try:
+                logger.debug("Removing unknown plugin '{}'".format(plugin))
+                cmds.unknownPlugin(plugin, remove=True)
+            except RuntimeError as e:
+                logger.debug("Failed to remove unknown plugin '{}': {}".format(plugin, e))
 
         try:
             self._parent.on_maya_save()
@@ -1490,6 +1501,13 @@ class MayaContext(SmksObject):
             self._parent.on_maya_load()
         except AttributeError:
             pass
+
+        if os.environ.get("KABARET_FILE_LOCK") == "0":
+            res = maya_utils.cmds.confirmDialog(title='Save Scene?', \
+                                                message=' You just opened a non-locked scene. Do you want to lock it in your name ?', \
+                                                button=['Yes', 'No'])
+            if res == "Yes":
+                maya_utils.cmds.file(save=True)
 
     def get_task(self):
         """
@@ -1597,7 +1615,7 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
         from smks_studio.flow.burrow.project.asset.mod import MayaSubstanceFBX
         from smks_studio.flow.common.dcc_scripts.maya import utils
         index = start_index
-        set_name = "{}{}{}".format(prefix, start_index, MayaSubstanceFBX.SET_SUFFIX)
+        set_name = "{}{}_{}".format(prefix, start_index, MayaSubstanceFBX.SET_NAME)
         if utils.cmds.objExists(set_name):
             index += 1
             return self.find_available_set_name(prefix, index)

@@ -16,6 +16,7 @@ from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActor
 from smks_studio.flow.common.task.status import TaskTracker
 
 class SetRefActors(SmksMap):
+    ICON = "actor"
 
     def columns(self):
         return ["Name", "Type"]
@@ -117,6 +118,7 @@ class MayaSetActor(MayaActor):
                 try:
                     actors_manager.switch_actor_type(ref, namespace, available_actor)
                 except Exception as e:
+
                     worker.warning("Error when changing actor {}: {}".format(namespace, e))
 
             # Switch back to original actor type
