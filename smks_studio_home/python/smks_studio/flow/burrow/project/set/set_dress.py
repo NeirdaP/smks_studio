@@ -32,6 +32,11 @@ class SetRefActors(SmksMap):
         actor_ref_input.asset.set(actor_input.asset.get())
         actor_ref_input.actor.set(actor_input.actor.get())
 
+    def _fill_row_style(self, style, item, row):
+        if not item.enabled.get():
+            style['foreground-color'] = (80, 80, 80)
+            style['Bank_foreground-color'] = (80, 80, 80)
+
 
 class SetActorInput(AssetActorInput):
     actors = flow.Child(SetRefActors)

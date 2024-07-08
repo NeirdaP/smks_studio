@@ -20,6 +20,8 @@ class BakeChoices(SmksMultiChoice):
         choices = set()
         for i in self._task.inputs.mapped_items():
             if isinstance(i, AssetActorInput):
+                if not i.enabled.get():
+                    continue
                 actor_type = i.actor.get_actor_type()
                 if actor_type is MayaAnimActor or actor_type is MayaSetActor:
                     choices.update([i.namespace.get()])
