@@ -1145,7 +1145,7 @@ class SingleRunningJobs(Jobs):
         self.running_job.set(None)
 
     def wait_current_job(self, timeout=-1, raise_error=False):
-        current_job = self.running_job.get()
+        current_job = self.last_job()
         if current_job:
             current_job.wait(timeout=timeout, raise_error=raise_error)
 

@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import logging
 
 from kabaret import flow
 
@@ -22,7 +23,6 @@ class ImportFacial(SmksAction):
     _scene = flow.Parent(2)
 
     def run(self, button):
-        import logging
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.asset.facial import MayaFacialWork
@@ -106,6 +106,10 @@ class MayaRigWork(MayaWork):
         maya_utils.add_objects_to_set(meshes, bake_output_set_name,
                                       worker.message)
 
+        # Actorize and add gpu set output for default gpu actor
+        controllers, meshes = self.actorize_meshes(meshes, worker)
+        maya_utils.cmds.sets([controllers[-1]], name=self.asset.get_gpu_controller_set_name())
+
     def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         asset = ipt.asset.get()
@@ -130,6 +134,77 @@ class MayaRigWork(MayaWork):
 
     def root_group(self):
         return "rig_root_grp"
+
+    def process_actor_dimension(self, meshes, worker):
+        import maya.cmds as cmds
+        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+
+        dimension = [1, 1, 1]
+        for shape in cmds.ls(meshes, shapes=True, long=True):
+            parent_node = shape[1:].split('|')[0]
+            parent_node = ('|' + parent_node) if parent_node else shape
+            try:
+                dimension = get_node_dimensions(parent_node)
+            except Exception as e:
+                worker.message("Cannot process dimension of %s (%s): %r" % (parent_node, shape, e))
+            else:
+                worker.message("Dimension of {}: {}".format(parent_node, dimension))
+                break
+        return dimension
+
+    def actorize_meshes(self, meshes, worker):
+        """
+        Move meshes into main controllers, if main controllers cannot be found, it use
+        rigging.actor.actorize to create them
+        """
+        import maya.cmds as cmds
+
+        from smks_core.rigging.actor import actorize
+        logger = logging.getLogger("kabaret.smks_studio")
+        try:
+            from smks_core.naming_conventions import get_convention
+        except ImportError as e:
+            logger.debug(e)
+            from smks_core.naming import get_convention
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        worker.message("Setup {}".format(meshes))
+
+        world_ctrl = []
+
+        # TODO: Use a projet parameters to define naming convention
+        for ctrl in get_convention("Supamonks").get_core_controllers().values():
+            world_ctrl += cmds.ls(ctrl, l=True)
+        if world_ctrl:
+            for ctrl in world_ctrl:
+                try:
+                    cmds.setAttr("{}.visibility".format(ctrl), 1)
+                except RuntimeError as e:
+                    logger.debug("Failed to change visibility attribute on {}: {}".format(ctrl, e))
+                    
+            parent = world_ctrl[-1]
+            new_meshes = []
+            for mesh in meshes:
+                try:
+                    new_meshes.append(cmds.parent(mesh, parent)[0])
+                except RuntimeError as e:
+                    worker.message(str(e))
+                    new_meshes.append(mesh)
+            utils.lock_transforms(new_meshes)
+        else:
+            meshes_shapes = cmds.listRelatives(meshes, s=True, f=True)
+            dimension = self.process_actor_dimension(meshes_shapes, worker)
+            world_ctrl = actorize(
+                meshes,
+                size=max(dimension[0], dimension[2]),
+                add_anim_grp=False,
+                add_rig_root_grp=True,
+                add_bake_output_set=False,
+                add_fly=True
+            )
+            world_ctrl = [str(ctrl) for ctrl in world_ctrl]
+            new_meshes = cmds.listRelatives(world_ctrl[-1], allDescendents=True, f=True)
+        return world_ctrl, new_meshes
 
     def posing_sets(self):
         return [self.asset.get_posing_output_set_name()]

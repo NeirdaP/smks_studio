@@ -654,7 +654,7 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
     attempt = 0
     while attempt < 3:
         cmds.select(objects, r=True, ne=True)
-        messager("Exporting {}".format(cmds.ls(sl=True)))
+        messager("Exporting {}".format(objects))
         try:
             messager('Export {} scene {}'.format(file_type, file_path))
             cmds.file(
@@ -1349,16 +1349,12 @@ def filter_objects(content, all_descendants=True, object_types=None):
     if not object_types:
         return content
 
-    result = []
-    for obj in content:
-        if not cmds.listRelatives(obj, s=True):
-            continue
-        sub_type = cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0])
-        type = cmds.objectType(obj)
-        if type in object_types or sub_type in object_types:
-            result.append(obj)
+    content = [obj for obj in content if
+               cmds.objectType(obj) == "transform"
+               and cmds.listRelatives(obj, s=True)
+               and cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0]) in object_types]
 
-    return result
+    return content
 
 
 def ensure_group_exists(group_path, messenger=None):
@@ -2331,6 +2327,43 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
     return new_nodes
 
 
+def find_center_position_of_meshes(meshes):
+    """
+    Finds the center position of the bounding box of given meshes
+    :param list[str] meshes: list of meshes
+    :return: center position
+    :rtype: list[float, float, float]
+    """
+    # Get the bounding box values for the first selected object
+    first_object = meshes[0]
+    bbox_min = cmds.getAttr(first_object + ".boundingBoxMin")[0]
+    bbox_max = cmds.getAttr(first_object + ".boundingBoxMax")[0]
+
+    # Initialize the total bounding box min and max values
+    total_bbox_min = list(bbox_min)
+    total_bbox_max = list(bbox_max)
+
+    # Calculate the total bounding box by iterating over all selected objects
+    for obj in meshes[1:]:
+        bbox_min = cmds.getAttr(obj + ".boundingBoxMin")[0]
+        bbox_max = cmds.getAttr(obj + ".boundingBoxMax")[0]
+
+        for i in range(3):
+            total_bbox_min[i] = min(total_bbox_min[i], bbox_min[i])
+            total_bbox_max[i] = max(total_bbox_max[i], bbox_max[i])
+
+    # Calculate the center position based on the total bounding box
+    center_position = [(total_bbox_min[0] + total_bbox_max[0]) / 2.0,
+                       (total_bbox_min[1] + total_bbox_max[1]) / 2.0,
+                       (total_bbox_min[2] + total_bbox_max[2]) / 2.0]
+
+    return center_position
+
+
+def get_object_name_from_path(path):
+    return path.split("|")[-1]
+
+
 def handle_baked_assignations(messager):
     from third_party.smks_core.api.smks_studio import assign_from_baked_assignations
     assign_from_baked_assignations(None)
@@ -3123,6 +3156,52 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
     return filepath
 
 
+def assign_lambert(objects_to_assign, shader_name, color=None):
+    """
+    Assigns a lambert to given objects
+    If the shader does not already exist, creates it
+    :param objects_to_assign: objects to assign the shader to
+    :param shader_name: name of shader
+    :param color: color (optional)
+    :return: shader
+    """
+    shader = shader_name
+    if not cmds.objExists(shader_name):
+        shader = cmds.shadingNode(
+            "lambert",
+            n=shader_name,
+            asShader=True
+        )
+        if color:
+            cmds.setAttr(
+                "{}.color".format(shader),
+                color[0], color[1], color[2],
+                type="double3"
+            )
+    shader_engine = cmds.listConnections("{}.outColor".format(shader))
+    if not shader_engine:
+        shader_engine = cmds.sets(
+            n="{}SG".format(shader_name),
+            em=True, noSurfaceShader=True,
+            renderable=True
+        )
+        cmds.connectAttr(
+            "{}.outColor".format(shader),
+            "{}.surfaceShader".format(shader_engine),
+            force=True
+        )
+    else:
+        shader_engine = shader_engine[0]
+
+    cmds.sets(
+        objects_to_assign,
+        e=True,
+        forceElement=shader_engine
+    )
+
+    return shader_name
+
+
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
@@ -3664,7 +3743,7 @@ def clean_maya_covid():
                 fp.writelines(user_content)
 
 
-def take_snapshot(file_path):
+def take_snapshot(file_path, width=512, height=512):
     frame = int(cmds.currentTime(q=True))
 
     if "." in os.path.basename(file_path):
@@ -3682,7 +3761,7 @@ def take_snapshot(file_path):
         showOrnaments=0,
         offScreen=True,
         framePadding=padding,
-        w=910, h=512,
+        w=width, h=height,
         percent=100,
         compression="png",
         quality=100
@@ -3757,3 +3836,48 @@ def show_only(patterns):
     cmds.showHidden()
     cmds.select(cmds.ls(type="transform"), toggle=True)
     cmds.hide()
+
+
+def dock(widget, width=300, height=650, title=""):
+    """
+    Creates a workspaceControl based on the given object name, that will make the widget dockable
+    The workspaceControl will save it's position and where it's docked automatically.
+    :param QtWidgets.QWidget widget: widget to dock
+    :param int width: initial width of dock window
+    :param int height: initial height of dock window
+    :param str title: dock window title
+    """
+
+    from qtpy import QtWidgets, QtCore
+    import shiboken2
+    from maya import OpenMayaUI as omui
+
+    if not title:
+        title = widget.windowTitle()
+
+    control_name = title + "WorkspaceControl"
+
+    if cmds.workspaceControl(control_name, q=True, exists=True):
+        cmds.workspaceControl(control_name, e=True, close=True)
+        cmds.deleteUI(control_name, control=True)
+
+    dock_control = cmds.workspaceControl(
+        control_name,
+        initialWidth=width,
+        initialHeight=height,
+        label=title
+    )
+
+    control_pointer = omui.MQtUtil.findControl(dock_control)
+    control_widget = shiboken2.wrapInstance(int(control_pointer), QtWidgets.QWidget)
+    control_widget.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+    widget.setParent(control_widget)
+
+    control_widget.layout().addWidget(widget)
+
+    # Set dock window icon
+    dock_window_pointer = omui.MQtUtil.findWindow(control_name)
+    if not dock_window_pointer:
+        return
+    dock_window_widget = shiboken2.wrapInstance(int(dock_window_pointer), QtWidgets.QWidget)
+    dock_window_widget.setWindowIcon(widget.windowIcon())

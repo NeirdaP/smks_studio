@@ -42,7 +42,7 @@ class TaskTypes(flow.values.ChoiceValue):
         from smks_studio.utils.python.string import titlelized
 
         super(TaskTypes, self)._fill_ui(ui)
-        label = self._tasks.name()
+        label = self._add_action.get_label()
         if label.endswith('s'):
             label = label[:-1]
         ui['label'] = titlelized(label) + ' Type'
@@ -50,13 +50,13 @@ class TaskTypes(flow.values.ChoiceValue):
 
 class TaskName(flow.values.Value):
 
-    _tasks = flow.Parent(2)
+    _add_action = flow.Parent()
 
     def _fill_ui(self, ui):
         from smks_studio.utils.python.string import titlelized
 
         super(TaskName, self)._fill_ui(ui)
-        label = self._tasks.name()
+        label = self._add_action.get_label()
         if label.endswith('s'):
             label = label[:-1]
         ui['label'] = titlelized(label) + ' Name'
@@ -79,6 +79,9 @@ class AddTask(SmksAction):
 
     def needs_dialog(self):
         return True
+
+    def get_label(self):
+        return "task"
 
     def get_buttons(self):
         self.message.set("Add a task (separate with spaces to add several tasks):")

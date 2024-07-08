@@ -202,6 +202,9 @@ class AddSet(AddTask):
                                                 "set it to the name of the project if you don't want "
                                                 "to assign it to a specific pack")
 
+    def get_label(self):
+        return "set"
+
     def get_buttons(self):
         self.message.set("Create a new set")
         return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]

@@ -139,6 +139,7 @@ class SetDressTask(SetProductTask):
     TASK_SHORT_TYPE = "SDR"
     ICON = "set"
 
+    asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(SetDressTaskTracker), 1)
 
     with flow.group("Export Stuff"):
