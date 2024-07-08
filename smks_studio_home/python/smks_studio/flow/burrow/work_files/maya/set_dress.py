@@ -1276,7 +1276,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
 
         self.setWindowTitle("Create Asset")
         self.setLayout(QtWidgets.QVBoxLayout())
-        self.add_asset_action = assets.add_task
+        self.add_asset_action = assets.add_asset
 
         self.create_asset_widget = SettingsWidget()
         self.asset_type = self.create_asset_widget.add_combo_box("Type", self.add_asset_action.task_type.choices())
@@ -1489,7 +1489,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
     def make_gpu_actor(self, asset, objects):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        from smks_core.rigging.actor import actorize
+        from third_party.smks_core.api.smks_studio import actorize
 
         rig_task = asset.get_task_of_type(RigTask, create=True)
         gpu_actor = rig_task.get_product_of_type(MayaGPUActor, create=True)
