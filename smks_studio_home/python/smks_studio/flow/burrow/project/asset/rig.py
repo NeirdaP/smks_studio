@@ -402,14 +402,9 @@ class MayaLayoutActor(MayaActor):
         rigging.actor.actorize to create them
         """
         import maya.cmds as cmds
-
-        from third_party.smks_core.api.smks_studio import actorize
-        try:
-            from smks_core.api.smks_studio import get_convention
-        except ImportError as e:
-            print(e)
-            from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from third_party.smks_core.api.smks_studio import actorize
+        from third_party.smks_core.api.smks_studio import get_convention
 
         worker.message("Setup {}".format(meshes))
 
@@ -577,12 +572,6 @@ class MayaGPUActor(MayaActor):
     def actorize_cache(self, source_path, cache_node, worker):
         import maya.cmds as cmds
 
-        from third_party.smks_core.api.smks_studio import actorize
-        try:
-            from smks_core.api.smks_studio import get_convention
-        except ImportError as e:
-            print(e)
-            from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
         gpu_controller_set = utils.find_backward_compatible_set(self.get_asset().get_gpu_controller_set_name())
@@ -591,12 +580,6 @@ class MayaGPUActor(MayaActor):
             object_types=["nurbsCurve"],
             all_descendants=False
         )
-
-        # if not world_ctrl:
-        #     worker.warning("Cannot find controllers from {}".format(gpu_controller_set))
-        #     # TODO: Use a projet parameters to define naming convention
-        #     for ctrl in get_convention("Supamonks").get_core_controllers().values():
-        #         world_ctrl += cmds.ls(ctrl, l=True)
 
         if world_ctrl:
             worker.message("Use controllers {}".format(world_ctrl[0]))

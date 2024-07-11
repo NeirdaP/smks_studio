@@ -136,7 +136,7 @@ class MayaRigWork(MayaWork):
 
     def process_actor_dimension(self, meshes, worker):
         import maya.cmds as cmds
-        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+        from smks_core.api.smks_studio import get_node_dimensions
 
         dimension = [1, 1, 1]
         for shape in cmds.ls(meshes, shapes=True, long=True):
@@ -157,15 +157,10 @@ class MayaRigWork(MayaWork):
         rigging.actor.actorize to create them
         """
         import maya.cmds as cmds
-
-        from smks_core.api.smks_studio import actorize
-        logger = logging.getLogger("kabaret.smks_studio")
-        try:
-            from smks_core.naming_conventions import get_convention
-        except ImportError as e:
-            logger.debug(e)
-            from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_core.api.smks_studio import actorize
+        from smks_core.api.smks_studio import get_convention
+        logger = logging.getLogger("kabaret.smks_studio")
 
         worker.message("Setup {}".format(meshes))
 

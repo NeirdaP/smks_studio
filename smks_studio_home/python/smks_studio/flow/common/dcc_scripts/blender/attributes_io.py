@@ -3,7 +3,7 @@ import json
 import os
 import re
 
-from smks_core.utils.python import json_tools
+from smks_core.api.smks_studio import write_json_file
 
 from smks_studio.flow.common.dcc_scripts.blender import utils
 
@@ -283,4 +283,4 @@ def export_blender_attributes(json_filepath):
             prop_data["visibility"] = get_visibility_keyframes(obj)
 
         data[obj.name] = [prop_data]
-    json_tools.write_file(data, json_filepath)
+    write_json_file(data, json_filepath)
