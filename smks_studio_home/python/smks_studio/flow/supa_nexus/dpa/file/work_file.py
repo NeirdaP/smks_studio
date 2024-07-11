@@ -893,7 +893,9 @@ class Works(SmksMap, FolderMixin):
         row['Last saved'] = self.format_date(item.file.last_modification.get())
 
         last_validation = "None"
-        valid_versions = item.file.get_valid_versions()
+        valid_versions = None
+        if item.file.is_versioned():
+            valid_versions = item.file.get_valid_versions()
         if valid_versions:
             last_version = valid_versions[-1]
 
