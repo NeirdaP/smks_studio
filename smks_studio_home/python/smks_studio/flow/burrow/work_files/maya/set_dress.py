@@ -1165,8 +1165,8 @@ class AssetsSection(QtWidgets.QWidget):
             position(list[float, float, float]): new position of the asset
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
-        from smks_core.rigging.elements import RigElements
+        from smks_core.api.smks_studio import DEFAULT_NAMING_CONVENTION
+        from smks_core.api.smks_studio import RigElements
 
         # Set asset position
         naming_convention = DEFAULT_NAMING_CONVENTION
@@ -1444,7 +1444,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
 
     def make_anim_actor(self, asset, objects):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.rigging.actor import actorize
+        from smks_core.api.smks_studio import actorize
         meshes = utils.filter_objects(objects, object_types=["mesh"])
         meshes_shapes = utils.cmds.listRelatives(meshes, s=True, f=True)
         dimensions = self.get_dimensions(meshes_shapes)

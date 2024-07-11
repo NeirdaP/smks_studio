@@ -42,7 +42,6 @@ class ImportFacial(SmksAction):
             utils.add_reference(facial_work.get_direct_read_path(), 'facial')
 
 
-
 class MayaRigContext(MayaWorkContext):
 
     with flow.group("Inputs"):
@@ -159,7 +158,7 @@ class MayaRigWork(MayaWork):
         """
         import maya.cmds as cmds
 
-        from smks_core.rigging.actor import actorize
+        from smks_core.api.smks_studio import actorize
         logger = logging.getLogger("kabaret.smks_studio")
         try:
             from smks_core.naming_conventions import get_convention
