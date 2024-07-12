@@ -1636,66 +1636,66 @@ def merge_alembic(alembic_path, merge_list, worker=None):
     # Check for the alembics shapes, if they have no connections in the .inMesh,
     # connect there .outMesh directly to the source object
 
-    for obj, relation in relation_dict.items():
-        if not relation.get("source") or not cmds.objectType(relation.get("source")) == "mesh":
-            continue
-
-        if relation.get("source") and not cmds.listConnections("{}.inMesh".format(relation["source"])):
-            if not relation.get("destination"):
-                continue
-
-            source = relation["source"]
-            destination = relation["destination"]
-
-            source_shape_name = source
-            destination_shape_name = destination
-
-            if not cmds.ls(source_shape_name, v=True):
-                get_logger().debug("SKIP {}, as it is not visible".format(source_shape_name))
-                continue
-
-            source_sel_list = om.MSelectionList()
-            om.MGlobal.getSelectionListByName(source_shape_name, source_sel_list)
-            source_dag_path = om.MDagPath()
-            source_mobject = om.MObject()
-            source_sel_list.getDagPath(0, source_dag_path, source_mobject)
-            source_mesh_node = source_dag_path.node()
-            source_mesh_fn = om.MFnMesh(source_mesh_node)
-            source_points_array = om.MPointArray()
-            source_normal_array = om.MFloatVectorArray()
-            source_mesh_fn.getPoints(source_points_array, om.MSpace.kObject)
-            source_mesh_fn.getNormals(source_normal_array, om.MSpace.kObject)
-
-            destination_sel_list = om.MSelectionList()
-            om.MGlobal.getSelectionListByName(destination_shape_name, destination_sel_list)
-            destination_dag_path = om.MDagPath()
-            destination_mobject = om.MObject()
-            destination_sel_list.getDagPath(0, destination_dag_path, destination_mobject)
-            destination_mesh_node = destination_dag_path.node()
-            try:
-                destination_mesh_fn = om.MFnMesh(destination_mesh_node)
-            except Exception as e:
-                worker.warning("WARNING: No geometry found for {}: {}".format(obj, e))
-                continue
-
-            destination_points_array = om.MPointArray()
-            destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
-            if source_points_array.length() != destination_points_array.length():
-                worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
-                               "You may find unexpected results for this mesh".format(obj))
-                continue
-            try:
-                destination_mesh_fn.setPoints(source_points_array, om.MSpace.kObject)
-            except RuntimeError as e:
-                worker.log_error("Error occurred with {} when copying vertices: {}".format(obj, e))
-            else:
-                get_logger().debug("Successfully copied vertices of '{}'".format(obj))
-            try:
-                destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
-            except RuntimeError as e:
-                worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
-            # else:
-            #     get_logger().debug("Successfully copied normals of '{}'".format(obj))
+    # for obj, relation in relation_dict.items():
+    #     if not relation.get("source") or not cmds.objectType(relation.get("source")) == "mesh":
+    #         continue
+    #
+    #     if relation.get("source") and not cmds.listConnections("{}.inMesh".format(relation["source"])):
+    #         if not relation.get("destination"):
+    #             continue
+    #
+    #         source = relation["source"]
+    #         destination = relation["destination"]
+    #
+    #         source_shape_name = source
+    #         destination_shape_name = destination
+    #
+    #         if not cmds.ls(source_shape_name, v=True):
+    #             get_logger().debug("SKIP {}, as it is not visible".format(source_shape_name))
+    #             continue
+    #
+    #         source_sel_list = om.MSelectionList()
+    #         om.MGlobal.getSelectionListByName(source_shape_name, source_sel_list)
+    #         source_dag_path = om.MDagPath()
+    #         source_mobject = om.MObject()
+    #         source_sel_list.getDagPath(0, source_dag_path, source_mobject)
+    #         source_mesh_node = source_dag_path.node()
+    #         source_mesh_fn = om.MFnMesh(source_mesh_node)
+    #         source_points_array = om.MPointArray()
+    #         source_normal_array = om.MFloatVectorArray()
+    #         source_mesh_fn.getPoints(source_points_array, om.MSpace.kObject)
+    #         source_mesh_fn.getNormals(source_normal_array, om.MSpace.kObject)
+    #
+    #         destination_sel_list = om.MSelectionList()
+    #         om.MGlobal.getSelectionListByName(destination_shape_name, destination_sel_list)
+    #         destination_dag_path = om.MDagPath()
+    #         destination_mobject = om.MObject()
+    #         destination_sel_list.getDagPath(0, destination_dag_path, destination_mobject)
+    #         destination_mesh_node = destination_dag_path.node()
+    #         try:
+    #             destination_mesh_fn = om.MFnMesh(destination_mesh_node)
+    #         except Exception as e:
+    #             worker.warning("WARNING: No geometry found for {}: {}".format(obj, e))
+    #             continue
+    #
+    #         destination_points_array = om.MPointArray()
+    #         destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
+    #         if source_points_array.length() != destination_points_array.length():
+    #             worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
+    #                            "You may find unexpected results for this mesh".format(obj))
+    #             continue
+    #         try:
+    #             destination_mesh_fn.setPoints(source_points_array, om.MSpace.kObject)
+    #         except RuntimeError as e:
+    #             worker.log_error("Error occurred with {} when copying vertices: {}".format(obj, e))
+    #         else:
+    #             get_logger().debug("Successfully copied vertices of '{}'".format(obj))
+    #         try:
+    #             destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
+    #         except RuntimeError as e:
+    #             worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
+    #         # else:
+    #         #     get_logger().debug("Successfully copied normals of '{}'".format(obj))
 
     # Get all transforms data
     for transform in transforms:
