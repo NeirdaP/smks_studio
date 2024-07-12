@@ -1575,7 +1575,7 @@ def merge_alembic(alembic_path, merge_list, worker=None):
     import maya.mel as mel
     import maya.OpenMaya as om
     if not worker:
-        worker = worker or print_message
+        worker = print_message
     temp_group_name = "alembic_import_tmp"
     temp_node = "temp_alembic_node"
     temp_node = cmds.createNode("addDoubleLinear", n=temp_node)
@@ -1607,7 +1607,9 @@ def merge_alembic(alembic_path, merge_list, worker=None):
 
     # Then we import the alembic
     alembic_node = mel.eval(cmd)
-    alembic_content = cmds.listRelatives(temp_group_name, ad=True, f=True)
+    alembic_content = cmds.listRelatives(temp_group_name, ad=True, f=True) or []
+    if not alembic_content:
+        worker.warning("Warning: Alembic '{}' is empty".format(alembic_path))
     transforms = [obj for obj in alembic_content if cmds.objectType(obj) == "transform"]
 
     # We add the imported stuff as the source in the relation dict
