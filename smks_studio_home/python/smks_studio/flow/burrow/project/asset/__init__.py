@@ -1436,11 +1436,11 @@ class Assets(Tasks):
         logger = logging.getLogger("kabaret.smks_studio.project")
         logger.info("Creation new asset\nprogress:70")
         # init new test asset
-        self.add_task.task_type.set(PropTask.TYPENAME)
-        self.add_task.task_name.set("zzAssetDev")
-        self.add_task.role.set("primary")
-        self.add_task.connect_to_prod_tracker.set(False)
-        self.add_task.run(self.add_task.OK)
+        self.add_asset.task_type.set(PropTask.TYPENAME)
+        self.add_asset.task_name.set("zzAssetDev")
+        self.add_asset.role.set("primary")
+        self.add_asset.connect_to_prod_tracker.set(False)
+        self.add_asset.run(self.add_asset.OK)
         # add tasks to the new asset
         asset = self.get_mapped("zzAssetDev")
         asset.unit_test()
