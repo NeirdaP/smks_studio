@@ -105,10 +105,6 @@ class MayaRigWork(MayaWork):
         maya_utils.add_objects_to_set(meshes, bake_output_set_name,
                                       worker.message)
 
-        # Actorize and add gpu set output for default gpu actor
-        controllers, meshes = self.actorize_meshes(meshes, worker)
-        maya_utils.cmds.sets([controllers[-1]], name=self.asset.get_gpu_controller_set_name())
-
     def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         asset = ipt.asset.get()
