@@ -12,6 +12,7 @@ from kabaret import flow
 from kabaret.app.session import KabaretSession
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow.actors import SmksFlow
+from kabaret.app.actors.flow.actor import ProjectRegistryValueStore
 from smks_kabaret.flow.cluster import ClusterWithCredentials
 from smks_studio.utils.file import copy_folder
 from .. import Dispatcher
@@ -824,6 +825,23 @@ class Deadline(Dispatcher):
         return jobs_id
 
 
+class DeadlineWorkerFlow(SmksFlow):
+    def __init__(self, session, **kwargs):
+        super(DeadlineWorkerFlow, self).__init__(session, **kwargs)
+        self.actor_name = Flow.__name__
+        self._session._register_actor(self)
+        self.users_root = None
+
+    def on_session_connected(self):
+        cluster = self.session().get_actor('Cluster')
+        db = cluster.get_db()
+        cluster_name = cluster.get_cluster_name()
+        self._project_list_value_store = ProjectRegistryValueStore(
+            db, cluster_name
+        )
+        self.touch_unsubscribe = None
+
+
 class DeadlineWorkerSession(KabaretSession):
 
     """
@@ -840,7 +858,7 @@ class DeadlineWorkerSession(KabaretSession):
 
     def _create_actors(self):
         super()._create_actors()
-        SmksFlow(self)
+        DeadlineWorkerFlow(self)
         ClusterWithCredentials(self)
 
     def _on_cluster_connected(self):
@@ -869,4 +887,4 @@ class DeadlineWorkerSession(KabaretSession):
             traceback.print_exc()
             plugin.LogInfo('----------------------------------------------------')
             plugin.LogInfo('logging error in client action: %s' % err)
-        return None
+        return
