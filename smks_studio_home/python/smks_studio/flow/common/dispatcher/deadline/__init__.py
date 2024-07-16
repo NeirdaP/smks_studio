@@ -9,7 +9,10 @@ import time
 
 from kabaret import flow
 
+from kabaret.app.session import KabaretSession
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.actors import SmksFlow
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 from smks_studio.utils.file import copy_folder
 from .. import Dispatcher
 
@@ -819,3 +822,51 @@ class Deadline(Dispatcher):
 
         messager("Submitted\nprogress:100")
         return jobs_id
+
+
+class DeadlineWorkerSession(KabaretSession):
+
+    """
+    Used by the DeadlinePlugins in the GlobalJobPreload.py script
+    """
+    def __init__(self, plugin):
+
+        super(DeadlineWorkerSession, self).__init__('KabaretDeadline')
+        cluster_args = ["BDD_redis.supamonks.lan", "6379", "SMKS", "0", "", "Lividly=Shimmy9=Skincare"]
+
+        self.cmds.Cluster.smksconnect(*cluster_args)
+        self.env_oid = ""
+        self.env = None
+
+    def _create_actors(self):
+        super()._create_actors()
+        SmksFlow(self)
+        ClusterWithCredentials(self)
+
+    def _on_cluster_connected(self):
+        self.get_actor('Flow').on_session_connected()
+
+    def get_env(self, plugin):
+        self.env_oid = plugin.GetPluginInfoEntryWithDefault("EnvOID", "") \
+                       or "/QUIC/environments/environments/Maya/environments/Lighting"
+        env = self.get_actor('Flow').get_object(self.env_oid)
+        return env
+
+    def get_executable(self, plugin):
+        # execute the script
+        self.env_oid = plugin.GetPluginInfoEntryWithDefault("EnvOID", "") \
+                       or "/QUIC/environments/environments/Maya/environments/Lighting"
+        self.env = self.get_actor('Flow').get_object(self.env_oid)
+
+        try:
+            executable = self.env.get_editor()
+            return executable
+        except Exception as err:
+            import time
+            import traceback
+
+            plugin.LogInfo('----------- CLIENT ACTION ERROR TRACE --------------')
+            traceback.print_exc()
+            plugin.LogInfo('----------------------------------------------------')
+            plugin.LogInfo('logging error in client action: %s' % err)
+        return None
