@@ -256,7 +256,11 @@ class WorkingProjects(flow.Map):
 
     def set_projects(self, projects):
         for project in projects:
-            self.add_project(project)
+            try:
+                self.add_project(project)
+            except ValueError:
+                # Project is already mapped
+                continue
         current = self.mapped_names()
         for name in current:
             if name not in projects:
