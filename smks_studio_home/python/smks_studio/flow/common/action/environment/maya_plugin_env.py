@@ -566,7 +566,8 @@ class BifrostEnvironment(PluginEnvironment):
                 if ";" in value:
                     new_value = []
                     for v in value.split(";"):
-                        if "bifrost" not in v.lower():
+                        # Keep non bifrost related paths, and also keep any biomes path
+                        if "bifrost" not in v.lower() or "biomes" in v.lower():
                             new_value.append(v)
                     os.environ[key] = ";".join(new_value)
                 else:
