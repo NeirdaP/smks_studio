@@ -273,7 +273,7 @@ class MayaAssActor(MayaActor):
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, "Exporting Ass")
 
-        objects = utils.filter_set_content(self._asset.get_bake_output_set_name())
+        objects = utils.filter_set_content(self._asset.get_render_actor_set_name())
         objects = utils.ls(objects, visible=True)
 
         utils.delete_others(objects)
