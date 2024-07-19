@@ -462,16 +462,16 @@ class ArnoldEnvironment(PluginEnvironment):
             if 'arnold' in value.lower():
                 if ';' in value:
                     new_value = []
-                    for v in value.split(';'):
-                        if 'arnold' in v.lower() and os.path.isdir(v):
-                            arnold_path = v
+                    for path in value.split(';'):
+                        if 'arnold' in path.lower() and "bifrost" not in path.lower() and os.path.isdir(path):
+                            arnold_path = path
                         else:
-                            new_value.append(v)
+                            new_value.append(path)
                     os.environ[key] = ';'.join(new_value)
                 else:
                     del os.environ[key]
 
-        sys.path = [p for p in sys.path if 'arnold' not in p.lower()]
+        sys.path = [p for p in sys.path if 'arnold' not in p.lower() and "bifrost" not in p.lower()]
 
         if arnold_path:
             self.old_path.set(arnold_path + ".old")
@@ -488,9 +488,10 @@ class ArnoldEnvironment(PluginEnvironment):
         self.add_environment_path("MAYA_PXR_PLUGINPATH_NAME", get_arnold_path("usd"))
         self.add_environment_path("MAYA_PRESET_PATH", get_arnold_path("preset"))
         self.add_environment_path("MAYA_PLUG_IN_RESOURCE_PATH", get_arnold_path("resources"))
+        self.add_environment_path("ARNOLD_PLUGIN_PATH", get_arnold_path("shaders"))
+        self.add_environment_path("ARNOLD_PLUGIN_PATH", get_arnold_path("procedurals"))
 
         os.environ["MAYA_CUSTOM_TEMPLATE_PATH"] = get_arnold_path("scripts/mtoa/ui/templates")
-        os.environ["ARNOLD_PLUGIN_PATH"] = get_arnold_path("shaders") + ';' + get_arnold_path("procedurals")
         os.environ["MTOA_PATH"] = get_arnold_path("")
 
         sys.path.append(get_arnold_path("scripts"))
