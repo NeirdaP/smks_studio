@@ -423,6 +423,7 @@ class BaseMayaAnimWork(MayaWork):
         from smks_studio.flow.common.dcc_scripts.maya import utils
     
     def initialize(self, force=False, **kwargs):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from qt_utils.message_box import show_confirm_dialogue
         from qtpy import QtWidgets
