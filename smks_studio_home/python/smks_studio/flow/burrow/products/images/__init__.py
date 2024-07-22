@@ -561,7 +561,7 @@ class SendToProdTracker(ProdTrackerAction):
             )
             parameters["supa_burnin"] = burnin
             resolution = parameters["resolution"]
-            parameters["resolution"] = (resolution[0]+extra_w, resolution[1]+extra_h)
+            parameters["resolution"] = (int(resolution[0])+int(extra_w), int(resolution[1])+int(extra_h))
 
         parameters["duration"] = duration
         parameters["input_color"] = input_color
