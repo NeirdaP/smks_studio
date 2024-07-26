@@ -74,6 +74,7 @@ def repair_texture_path(path, low=False, environ=None):
             new_path = REPATH_REGEX.sub('.VALID/{}/'.format(TexturesFolder.HIGH_DIR), new_path)
     return new_path
 
+
 def retrieve_shader(asset):
     """
     Search for shading task in the current asset and check if MayaDisplayShader output is available.
@@ -99,18 +100,38 @@ def retrieve_shader(asset):
     if not os.path.exists(file_path):
         return
 
+    list_shader = cmds.ls(type="shadingEngine")
+    for shading_engine in list_shader:
+        shader = cmds.listConnections(shading_engine + ".surfaceShader", source=True)
+
+        if not shader:
+            logger.warning("No MayaDisplayShader product found in shading task")
+            continue
+        if not cmds.attributeQuery("shader_assignation", node=shader[0], exists=True):
+            continue
+
+        cmds.delete(shader[0])
+
     logger.debug("Importing {}".format(file_path))
     utils.import_file(file_path, namespace='MayaDisplayShader')
 
     list_shader = cmds.ls(type="shadingEngine")
 
     for shading_engine in list_shader:
+        connections = cmds.listConnections(shading_engine, source=True, plugs=True, connections=True)
+        connections_dict = {}
+        for i in range(len(connections)):
+            if i % 2 != 0:
+                continue
+            source_object = connections[i+1].split(".")[0]
+            connections_dict[source_object] = {"source": {connections[i+1]}, "destination": {connections[i]}}
         shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
 
         if not shader:
             logger.warning("No MayaDisplayShader product found in shading task")
             continue
-        if not cmds.attributeQuery("shader_assignation", node=shader[0], exists=True):
+        if (not cmds.attributeQuery("shader_assignation", node=shader[0], exists=True) or
+                not cmds.getAttr("{}.shader_assignation".format(shader[0]))):
             continue
 
         assignation = cmds.getAttr(shader[0]+".shader_assignation")
@@ -123,7 +144,15 @@ def retrieve_shader(asset):
             for shape in shapes:
                 if shape.split(":")[0] not in casting:  # exclude shapes from casting
                     relative = cmds.listRelatives(shape, parent=True, fullPath=True)
+                    transform_shapes = cmds.listRelatives(relative, s=True)
+                    for transform_shape in transform_shapes:
+                        if transform_shape in connections_dict.keys():
+                            connection = connections_dict[transform_shape]
+                            cmds.disconnectAttr(connection["source"], connection["destination"])
                     cmds.sets(relative, e=True, forceElement=shading_engine)
+
+    import maya.mel as mel
+    mel.eval("MLdeleteUnused;")
 
 
 class BlenderActor(BlenderProduct):
