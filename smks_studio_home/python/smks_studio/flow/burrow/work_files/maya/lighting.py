@@ -523,8 +523,9 @@ class MayaConfoRenderWork(MayaWork):
                 maya_utils.filter_objects(
                     objs,
                     object_types=["mesh"],
-                    all_descendants=False
+                    all_descendants=False,
                 ),
+                force_copy_vertices=product.force_copy_vertices.get(),
                 worker=worker
             )
 
