@@ -35,6 +35,8 @@ class SanityCheckModel:
 
         :param str path_file: The absolute path to json source file
         """
+        sanity_check_activations = self.work.get_task().root().project().get_project_sanity_check_settings() or {}
+
         with open(path_file, 'r') as fd:
             content = fd.read()
         try:
@@ -64,7 +66,8 @@ class SanityCheckModel:
                                                       item["description"],
                                                       item["set_name"],
                                                       item["mandatory"],
-                                                      item["initial_state"])
+                                                      sanity_check_activations.get(item["name"]).get("checked") \
+                                                      if sanity_check_activations.get(item["name"]) else item["initial_state"])
 
                 self.add_sanity_check_by_category(sanity_check, item["category"])
 
