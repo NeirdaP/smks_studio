@@ -561,7 +561,7 @@ class NukeWork(Work):
         image_settings = self.get_image_settings()
         root = nuke.root()
 
-        project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
+        project_format = '%s %s project_format' % (str(image_settings.get("width")), str(image_settings.get("height")))
         nuke.addFormat(project_format)
         root["format"].setValue("project_format")
         root["fps"].setValue(25)
