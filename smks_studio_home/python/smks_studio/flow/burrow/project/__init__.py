@@ -103,6 +103,10 @@ class ActivateSanityChecks(SmksAction):
         self.original_sanity_check_data = original_sanity_check_json.get("sanity_checks")
         self.original_categories = original_sanity_check_json.get("category")
 
+        # Need to maintain all tasks on projects here
+        self.task_list = ["Mod", "Shading", "Rig", "Facial", "Texturing"]
+        self.current_task = self.task_list[0]
+
     def needs_dialog(self):
         return False
     
@@ -112,33 +116,37 @@ class ActivateSanityChecks(SmksAction):
         # Populate dict from original sanity_check.json the first time
         if not self.sanity_check_data:
             self.sanity_check_data = {}
-            for sanity_check in self.original_sanity_check_data:
-                if sanity_check.get("name") not in self.sanity_check_data:
-                    vals = {"checked": sanity_check.get("initial_state"), 
-                            "category": sanity_check.get("category"),
-                            "children": []}
-                    self.sanity_check_data[sanity_check.get("name")] = vals
-                else:
-                    self.sanity_check_data[sanity_check.get("name")]["checked"] = sanity_check.get("initial_state")
-                    self.sanity_check_data[sanity_check.get("name")]["category"] = sanity_check.get("category")
+            for task in self.task_list:
+                self.sanity_check_data[task] = {}
 
-                if sanity_check.get("parent"):
-                    if sanity_check.get("parent") in self.sanity_check_data:
-                        self.sanity_check_data[sanity_check.get("parent")]["children"].append(sanity_check.get("name"))
+                for sanity_check in self.original_sanity_check_data:
+                    if sanity_check.get("name") not in self.sanity_check_data[task]:
+                        vals = {"checked": sanity_check.get("initial_state"), 
+                                "category": sanity_check.get("category"),
+                                "children": []}
+                        self.sanity_check_data[task][sanity_check.get("name")] = vals
                     else:
-                        self.sanity_check_data[sanity_check.get("parent")] = {"children": [sanity_check.get("name")]}
+                        self.sanity_check_data[task][sanity_check.get("name")]["checked"] = sanity_check.get("initial_state")
+                        self.sanity_check_data[task][sanity_check.get("name")]["category"] = sanity_check.get("category")
+
+                    if sanity_check.get("parent"):
+                        if sanity_check.get("parent") in self.sanity_check_data[task]:
+                            self.sanity_check_data[task][sanity_check.get("parent")]["children"].append(sanity_check.get("name"))
+                        else:
+                            self.sanity_check_data[task][sanity_check.get("parent")] = {"children": [sanity_check.get("name")]}
 
 
-    def update_check_state(self, check_label, check_state):
+    def update_check_state(self, check_label, check_state, recurse=True):
         # Recursively update checkbox widget and its children to the given state
         # Store the state changes in the sanity check settings dict
 
         widget = self.sanity_check_name_to_widget.get(check_label)
         widget.setChecked(check_state)
-        self.sanity_check_data[check_label]["checked"] = check_state
+        self.sanity_check_data[self.current_task][check_label]["checked"] = check_state
 
-        for child in self.sanity_check_data[check_label]["children"]:
-            self.update_check_state(child, check_state)
+        if recurse:
+            for child in self.sanity_check_data[self.current_task][check_label]["children"]:
+                self.update_check_state(child, check_state)
 
         self.project.set_project_sanity_check_settings(self.sanity_check_data)
 
@@ -151,9 +159,17 @@ class ActivateSanityChecks(SmksAction):
                 if sc.get("name") == sanity_check:
                     initial_state = sc["initial_state"]
             widget.setChecked(initial_state)
-            self.sanity_check_data[sanity_check]["checked"] = initial_state
+            self.sanity_check_data[self.current_task][sanity_check]["checked"] = initial_state
 
         self.project.set_project_sanity_check_settings(self.sanity_check_data)
+
+    def update_check_states_for_task(self, text):
+        # Callback from changing task in combobox, update checkstates of all sanity checks
+        self.current_task = text
+        for sanity_check, widget in self.sanity_check_name_to_widget.items():
+            widget.recurse = False  # A bit hacky, forces this to just be a UI update and not recursively update children
+            widget.setChecked(self.sanity_check_data[self.current_task][sanity_check]["checked"])
+            widget.recurse = True
 
     def build_dialog(self):
         self.dialog = QtWidgets.QDialog(self.root().session().main_window_manager.main_window)
@@ -176,11 +192,19 @@ class ActivateSanityChecks(SmksAction):
         title = QtWidgets.QLabel("Sanity Check Activations {}".format(self.project.name()))
         title.setStyleSheet("font-size: 18px")
         main_layout.addWidget(title, 0, 0)
+
+        task_combo_box = QtWidgets.QComboBox()
+        for task in self.task_list:
+            task_combo_box.addItem(task)
+        task_combo_box.setCurrentIndex(self.task_list.index(self.current_task))
+        task_combo_box.currentTextChanged.connect(self.update_check_states_for_task)
+        main_layout.addWidget(task_combo_box, 0, 1)
+
         reset_to_json_button = QtWidgets.QPushButton("Reset Defaults")
         reset_to_json_button.clicked.connect(self.reset_defaults)
-        main_layout.addWidget(reset_to_json_button, 0, 1)
+        main_layout.addWidget(reset_to_json_button, 0, 2)
 
-        for sc, data in self.sanity_check_data.items():
+        for sc, data in self.sanity_check_data[self.current_task].items():
             check = SanityCheckBoxWidget(sc, data, self)
             self.sanity_check_name_to_widget[sc] = check
             categories_to_layouts[data.get("category")][1].addWidget(check)
@@ -203,11 +227,12 @@ class SanityCheckBoxWidget(QtWidgets.QCheckBox):
         super().__init__(label)
         self.label = label
         self.dialog = dialog
+        self.recurse = True
         self.setChecked(data.get("checked"))
         self.stateChanged.connect(self.update_check_state)
 
     def update_check_state(self):
-        self.dialog.update_check_state(self.label, self.isChecked())
+        self.dialog.update_check_state(self.label, self.isChecked(), self.recurse)
 
 
 class BurrowProject(SmksProject):

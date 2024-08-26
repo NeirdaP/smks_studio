@@ -35,7 +35,12 @@ class SanityCheckModel:
 
         :param str path_file: The absolute path to json source file
         """
-        sanity_check_activations = self.work.get_task().root().project().get_project_sanity_check_settings() or {}
+        try:
+            sanity_check_activations = self.work.get_task().root().project(). \
+                get_project_sanity_check_settings().get(self.work.get_task().name()) or {}
+        except Exception as e:
+            print("Error loading sanity check activations: {}".format(e))
+            sanity_check_activations = {}
 
         with open(path_file, 'r') as fd:
             content = fd.read()
