@@ -104,7 +104,7 @@ class ActivateSanityChecks(SmksAction):
         self.original_categories = original_sanity_check_json.get("category")
 
         # Need to maintain all tasks on projects here
-        self.task_list = ["Mod", "Shading", "Rig", "Facial", "Texturing"]
+        self.task_list = ["Mod", "Shading", "Rig", "Facial"]
         self.current_task = self.task_list[0]
 
     def needs_dialog(self):
@@ -123,11 +123,13 @@ class ActivateSanityChecks(SmksAction):
                     if sanity_check.get("name") not in self.sanity_check_data[task]:
                         vals = {"checked": sanity_check.get("initial_state"), 
                                 "category": sanity_check.get("category"),
+                                "tasks": sanity_check.get("tasks"),
                                 "children": []}
                         self.sanity_check_data[task][sanity_check.get("name")] = vals
                     else:
                         self.sanity_check_data[task][sanity_check.get("name")]["checked"] = sanity_check.get("initial_state")
                         self.sanity_check_data[task][sanity_check.get("name")]["category"] = sanity_check.get("category")
+                        self.sanity_check_data[task][sanity_check.get("name")]["tasks"] = sanity_check.get("tasks")
 
                     if sanity_check.get("parent"):
                         if sanity_check.get("parent") in self.sanity_check_data[task]:
@@ -168,7 +170,10 @@ class ActivateSanityChecks(SmksAction):
         self.current_task = text
         for sanity_check, widget in self.sanity_check_name_to_widget.items():
             widget.recurse = False  # A bit hacky, forces this to just be a UI update and not recursively update children
+            widget.show()
             widget.setChecked(self.sanity_check_data[self.current_task][sanity_check]["checked"])
+            if self.current_task not in self.sanity_check_data[self.current_task][sanity_check]["tasks"]:
+                widget.hide()
             widget.recurse = True
 
     def build_dialog(self):
@@ -206,6 +211,8 @@ class ActivateSanityChecks(SmksAction):
 
         for sc, data in self.sanity_check_data[self.current_task].items():
             check = SanityCheckBoxWidget(sc, data, self)
+            if self.current_task not in data["tasks"]:
+                check.hide()
             self.sanity_check_name_to_widget[sc] = check
             categories_to_layouts[data.get("category")][1].addWidget(check)
 
@@ -233,6 +240,10 @@ class SanityCheckBoxWidget(QtWidgets.QCheckBox):
 
     def update_check_state(self):
         self.dialog.update_check_state(self.label, self.isChecked(), self.recurse)
+
+    #def disable(self):
+    #    self.setEnabled(False)
+
 
 
 class BurrowProject(SmksProject):
