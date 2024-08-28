@@ -91,8 +91,8 @@ class ActivateSanityChecks(SmksAction):
         self.sanity_check_data = {}
         self.sanity_check_name_to_widget = {}
 
-        path_file = resources.get("json", "sanity_check")
-        with open(path_file, 'r') as fd:
+        sanity_check_json = resources.get("json", "sanity_check")
+        with open(sanity_check_json, 'r') as fd:
             content = fd.read()
         try:
             original_sanity_check_json = json.loads(content)
@@ -140,8 +140,6 @@ class ActivateSanityChecks(SmksAction):
 
     def update_check_state(self, check_label, check_state, recurse=True):
         # Recursively update checkbox widget and its children to the given state
-        # Store the state changes in the sanity check settings dict
-
         widget = self.sanity_check_name_to_widget.get(check_label)
         widget.setChecked(check_state)
         self.sanity_check_data[self.current_task][check_label]["checked"] = check_state
@@ -151,20 +149,7 @@ class ActivateSanityChecks(SmksAction):
                 self.update_check_state(child, check_state)
 
         self.project.set_project_sanity_check_settings(self.sanity_check_data)
-
-    def reset_defaults(self):
-        # Reset sanity check activation settings to those in original sanity_check.json
-
-        for sanity_check, widget in self.sanity_check_name_to_widget.items():
-            initial_state = True
-            for sc in self.original_sanity_check_data:
-                if sc.get("name") == sanity_check:
-                    initial_state = sc["initial_state"]
-            widget.setChecked(initial_state)
-            self.sanity_check_data[self.current_task][sanity_check]["checked"] = initial_state
-
-        self.project.set_project_sanity_check_settings(self.sanity_check_data)
-
+    
     def update_check_states_for_task(self, text):
         # Callback from changing task in combobox, update checkstates of all sanity checks
         self.current_task = text
@@ -175,6 +160,18 @@ class ActivateSanityChecks(SmksAction):
             if self.current_task not in self.sanity_check_data[self.current_task][sanity_check]["tasks"]:
                 widget.hide()
             widget.recurse = True
+
+    def reset_defaults(self):
+        # Reset sanity check activation settings to those in original sanity_check.json
+        for sanity_check, widget in self.sanity_check_name_to_widget.items():
+            initial_state = True
+            for sc in self.original_sanity_check_data:
+                if sc.get("name") == sanity_check:
+                    initial_state = sc["initial_state"]
+            widget.setChecked(initial_state)
+            self.sanity_check_data[self.current_task][sanity_check]["checked"] = initial_state
+
+        self.project.set_project_sanity_check_settings(self.sanity_check_data)
 
     def build_dialog(self):
         self.dialog = QtWidgets.QDialog(self.root().session().main_window_manager.main_window)
@@ -240,10 +237,6 @@ class SanityCheckBoxWidget(QtWidgets.QCheckBox):
 
     def update_check_state(self):
         self.dialog.update_check_state(self.label, self.isChecked(), self.recurse)
-
-    #def disable(self):
-    #    self.setEnabled(False)
-
 
 
 class BurrowProject(SmksProject):
