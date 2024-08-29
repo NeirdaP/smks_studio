@@ -298,3 +298,7 @@ class HoudiniBlastManager(PlayblastManager):
     def get_playback_range(self):
         start, end = utils.get_playback_range()
         return int(start), int(end)
+
+    
+    def get_current_audio(self):
+        return ''
