@@ -78,8 +78,8 @@ def reload(kwargs):
     else:        
         _node.parm('show_no_fx_task_message').set(0)
         
-        #load all inputs from kabaret tasks (except blast) MayaAnimBaked cameras etc...
-        #already existing kabaret input ==> do nothing/update ?
+        #load all inputs from kabaret
+        #already existing kabaret input ==> do nothing
         #new kabaret input ==> add it
         #kabaret input that isn't in inputs anymore ==> switch it to custom input
         
@@ -116,15 +116,7 @@ def reload(kwargs):
                     input = actor
 
                 elif isinstance(actor, MayaLayoutActor):
-                    # Here we get the Gpu Cache and connect it to the its related node imported from actor layout baked
-                    #gpu = input.actor.get_actor(MayaGPUCacheActor.type_name())
                     input = actor
-                    #alembic_node = utils.import_alembic_archive(gpu.get_direct_read_path(), name=name,
-                    #                                            obj_node=self.layout_archive)
-
-                    #actor_layout_node = utils.get_node(name + "_locator")
-
-                    #alembic_node.setInput(0, actor_layout_node)
 
             file_path = input.get_direct_read_path()
             ext = os.path.splitext(file_path)[-1]
@@ -401,7 +393,7 @@ def update_input_info(kwargs,file,out_node,type,multiparm_index):
     
 def close_all_folders(kwargs):
     #checks every multiparm list and closes folders
-    
+
     _node = kwargs['node']
     
     for type in _TYPES:
@@ -506,8 +498,6 @@ def go_to(node):
     #Goes to a node by finding the editor pane setting it to the parent zooms out and zooms in to the node as well as selecting it
     editor = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
     editor.cd(node.parent().path())
-    #editor.setVisibleBounds(editor.itemRect(node),0.0,max_scale=250.0,set_center_when_scale_rejected=True)
-    #print(editor.itemRect(node))
     x = editor.itemRect(node)
     x.expand(hou.Vector2(5,5))
     editor.setVisibleBounds(x,set_center_when_scale_rejected=True)
@@ -535,7 +525,7 @@ def copy_node_path(kwargs):
     hou.ui.copyTextToClipboard(path)
     
 def look_through_cam(kwargs):
-    
+    #sets the camera in the houdini viewport window
     _node = kwargs['node']
     _parm = kwargs['parm']
     

@@ -60,8 +60,6 @@ def go_to(node):
     #Goes to a node by finding the editor pane setting it to the parent zooms out and zooms in to the node as well as selecting it
     editor = hou.ui.paneTabOfType(hou.paneTabType.NetworkEditor)
     editor.cd(node.parent().path())
-    #editor.setVisibleBounds(editor.itemRect(node),0.0,max_scale=250.0,set_center_when_scale_rejected=True)
-    #print(editor.itemRect(node))
     x = editor.itemRect(node)
     x.expand(hou.Vector2(5,5))
     editor.setVisibleBounds(x,set_center_when_scale_rejected=True)
@@ -141,6 +139,7 @@ def change_multi_frame(kwargs):
     except hou.OperationFailed:
         node.parm('multi_frame_x').deleteAllKeyframes()
         node.parm('multi_frame_x').set(parm.eval())
+        
     #y (end_frame)
     
     parm = _node.parm('multi_frame'+kwargs['script_multiparm_index']+'y')
