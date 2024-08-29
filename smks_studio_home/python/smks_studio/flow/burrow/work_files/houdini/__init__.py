@@ -562,7 +562,6 @@ class HoudiniFXWork(HoudiniWork):
             - Ingest inputs
             - Clean the scene and arrange nodes
             - Set the scene range
-            - Add the project image and info
             - Save the scene
 
         :param job: job
@@ -600,19 +599,6 @@ class HoudiniFXWork(HoudiniWork):
         start_frame, end_frame = montage.get_scene_range()
 
         utils.set_frame_range(start_frame, end_frame)
-
-        #Add the project thumbnail as a background image
-        #Add the tasks info as text (PROJECT>FILM>SEQ>SHOT)
-
-        project_name = self.root().project().name()
-        shot = self._task.get_shot()
-        shot_info_text = ' > '.join((project_name, shot.get_film().name(), shot.get_sequence().name(), shot.name()))
-
-        smks_flow = self.root().session().get_actor("SmksFlow")
-        project_thumbnail_path = smks_flow.get_project_settings(project_name)['thumbnail']
-
-        background_text = utils.add_background_text(shot_info_text)
-        utils.add_background_image(project_thumbnail_path,parent_path=background_text.path())
 
         # Save and publish
         worker.set_progress(steps - 1, steps, "Saving scene")

@@ -1,6 +1,5 @@
 import logging
 import os
-import json
 
 ALEMBIC_GROUP_NAME = "Alembics"
 ALEMBIC_MERGE_NAME = "Alembics_Merge"
@@ -544,39 +543,3 @@ def get_main_window():
     return hou.qt.mainWindow()
 
 
-def add_background_image(image_path, size=5.0, path='/obj/', parent_path=''):
-    """
-    Sets a background image in the Houdini network view
-    :param str image_path: image path
-    :param float size: size of the image
-    :param str path: node path inside which the image will be created
-    :param str parent_path: path of the parent item to attach the image to (Images can be tied to network items such as nodes, network boxes, or sticky notes)
-    """
-    #can't add background images through the node editor since UI isn't available when this function is called in scene init
-    #but we can add them directly to the nodes user data so they will be loaded anyways when Ui is ready, see nodegraphutils.saveBackgroudImages()
-    image_dict = {'path' : image_path,'rect' : [0,0,size,size]}
-    if parent_path != '':
-        image_dict['relativetopath'] = parent_path
-    result = [image_dict]
-    hou.node('/obj/').setUserData('backgroundimages', json.dumps(result))
-
-
-
-def add_background_text(text, size=0.5, path='/obj/'):
-    """
-    Adds background text in the Houdini network view
-    :param str text: text
-    :param float size: text size
-    :param str path: node path inside which the text will be added
-    :return: created sticky note item
-    :rtype: hou.StickyNote
-    """
-    node = hou.node(path)
-    note = node.createStickyNote('scene_info')
-    note.setText(text)
-    note.setTextSize(size)
-    note.setSize(hou.Vector2((0.6*size*len(text),2.0*size)))
-    note.setTextColor(hou.Color((1.0,1.0,1.0)))
-    note.setDrawBackground(False)
-
-    return note
