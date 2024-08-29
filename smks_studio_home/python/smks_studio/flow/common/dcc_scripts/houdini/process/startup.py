@@ -113,6 +113,16 @@ def install_kabaret_ui_client():
             self.kabaret_context = None
             self._message_box_handler = None
 
+        def _on_cluster_connected(self):
+                    super(SmksHoudiniSession, self)._on_cluster_connected()
+                    self.dispatch_event(
+                        'cluster_connection',
+                        cluter_name=self._cluster_actor.get_cluster_name()
+                    )
+                    context_oid = os.environ.get('KABARET_CONTEXT_OID')
+                    if context_oid:
+                        self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
+
         def register_view_types(self):
             self.register_view_type(HoudiniFlowContextView)
 

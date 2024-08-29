@@ -579,17 +579,10 @@ class HoudiniFXWork(HoudiniWork):
         file = self.get_work_file()
         file_path = file.path()
 
-        inputs = sorted(self._task.inputs.mapped_items(), key=self.get_input_priority)
+        steps = 2
 
-        steps = len(inputs) + 1
-
-        # Ingest inputs
-        for i, ipt in enumerate(inputs):
-            worker.set_progress(i, steps, "Ingesting {}".format(ipt.name()))
-            self.ingest_input(ipt)
-
-        # Arrange scene
-        self.arrange_scene()
+        utils.add_supaImport_node()
+        worker.set_progress(1,steps,"Creating import node")
 
         # Set scene range
         # We set the range after all imports are done

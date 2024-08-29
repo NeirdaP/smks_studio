@@ -542,4 +542,10 @@ def get_main_window():
     """
     return hou.qt.mainWindow()
 
-
+def add_supaImport_node():
+    """
+    Adds a SupaImport node to the Obj context
+    :return: The created node
+    :rtype: hou.ObjNode SupaImport
+    """
+    return hou.node('/obj/').createNode('SupaImport::1.0','SupaImport')
