@@ -358,6 +358,10 @@ class BiomesPlugin(PluginEnvironment):
         self.add_environment_path("PYTHONPATH", self.get_scripts_path())
         self.add_environment_path("MAYA_PLUG_IN_PATH", self.get_plugins_path(maya_version))
         self.add_environment_path("XBMLANGPATH", self.get_icons_path())
+        print("AAAAAAAAAAAA")
+        print(self.get_icons_path())
+        print("IYYYYYYYY")
+        print(os.environ["XBMLANGPATH"])
         self.add_environment_path("MAYA_SCRIPT_PATH", self.get_scripts_path())
         self.add_environment_path("MAYA_MODULE_PATH", self.get_plugin_root_path())
         self.add_environment_path("BIFROST_LIB_CONFIG_FILES", self.get_lib_config_path())
@@ -400,7 +404,7 @@ class BiomesPlugin(PluginEnvironment):
         return "{}/biomes/plugins/maya/plug-ins".format(self.get_plugin_root_path())
 
     def get_icons_path(self):
-        return "{}/plugins/maya/icons".format(self.get_plugin_root_path())
+        return "{}/biomes/plugins/maya/icons".format(self.get_plugin_root_path())
 
     def get_user_setup_path(self):
         return "{}/plugins/maya/scripts/userSetup.py".format(self.get_scripts_path())
