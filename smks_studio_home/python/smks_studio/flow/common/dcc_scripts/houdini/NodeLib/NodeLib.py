@@ -3,17 +3,21 @@ import os
 import hou
 import shutil
 import math
-
+import datetime
 
 class NodeGroupWidget(QtWidgets.QWidget):
-    def __init__(self,nodeGroupDir,grid):
+    def __init__(self,nodeGroupDir,NodeLib):
         super().__init__()
         self.wait = False
-        self.grid = grid
+        self.NodeLib = NodeLib
         self.nodeGroupDir = nodeGroupDir
         self.nodeGroupFile = os.path.basename(self.nodeGroupDir)
         self.nodeGroupThumbnailPath = nodeGroupDir[:-4]+'jpg'
+        self.nodeGroupDatePath = nodeGroupDir[:-4]+'txt'
         
+        #self.setFixedWidth(250)
+        #self.setFixedHeight(350)
+
         if '__OBJ__' == self.nodeGroupFile[:7]:
             self.context = 'OBJ'
         elif '__SOP__' == self.nodeGroupFile[:7]:
@@ -32,6 +36,12 @@ class NodeGroupWidget(QtWidgets.QWidget):
         self.layout.addWidget(self.thumbnailWidget)
         self.layout.addWidget(QtWidgets.QLabel('Context : '+self.context))
         self.layout.addWidget(QtWidgets.QLabel('Name : '+self.name))
+
+        if os.path.exists(self.nodeGroupDatePath):
+            date_file = open(self.nodeGroupDatePath,'r')
+            date = date_file.read()
+            date_file.close()
+            self.layout.addWidget(QtWidgets.QLabel('Date : '+date))
         
         self.addToNetworkButton = QtWidgets.QPushButton('Add to network!')
         self.addToNetworkButton.pressed.connect(self.add_to_network)
@@ -89,16 +99,18 @@ class NodeGroupWidget(QtWidgets.QWidget):
             os.remove(self.nodeGroupDir)
         if 'NodeLib' in self.nodeGroupThumbnailPath and self.nodeGroupThumbnailPath[-3:]=='jpg' and os.path.exists(self.nodeGroupThumbnailPath):
             os.remove(self.nodeGroupThumbnailPath)
+        if 'NodeLib' in self.nodeGroupDatePath and self.nodeGroupDatePath[-3:]=='txt' and os.path.exists(self.nodeGroupDatePath):
+            os.remove(self.nodeGroupDatePath)
 
-        self.grid.reset_grid()
+        self.NodeLib.reset()
 
 
 class ActionButtons(QtWidgets.QWidget):
-    def __init__(self,nodesGrid):
+    def __init__(self,NodeLib):
         super().__init__()
         self.wait = False
 
-        self.nodesGrid = nodesGrid
+        self.NodeLib = NodeLib
 
         self.output_dir = os.path.join(os.path.expanduser("~"),'NodeLib')
 
@@ -178,6 +190,10 @@ class ActionButtons(QtWidgets.QWidget):
         copy_file_path = os.path.join(houdini_temp_dir,context+'_copy.cpio')
         if os.path.exists(copy_file_path):
             shutil.copy(copy_file_path, output_path)
+
+        file = open(output_path[:-4]+'txt','w')
+        file.write(str(datetime.datetime.now()).split(".")[0])
+        file.close()
         
         self.screenshot_nodes(selected_nodes,output_path[:-4]+'jpg')
 
@@ -216,48 +232,53 @@ class ActionButtons(QtWidgets.QWidget):
         self.pane.floatingPanel().close()
         
         #reset grid
-        self.nodesGrid.reset_grid()
+        self.NodeLib.reset()
 
 
-class NodesGrid(QtWidgets.QWidget):
-    def __init__(self):
+class NodesGrid(QtWidgets.QScrollArea):
+    def __init__(self,NodeLib):
         super().__init__()
+
+        self.NodeLib = NodeLib
 
         self.layout = hou.qt.GridLayout()
 
         self.output_dir = os.path.join(os.path.expanduser("~"),'NodeLib')
 
-        self.item_per_row = 3
+        self.item_per_row = math.floor(self.NodeLib.width()/300)
 
-        self.setLayout(self.layout)
+        self.reset_grid()
 
-       
+        #self.setLayout(self.layout)
+        w = QtWidgets.QWidget()
+        w.setLayout(self.layout)
+        self.setWidget(w)
+
+        #self.setMinimumWidth(300*3)
 
     def reset_grid(self):
-        
+
         for i in reversed(range(self.layout.count())):
             widget = self.layout.itemAt(i).widget()
             self.layout.removeWidget(widget)
             widget.deleteLater()
-    
-        for i in range(self.layout.columnCount()):
-            self.layout.setColumnStretch(i,0)
-            self.layout.setColumnMinimumWidth(i,0) 
+        
 
-        #no enumerate since there are img files too
+
+        #no enumerate since there are img files too (and txt for date)
         i=0
         for file in os.listdir(self.output_dir):
-            if file[-3:]=='jpg':
+            if file[-3:]=='jpg' or file[-3:]=='txt':
                 continue
-            self.layout.addWidget(NodeGroupWidget(os.path.join(self.output_dir,file),self),math.floor(i/self.item_per_row),i%self.item_per_row)
+            self.layout.addWidget(NodeGroupWidget(os.path.join(self.output_dir,file),self.NodeLib),math.floor(i/self.item_per_row),i%self.item_per_row)
             i+=1
 
+        for i in range(self.layout.columnCount()):
+            self.layout.setColumnMinimumWidth(i,250)
+
     def resize(self,w):
-        if math.floor(w/300)!= self.item_per_row:
-            self.item_per_row = math.floor(w/300)
-            self.reset_grid()
-            return True
-        return False
+        if self.item_per_row != math.floor(w/300):
+            self.NodeLib.reset()
 
 
 class NodeLibWidget(QtWidgets.QWidget):
@@ -266,30 +287,24 @@ class NodeLibWidget(QtWidgets.QWidget):
 
         self.layout = QtWidgets.QVBoxLayout()
 
-        #s = QtWidgets.QApplication.primaryScreen().grabWindow(0, 0, 0, 100, 100)
-        #s.save('C:/Users/matthis.bozec/test.jpg','jpg')
+        self.nodesGrid = NodesGrid(self)
 
-        self.nodesGrid = NodesGrid()
-        self.nodesGrid.resize(self.width())
-
-        self.layout.addWidget(ActionButtons(self.nodesGrid))
-
-        self.scroll = QtWidgets.QScrollArea()
-        self.scroll.setWidget(self.nodesGrid)
-        self.layout.addWidget(self.scroll)
+        self.layout.addWidget(ActionButtons(self))
+        
+        self.layout.addWidget(self.nodesGrid)
 
         self.setLayout(self.layout)
 
-    def resetGrid(self):
+
+    def reset(self):
+        self.layout.removeWidget(self.nodesGrid)
         self.nodesGrid.deleteLater()
-        self.nodesGrid = NodesGrid()
-        self.nodesGrid.resize(self.width())
-        self.scroll.setWidget(self.nodesGrid)
+        self.nodesGrid = NodesGrid(self)
+        self.layout.addWidget(self.nodesGrid)
 
     def resizeEvent(self,e):
-        #pass
-        if self.nodesGrid.resize(self.width()):
-            self.resetGrid()
+        self.nodesGrid.resize(self.width())
+
 
 
 

@@ -474,6 +474,16 @@ class UpdateSceneAction(SmksAction):
             work.arrange_scene()
 
 
+class OpenNodeLibAction(flow.Action):
+    ICON = 'open_folder'
+    """Open node library python panel window"""
+    def run(self, button):
+        import hou
+        desktop = hou.ui.curDesktop()
+        pane = desktop.createFloatingPaneTab(hou.paneTabType.PythonPanel,immediate = True)
+        pane.setActiveInterface(hou.pypanel.interfaceByName('NodeLib'))
+
+
 class HoudiniFxContext(HoudiniContext):
     """
     Houdini Tools for Fxs in houdini
@@ -486,6 +496,7 @@ class HoudiniFxContext(HoudiniContext):
     explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror)
     # explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror)
     explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror)
+    open_node_lib = flow.Child(OpenNodeLibAction)
 
     def get_work(self):
         return self._work
