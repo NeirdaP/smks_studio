@@ -38,7 +38,7 @@ def reload(kwargs):
     existing_input_nodes=[]
     existing_kabaret_inputs = []
 
-    #go through every input, if it's output node was deleted or renamed, remove the input
+    #go through every input, if its output node was deleted or renamed, remove the input
     #and populate lists for later use
     for _type in _TYPES:
         for i in range(_node.parm(_type+'_imports_list').eval()):
@@ -77,12 +77,7 @@ def reload(kwargs):
 
     else:        
         _node.parm('show_no_fx_task_message').set(0)
-        
-        #load all inputs from kabaret
-        #already existing kabaret input ==> do nothing
-        #new kabaret input ==> add it
-        #kabaret input that isn't in inputs anymore ==> switch it to custom input
-        
+
         # from smks_studio.flow.burrow.work_files.houdini > __init__.py > HoudiniFxWork > ingest_input()
         inputs = sorted(FxTask.inputs.mapped_items(), key=FxWork.get_input_priority)
         
@@ -133,16 +128,17 @@ def reload(kwargs):
                 
             #If an existing kabaret input has the same name and file ignore this input (continue)
             input_already_exists = False
-            for k_in in existing_kabaret_inputs:
-                t = k_in[0]
-                i = k_in[1]
-                n = _node.parm(t+'_name'+i).eval()
-                fp = _node.parm(t+'_file_'+i).eval()
-                if name == n and file_path == fp:
+            for kabaret_input in existing_kabaret_inputs:
+                input_category = kabaret_input[0]
+                multiparm_index = kabaret_input[1]
+                input_name = _node.parm(input_category+'_name'+multiparm_index).eval()
+                input_file_path = _node.parm(input_category+'_file_'+multiparm_index).eval()
+                if name == input_name and file_path == input_file_path:
                     input_already_exists = True
                     #remove from the list to keep only kabaret inputs that aren't in the inputs anymore
-                    existing_kabaret_inputs.remove(k_in)
+                    existing_kabaret_inputs.remove(kabaret_input)
                     break
+
             if input_already_exists:
                 continue
             
@@ -151,12 +147,12 @@ def reload(kwargs):
         
     #Kabaret inputs in the node that weren't found in Kabaret task are changed to custom inputs
     #If not in FxTask, all kabaret inputs are transformed into custom inputs
-    for k_in in existing_kabaret_inputs:
-        t = k_in[0]
-        i = k_in[1]
-        n = _node.parm(t+'_name'+i).eval()
-        _node.parm(t+'_is_custom_input_'+i).set(1)
-        hou.ui.displayMessage('Input '+n+' was not found in kabaret, it has been changed to a custom input meaning you can delete it if you wish',severity = hou.severityType.Warning, close_choice= 0, title = 'Kabaret input not found')
+    for kabaret_input in existing_kabaret_inputs:
+        input_category = kabaret_input[0]
+        multiparm_index = kabaret_input[1]
+        input_name = _node.parm(input_category+'_name'+multiparm_index).eval()
+        _node.parm(input_category+'_is_custom_input_'+multiparm_index).set(1)
+        hou.ui.displayMessage('Input '+input_name+' was not found in kabaret, it has been changed to a custom input meaning you can delete it if you wish',severity = hou.severityType.Warning, close_choice= 0, title = 'Kabaret input not found')
 
     reload_viz(kwargs)
     
@@ -176,19 +172,11 @@ def reload_viz(kwargs):
 
     _node = kwargs['node']
 
-    #recook the VIZ to display the imported file
-    try:
-        _node.node('./VIZ/VIZ/CAM_VIZ').cook(force=True)
-    #This will fail if the node has an error (ex: file can't be read) but we still want to update the parms
-    except hou.OperationFailed:
-        pass
-        
-    #recook the VIZ to display the imported file
-    try:
-        _node.node('./VIZ/VIZ/VIZ').cook(force=True)
-    #This will fail if the node has an error (ex: file can't be read) but we still want to update the parms
-    except hou.OperationFailed:
-        pass
+
+    _node.node('./VIZ/VIZ/CAM_VIZ').cook(force=True)
+   
+    _node.node('./VIZ/VIZ/VIZ').cook(force=True)
+
         
     #Small bug sometimes inputs don't show, issue with the file node
     for type in _TYPES:
@@ -464,12 +452,14 @@ def delete_custom_input(kwargs):
 
     type = _parm.name().split('_')[0]
     
-    #Deleting nodes might fail if it's already been deleted by hand
-    try:
-        node_path = _node.parm(_parm.name().replace('delete_custom_input','node_path')).eval()
-        hou.node(node_path).node('../').destroy()
-    except:
-        pass
+    node_path = _node.parm(_parm.name().replace('delete_custom_input','node_path')).eval()
+    #In case nodes have been removed by hand, the nodes will be None
+    node = hou.node(node_path)
+    if not node is None:
+        parent_node = node.node('../')
+        if not parent_node is None:
+            parent_node.destroy()
+
         
     
     _node.parm(type+'_imports_list').removeMultiParmInstance(int(kwargs['script_multiparm_index'])-1)
