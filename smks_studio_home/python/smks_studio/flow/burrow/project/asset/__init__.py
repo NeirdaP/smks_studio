@@ -4,9 +4,8 @@ Asset Module
 import getpass
 import logging
 import os
-import gazu
 import csv
-from pathlib import Path
+import gazu
 
 from kabaret import flow
 
@@ -989,11 +988,12 @@ class ExportKitsuAssetList(SmksAction):
                         usable_status="Usable").format_as_ordered_list()
             
             writer.writerow(headers)
-
+            total_assets = len(assets)
             for i, asset in enumerate(assets):
-                if i > 100: continue # debug - just to limit asset analysis
-                print(f"--- {asset.get('name')} ---")
+                if i % 10 == 0:
+                    print(f"{i}/{total_assets} traités")
 
+                # Episodes where asset appears
                 casted_in_episode = set()
                 for casted in gazu.casting.get_asset_cast_in(asset):
                     if 'episode_name' in casted.keys():
@@ -1004,13 +1004,20 @@ class ExportKitsuAssetList(SmksAction):
                 # Asset Type
                 asset_type = gazu.asset.get_asset_type_from_asset(asset)
                 
-                # Asset Tasks
-                asset_tasks = gazu.task.all_tasks_for_asset(asset)
                 line = Line(
                     asset_name=asset.get('name'),
                     episodes=casted_in_episode,
                     asset_type=asset_type.get('name')
                     )
+                
+                # Asset Metadata
+                if asset.get('data','None'):
+                    asset_of = asset.get('data').get('asset_of', None)
+                    if asset_of:
+                        line.asset_of = asset_of
+
+                # Asset Tasks
+                asset_tasks = gazu.task.all_tasks_for_asset(asset)
 
                 for task in asset_tasks:
                     if task.get('task_type_name') == "Type":
@@ -1031,14 +1038,8 @@ class ExportKitsuAssetList(SmksAction):
                         line.rig_deliver_status = task.get('task_status_name')
                     elif task.get('task_type_name') == "Usable":
                         line.usable_status = task.get('task_status_name')
-
-                if asset.get('data','None'):
-                    asset_of = asset.get('data').get('asset_of', None)
-                    if asset_of:
-                        line.asset_of = asset_of
             
                 writer.writerow(line.format_as_ordered_list())
-
 
 
 class Assets(Tasks):
