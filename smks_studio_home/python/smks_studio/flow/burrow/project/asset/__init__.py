@@ -969,7 +969,7 @@ class ExportKitsuAssetList(SmksAction):
         jobs_project = gazu.project.get_project_by_name("JOBS")
         assets = gazu.asset.all_assets_for_project(jobs_project)
 
-        download_path = "M:\\KABARET_PROJECTS\\JOBS\\PROD\\QUOTAS\\kitsu_asset_tracking.csv"
+        download_path = "G:\\Drive partagés\\production_productionsEnCours\\jobs\\documents\\kitsu_asset_tracking.csv"
 
         with open(download_path, "w", newline='') as csv_file: #newline arg setted to prevent windows from creating blank line in csv file
             writer = csv.writer(csv_file)
