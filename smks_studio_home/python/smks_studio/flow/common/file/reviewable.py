@@ -517,7 +517,7 @@ class ReviewableFolder(Folder):
                 print(e)
                 return []
 
-        default_layers = ('Render_RGB', 'rgb', 'rgba', 'beauty')
+        default_layers = ('Render_RGB', 'rgb', 'rgba', 'beauty', 'Rendered')
         render_layer = ''
         render_layers = list(products.keys())
 
@@ -525,9 +525,10 @@ class ReviewableFolder(Folder):
             return None
 
         for default_layer in default_layers:
-            if default_layer in render_layers:
-                render_layer = default_layer
-                break
+            for render_layer_name in render_layers:
+                if default_layer in render_layer_name:
+                    render_layer = render_layer_name
+                    break
 
         for layer in render_layers:
             # Tweak to get layer "All", we should find a cleaner way but...
