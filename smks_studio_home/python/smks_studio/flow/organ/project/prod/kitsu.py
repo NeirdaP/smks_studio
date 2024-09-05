@@ -37,7 +37,7 @@ class KitsuClient(ProdTrackerClient):
 
     kitsu_url = flow.Param("https://supamonks.cg-wire.com")
     login = flow.Param("steeve@supamonks.com")
-    _password = flow.Param("supamonk09,").ui(editor="password")
+    _password = flow.Param("8dGYZqby!$JqWy").ui(editor="password")
     project_name = flow.Param("")
 
     def __init__(self, parent, name):

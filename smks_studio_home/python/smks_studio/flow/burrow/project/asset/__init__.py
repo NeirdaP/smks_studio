@@ -967,7 +967,7 @@ class ExportKitsuAssetList(SmksAction):
         kitsu_url = "https://supamonks.cg-wire.com"
         gazu.set_host(f"{kitsu_url}/api")
         gazu.set_event_host(kitsu_url)
-        gazu.log_in("supaservice@supamonks.com", "supamonk09,")
+        gazu.log_in("supaservice@supamonks.com", "8dGYZqby!$JqWy")
 
         jobs_project = gazu.project.get_project_by_name("JOBS")
         assets = gazu.asset.all_assets_for_project(jobs_project)

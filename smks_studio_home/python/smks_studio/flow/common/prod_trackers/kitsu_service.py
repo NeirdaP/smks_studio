@@ -82,7 +82,7 @@ class KitsuService(KabaretSession):
         kitsu_url = "https://supamonks.cg-wire.com"
         gazu.set_host("{}/api".format(kitsu_url))
         gazu.set_event_host(kitsu_url)
-        gazu.log_in("supaservice@supamonks.com", "supamonk09,")
+        gazu.log_in("supaservice@supamonks.com", "8dGYZqby!$JqWy")
 
         self.kitsu_logger.debug("Successfully authenticated on Kitsu")
 
