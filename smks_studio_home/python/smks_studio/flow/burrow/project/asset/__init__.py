@@ -916,6 +916,9 @@ class AddAsset(AddTask):
         asset.change_pack(self.pack.get())
 
 class Line():
+    """
+    Presenter class to easily fill a csv file.
+    """
     def __init__(self, asset_name="N/A", episodes="N/A", asset_type="N/A", type_status="N/A", pack_design_status="N/A", modeling_status="N/A", texturing_status="N/A", shading_status="N/A", shading_deliver_status="N/A", rig_status="N/A", rig_deliver_status="N/A", usable_status="N/A", asset_of="N/A"):
         self.asset_name = asset_name
         self.episodes = episodes
@@ -998,8 +1001,6 @@ class ExportKitsuAssetList(SmksAction):
                 for casted in gazu.casting.get_asset_cast_in(asset):
                     if 'episode_name' in casted.keys():
                         casted_in_episode.add(casted.get('episode_name'))
-                    else:
-                        continue
 
                 # Asset Type
                 asset_type = gazu.asset.get_asset_type_from_asset(asset)
