@@ -982,9 +982,9 @@ class ExportKitsuAssetList(SmksAction):
                         modeling_status="Modeling",
                         texturing_status="Texturing",
                         shading_status="Shading",
-                        shading_deliver_status="Shading Deliver",
+                        shading_deliver_status="ShadingDeliver",
                         rig_status="Rig",
-                        rig_deliver_status="RigDeliver",
+                        rig_deliver_status="Rig Deliver",
                         usable_status="Usable").format_as_ordered_list()
             
             writer.writerow(headers)
@@ -1034,7 +1034,7 @@ class ExportKitsuAssetList(SmksAction):
                         line.shading_deliver_status = task.get('task_status_name')
                     elif task.get('task_type_name') == "Rig":
                         line.rig_status = task.get('task_status_name')
-                    elif task.get('task_type_name') == "RigDeliver":
+                    elif task.get('task_type_name') == "Rig Deliver":
                         line.rig_deliver_status = task.get('task_status_name')
                     elif task.get('task_type_name') == "Usable":
                         line.usable_status = task.get('task_status_name')
