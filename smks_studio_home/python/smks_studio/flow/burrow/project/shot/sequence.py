@@ -507,9 +507,6 @@ class Sequence(Entity):
         """
         from smks_studio.utils.time import frames_to_timecode
         logger = logging.getLogger("kabaret.smks_studio")
-        prod_tracker = None
-        if update_prod_tracker:
-            prod_tracker = self.root().project().production_tracker_client()
 
         clip_name = clip.name
         clip_name = clip_name.split(".")[0]
@@ -549,9 +546,20 @@ class Sequence(Entity):
         shot_range = (shot_time_range.start_time.value, shot_time_range.end_time_inclusive().value)
         shot.montage.first.set(shot_range[0])
         shot.montage.last.set(shot_range[1])
-        if prod_tracker:
+        self.update_sequence_montage_from_shots()
+
+        if update_prod_tracker:
             shot.connect_to_prod_tracker()
+
         shot.touch()
+        self.touch()
+
+    def update_sequence_montage_from_shots(self):
+        first_frames = [shot.montage.first.get() for shot in self.shots.mapped_items()]
+        last_frames = [shot.montage.last.get() for shot in self.shots.mapped_items()]
+        if first_frames and last_frames:
+            self.montage.first.set(min(first_frames))
+            self.montage.last.set(max(last_frames))
 
 
 class CreateSequenceAction(SmksAction):
@@ -682,8 +690,6 @@ class Sequences(SmksMap, FolderMixin):
                     except flow.MappedNameError:
                         sequence = self.add(sequence_name)
                     sequence.ingest_clip(timeline, item, nomenclature, update_prod_tracker)
-                    if update_prod_tracker:
-                        sequence.connect_to_prod_tracker()
 
             self.touch()
 
