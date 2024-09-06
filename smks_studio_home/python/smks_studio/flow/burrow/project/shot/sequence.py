@@ -16,6 +16,7 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.entity import Entity
 from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.common.settings.timeline import ImportTimelineFileAction
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -436,19 +437,30 @@ class Sequence(Entity):
         Connects the sequence to prod tracker
         :param bool update_children: If True, also updates the tasks and shots of the sequence
         """
+        from smks_studio.utils.time import frames_to_timecode
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         prod_tracker_settings = project.admin.production_tracker
         film_name = self.get_film().name()
         sequence_name = self.name()
         shot_name = prod_tracker_settings.sequence_name.get()
-        shot = prod_tracker.ensure_shot_exists(
-            film_name,
-            sequence_name,
-            shot_name,
-            frame_in=self.montage.first.get(),
-            frame_out=self.montage.last.get()
+        start_frame = self.montage.first.get()
+        last_frame = self.montage.last.get()
+        frame_count = self.montage.nb_frames.get()
+        frame_rate = self.get_settings().image.frame_rate.get()
+        timecode = frames_to_timecode(frame_count, frame_rate, milliseconds=False)
+
+        metadata = dict(
+            seq_in=start_frame,
+            seq_out=last_frame,
+            frame_in=start_frame,
+            frame_out=last_frame,
+            shot_in=self.montage.get_scene_range()[0],
+            shot_out=self.montage.get_scene_range()[1],
+            duration="%02dmin %02ds %02df" % timecode[1:],
+            fps=frame_rate
         )
+        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, shot_name, **metadata)
         self.set_prod_tracker_id(shot["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
@@ -484,6 +496,70 @@ class Sequence(Entity):
         self.shots.add_task.task_name.set("SH0010")
         self.shots.add_task.connect_to_prod_tracker.set(False)
         self.shots.add_task.run(self.shots.add_task.OK)
+
+    def ingest_clip(self, timeline, clip, nomenclature, update_prod_tracker):
+        """
+        Ingests a clip from a .otio file to make it a shot and update kabaret data.
+        :param timeline: otio timeline
+        :param otio.schema.Clip clip: otio clip
+        :param dict{str} nomenclature: Dict containing project, film, sequence, and shot names
+        :param bool update_prod_tracker: If True, updates prod tracker with clip data
+        """
+        from smks_studio.utils.time import frames_to_timecode
+        logger = logging.getLogger("kabaret.smks_studio")
+
+        clip_name = clip.name
+        clip_name = clip_name.split(".")[0]
+
+        project_name = nomenclature["project_name"]
+        film_name = nomenclature["film_name"]
+        sequence_name = nomenclature["sequence_name"]
+        shot_name = nomenclature["shot_name"]
+
+        # Checking if clip is related to this film
+        if not project_name == self.root().project().name():
+            logger.debug("Project name '{}' is not matching '{}' for clip '{}', skipping.".format(
+                project_name, self.root().project().name(), clip_name)
+            )
+            return
+        if not film_name == self.get_sequence().get_film().name():
+            logger.debug("Film name '{}' is not matching '{}' for clip '{}', skipping.".format(
+                film_name, self.get_sequence().get_film().name(), clip_name)
+            )
+            return
+        if not sequence_name == self.get_sequence().name():
+            logger.debug("Sequence name {} is not matching '{}' for clip '{}', skipping".format(
+                clip_name, self.get_sequence().name(), clip_name)
+            )
+            return
+
+        if not shot_name:
+            logger.debug("Shot name is empty for clip '{}', skipping".format(clip_name))
+            return
+
+        try:
+            shot = self.shots.get_mapped(shot_name)
+        except flow.MappedNameError:
+            shot = self.shots.add(shot_name)
+
+        shot_time_range = timeline.range_of_child(clip)
+        shot_range = (shot_time_range.start_time.value, shot_time_range.end_time_inclusive().value)
+        shot.montage.first.set(shot_range[0])
+        shot.montage.last.set(shot_range[1])
+        self.update_sequence_montage_from_shots()
+
+        if update_prod_tracker:
+            shot.connect_to_prod_tracker()
+
+        shot.touch()
+        self.touch()
+
+    def update_sequence_montage_from_shots(self):
+        first_frames = [shot.montage.first.get() for shot in self.shots.mapped_items()]
+        last_frames = [shot.montage.last.get() for shot in self.shots.mapped_items()]
+        if first_frames and last_frames:
+            self.montage.first.set(min(first_frames))
+            self.montage.last.set(max(last_frames))
 
 
 class CreateSequenceAction(SmksAction):
@@ -533,6 +609,7 @@ class Sequences(SmksMap, FolderMixin):
     FOLDER = 'SHOTS'
     film = flow.Parent()
 
+    import_timeline_action = flow.Child(ImportTimelineFileAction).ui(label="Import Timeline File")
     create_sequence = flow.Child(CreateSequenceAction)
 
     @classmethod
@@ -569,4 +646,51 @@ class Sequences(SmksMap, FolderMixin):
 
     def get_film(self):
         return self.film
+
+    def import_timeline_file(self, file, nomenclature_template, update_prod_tracker=False):
+        import opentimelineio as otio
+        from smks_studio.flow.common.settings.timeline import parse_clip_nomenclature
+        logger = logging.getLogger("kabaret.smks_studio")
+        timeline = otio.adapters.read_from_file(
+            filepath=file,
+            adapter_name="cmx_3600"
+        )
+
+        for track in timeline.video_tracks():
+            for i, item in enumerate(track):
+                if isinstance(item, otio.schema.Clip):
+                    clip_name = item.name
+                    clip_name = clip_name.split(".")[0]
+                    nomenclature = parse_clip_nomenclature(
+                        pattern=nomenclature_template,
+                        input_string=clip_name
+                    )
+
+                    project_name = nomenclature["project_name"]
+                    film_name = nomenclature["film_name"]
+                    sequence_name = nomenclature["sequence_name"]
+
+                    # Checking if clip is related to this film
+                    if not project_name == self.root().project().name():
+                        logger.debug("Project name '{}' is not matching '{}' for clip '{}', skipping.".format(
+                            project_name, self.root().project().name(), clip_name)
+                        )
+                        continue
+                    if not film_name == self.get_film().name():
+                        logger.debug("Film name '{}' is not matching '{}' for clip '{}', skipping.".format(
+                            film_name, self.get_film().name(), clip_name)
+                        )
+                        continue
+                    if not sequence_name:
+                        logger.debug("Sequence name is empty for clip '{}', skipping".format(clip_name))
+                        continue
+
+                    try:
+                        sequence = self.get_mapped(sequence_name)
+                    except flow.MappedNameError:
+                        sequence = self.add(sequence_name)
+                    sequence.ingest_clip(timeline, item, nomenclature, update_prod_tracker)
+
+            self.touch()
+
 
