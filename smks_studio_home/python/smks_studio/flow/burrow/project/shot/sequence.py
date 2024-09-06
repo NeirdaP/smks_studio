@@ -499,7 +499,7 @@ class Sequence(Entity):
 
     def ingest_clip(self, timeline, clip, nomenclature, update_prod_tracker):
         """
-        Ingests a clip from a .ocio file to make it a shot and update kabaret data.
+        Ingests a clip from a .otio file to make it a shot and update kabaret data.
         :param timeline: otio timeline
         :param otio.schema.Clip clip: otio clip
         :param dict{str} nomenclature: Dict containing project, film, sequence, and shot names
