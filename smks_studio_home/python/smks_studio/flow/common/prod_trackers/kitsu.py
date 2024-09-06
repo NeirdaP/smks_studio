@@ -852,45 +852,6 @@ class KitsuClient(ProdTrackerClient):
     def update_asset_metada(self, asset, **metadata):
         gazu.asset.update_asset_data(asset, metadata)
 
-    def add_shot(self, seq_name, shot_name, tasks=None, frame_in=None, frame_out=None, **metadata):
-        """
-        Obsolete, use the ensure_shot_exists method instead
-        We don't use this anymore as this is the format for Short Film in Kitsu
-        We use the TV/SHOW format now with Burrow
-        """
-
-        sequence = gazu.shot.get_sequence_by_name(self.project, seq_name)
-        if not sequence:
-            sequence = gazu.shot.new_sequence(self.project, seq_name)
-        nb_frames = None
-        if frame_in is not None and frame_out is not None:
-            nb_frames = frame_out - frame_in + 1
-        shot = gazu.shot.get_shot_by_name(sequence, shot_name)
-        if not shot:
-            shot = gazu.shot.new_shot(self.project, sequence, shot_name,
-                                      nb_frames=nb_frames, frame_in=frame_in,
-                                      frame_out=frame_out, data=metadata)
-        elif (frame_in or frame_out) or metadata:
-            self.update_shot_range(shot, frame_in, frame_out)
-
-        if tasks is None:
-            tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
-            for task_id in tasks_ids:
-                try:
-                    task_type = gazu.task.get_task_type(task_id)
-                except gazu.exception.RouteNotFoundException:
-                    continue
-                if task_type.get("for_shots"):
-                    gazu.task.new_task(shot, task_type)
-        else:
-            for task in tasks:
-                task_type = gazu.task.get_task_type_by_name(task)
-                if not task_type:
-                    self.logger.debug("Cannot found \"%s\" task type" % task)
-                else:
-                    gazu.task.new_task(shot, task_type)
-        return shot["id"]
-
     def ensure_shot_exists(self,
                            episode_name,
                            seq_name,
@@ -942,6 +903,8 @@ class KitsuClient(ProdTrackerClient):
             if metadata:
                 self.update_shot_metadata(shot, **metadata)
 
+        # Add tasks to shot
+        # If no task given, adds all task types that have "Shot" as value for the "for_entity" key
         if tasks is None:
             tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
             if not tasks_ids:
@@ -970,11 +933,9 @@ class KitsuClient(ProdTrackerClient):
         :rtype: dict
         """
         episode = gazu.shot.get_episode_by_name(self.project, episode_name)
-        if episode:
-            return episode
-        else:
+        if not episode:
             episode = gazu.shot.new_episode(self.project, episode_name)
-            return episode
+        return episode
 
     def ensure_asset_exists(self,
                             asset_name,
@@ -1035,7 +996,7 @@ class KitsuClient(ProdTrackerClient):
         If the given task_type_name does not exist in Kitsu, raises a TypeError
         :param str task_name: name of the task
         :param str task_type_name: name of the task type
-        :param int entity_id: id of the parent entity
+        :param str entity_id: id of the parent entity
         :return: task
         :rtype: dict
         """
