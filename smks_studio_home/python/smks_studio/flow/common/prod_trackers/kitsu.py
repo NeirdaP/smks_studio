@@ -936,8 +936,11 @@ class KitsuClient(ProdTrackerClient):
             # clear caches
             self.clear_shots_caches()
 
-        elif (frame_in or frame_out) or metadata:
-            self.update_shot_range(shot, frame_in, frame_out)
+        else:
+            if frame_in or frame_out:
+                self.update_shot_range(shot, frame_in, frame_out)
+            if metadata:
+                self.update_shot_metadata(shot, **metadata)
 
         if tasks is None:
             tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
