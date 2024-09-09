@@ -5,6 +5,8 @@ DAY_IN_SECONDS = 60.0*60*24
 
 
 def frames_to_timecode(frames, frame_rate, milliseconds=True):
+    frames = int(frames)
+    frame_rate = int(frame_rate)
     seconds = int(frames / frame_rate)
 
     if milliseconds:
