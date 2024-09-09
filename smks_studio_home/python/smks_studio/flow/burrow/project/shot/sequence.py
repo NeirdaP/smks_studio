@@ -440,28 +440,10 @@ class Sequence(Entity):
         from smks_studio.utils.time import frames_to_timecode
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
-        prod_tracker_settings = project.admin.production_tracker
         film_name = self.get_film().name()
         sequence_name = self.name()
-        shot_name = prod_tracker_settings.sequence_name.get()
-        start_frame = self.montage.first.get()
-        last_frame = self.montage.last.get()
-        frame_count = self.montage.nb_frames.get()
-        frame_rate = self.get_settings().image.frame_rate.get()
-        timecode = frames_to_timecode(frame_count, frame_rate, milliseconds=False)
-
-        metadata = dict(
-            seq_in=start_frame,
-            seq_out=last_frame,
-            frame_in=start_frame,
-            frame_out=last_frame,
-            shot_in=self.montage.get_scene_range()[0],
-            shot_out=self.montage.get_scene_range()[1],
-            duration="%02dmin %02ds %02df" % timecode[1:],
-            fps=frame_rate
-        )
-        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, shot_name, **metadata)
-        self.set_prod_tracker_id(shot["id"])
+        sequence = prod_tracker.ensure_sequence_exists(film_name, sequence_name)
+        self.set_prod_tracker_id(sequence["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug("Successfully connected sequence '{}' to prod tracker".format(self.name()))
@@ -483,12 +465,12 @@ class Sequence(Entity):
                 else:
                     casting_dict[item_id] = 1
 
-        casting_kitsu = []  # format information for kitsu
+        kitsu_casting = []  # format information for kitsu
         for key in casting_dict.keys():
-            casting_kitsu.append({"asset_id": key, "nb_occurences": casting_dict[key]})
+            kitsu_casting.append({"asset_id": key, "nb_occurences": casting_dict[key]})
 
         try:
-            prod_tracker.set_casting(shot, casting_kitsu)
+            prod_tracker.set_casting(sequence, kitsu_casting)
         except Exception as e:
             self.logger.debug(e)
 

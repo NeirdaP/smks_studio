@@ -874,17 +874,7 @@ class KitsuClient(ProdTrackerClient):
         :rtype: dict
         """
 
-        episode = gazu.shot.get_episode_by_name(self.project, episode_name)
-        if not episode:
-            episode = gazu.shot.new_episode(self.project, episode_name)
-            # clear caches
-            self.clear_episodes_caches()
-
-        sequence = gazu.shot.get_sequence_by_name(self.project, seq_name, episode)
-        if not sequence:
-            sequence = gazu.shot.new_sequence(self.project, seq_name, episode)
-            # clear caches
-            self.clear_sequences_caches()
+        sequence = self.ensure_sequence_exists(episode_name, seq_name)
 
         nb_frames = None
         if frame_in is not None and frame_out is not None:
@@ -924,6 +914,25 @@ class KitsuClient(ProdTrackerClient):
                 else:
                     gazu.task.new_task(shot, task_type)
         return shot
+
+    def ensure_sequence_exists(self, episode_name, sequence_name):
+        """
+        Args:
+            episode_name (str): name of episode
+            sequence_name (str): of sequence
+
+        Returns:
+            (dict): Kitsu dict of sequence
+        """
+        episode = self.ensure_episode_exists(episode_name)
+        sequence = gazu.shot.get_sequence_by_name(
+            self.project,
+            episode=episode,
+            sequence_name=sequence_name
+        )
+        if not sequence:
+            sequence = gazu.shot.new_sequence(self.project, episode_name, sequence_name)
+        return sequence
 
     def ensure_episode_exists(self, episode_name):
         """

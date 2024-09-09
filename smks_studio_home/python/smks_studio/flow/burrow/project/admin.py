@@ -174,7 +174,6 @@ class ProdTrackerSettings(SmksObject):
                                                                               "Blender blast to the production tracker"
                                                                               "during its validation ")
 
-    sequence_name = flow.Param("_SEQ")
     layout_task_name = flow.Param("Layout")
     fx_task_name = flow.Param("FX 3D")
     lighting_task_name = flow.Param("Lighting")

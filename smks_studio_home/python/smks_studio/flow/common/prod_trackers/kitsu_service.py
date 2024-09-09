@@ -204,11 +204,7 @@ class KitsuService(KabaretSession):
         shot_name = shot["name"]
         sequence_name = shot["sequence_name"]
         film_name = shot["episode_name"]
-        # Check if it's a sequence
-        if shot_name == prod_tracker.sequence_name.get():
-            kabaret_object = self.get_kabaret_sequence(kabaret_project_name, film_name, sequence_name)
-        else:
-            kabaret_object = self.get_kabaret_shot(kabaret_project_name, film_name, sequence_name, shot_name)
+        kabaret_object = self.get_kabaret_shot(kabaret_project_name, film_name, sequence_name, shot_name)
         return kabaret_object
 
     def get_kabaret_project_from_kitsu_project(self, project):
@@ -299,23 +295,14 @@ class KitsuService(KabaretSession):
         kabaret_task_name = prod_tracker_settings.get_kabaret_task_name_from_prod_tracker_task_name(task_name)
         if not kabaret_task_name:
             return
-        # Check if its a sequence
-        if prod_tracker_settings.sequence_name.get() == shot_name:
-            oid = "/{}/films/{}/sequences/{}/tasks/{}/task_tracker".format(
-                project_name,
-                film_name,
-                sequence_name,
-                kabaret_task_name
-            )
 
-        else:
-            oid = "/{}/films/{}/sequences/{}/shots/{}/tasks/{}/task_tracker".format(
-                project_name,
-                film_name,
-                sequence_name,
-                shot_name,
-                kabaret_task_name
-            )
+        oid = "/{}/films/{}/sequences/{}/shots/{}/tasks/{}/task_tracker".format(
+            project_name,
+            film_name,
+            sequence_name,
+            shot_name,
+            kabaret_task_name
+        )
 
         try:
             task_tracker = self.get_actor("Flow").get_object(oid)
@@ -431,55 +418,33 @@ class KitsuService(KabaretSession):
             film_name = episode["name"]
             project_name = kabaret_project.name()
 
-            # Check if its a sequence
-            if kabaret_project.admin.production_tracker.sequence_name.get() == shot_name:
-                try:
-                    kabaret_object = self.get_kabaret_sequence(project_name, film_name, sequence_name)
-                except SequenceNotFoundError:
-                    self.kitsu_logger.debug(
-                        "Could not find sequence '{}' in film '{}' "
-                        "for project '{}'".format(
-                            sequence_name,
-                            film_name,
-                            project_name)
-                    )
-                    continue
-                else:
-                    message = "Successfully connected sequence '{}' " \
-                        "of film '{}' for project '{}'".format(
-                            sequence_name,
-                            film_name,
-                            project_name
-                        )
+            try:
+                kabaret_object = self.get_kabaret_shot(
+                    project_name,
+                    film_name,
+                    sequence_name,
+                    shot_name
+                )
+
+            except ShotNotFoundError:
+                self.kitsu_logger.debug(
+                    "Could not find shot '{}' in sequence '{}' "
+                    "of film '{}' for project '{}'".format(
+                        shot["name"],
+                        sequence["name"],
+                        episode["name"],
+                        project_name)
+                )
+                continue
 
             else:
-                try:
-                    kabaret_object = self.get_kabaret_shot(
-                        project_name,
-                        film_name,
+                message = "Successfully connected shot '{}' in sequence '{}' " \
+                    "of film '{}' for project '{}'".format(
+                        shot_name,
                         sequence_name,
-                        shot_name
+                        film_name,
+                        project_name
                     )
-
-                except ShotNotFoundError:
-                    self.kitsu_logger.debug(
-                        "Could not find shot '{}' in sequence '{}' "
-                        "of film '{}' for project '{}'".format(
-                            shot["name"],
-                            sequence["name"],
-                            episode["name"],
-                            project_name)
-                    )
-                    continue
-
-                else:
-                    message = "Successfully connected shot '{}' in sequence '{}' " \
-                        "of film '{}' for project '{}'".format(
-                            shot_name,
-                            sequence_name,
-                            film_name,
-                            project_name
-                        )
 
             kabaret_object.set_prod_tracker_id(shot["id"])
             self.kitsu_logger.debug(message)
