@@ -103,8 +103,9 @@ class ActivateSanityChecks(SmksAction):
         self.original_sanity_check_data = original_sanity_check_json.get("sanity_checks")
         self.original_categories = original_sanity_check_json.get("category")
 
-        # Need to maintain all tasks on projects here
-        self.task_list = ["Mod", "Shading", "Rig", "Facial"]
+        self.task_list = []
+        for category in self.original_categories:
+            self.task_list.extend([task for task in category.get("tasks") if task not in self.task_list])
         self.current_task = self.task_list[0]
 
     def needs_dialog(self):
