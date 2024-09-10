@@ -29,7 +29,7 @@ class CheckItem:
         """
         check_state = self.check.initial_state and parent_initial_state
         self.check_item_widget.checkbox_item.setChecked(check_state)
-        self.check_item_widget.checkbox_item.setDisabled(not parent_initial_state)
+        self.check_item_widget.setDisabled(not parent_initial_state)
 
     def update_check_icon(self):
         """Update the icon and widget state used depending of the result state.
