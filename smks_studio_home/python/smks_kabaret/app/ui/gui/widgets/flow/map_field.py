@@ -565,7 +565,7 @@ class SmksFilterLineEdit(MapFieldFilterLineEdit):
     def __init__(self, parent, map_tree):
         super(SmksFilterLineEdit, self).__init__(parent, map_tree)
         self._settings = QtCore.QSettings()
-        self._key = "map_filter/{}".format(".".join(self.map_tree.oid.split("/")[-2:]))
+        self._key = "{}/map_filter".format(self.map_tree.oid)
         saved_value = self._settings.value(self._key, None)
         if saved_value:
             self.setText(saved_value)

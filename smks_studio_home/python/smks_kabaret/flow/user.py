@@ -4,6 +4,7 @@ import logging
 import getpass
 import collections
 import json
+import ssl
 
 from six import string_types as basestring
 
@@ -12,7 +13,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksMap, SmksDynamicMap
 
 from smks_studio.utils.flow_utils import ActionMirror
-from ldap3 import Server, Connection, ALL, SUBTREE
+from ldap3 import Server, Connection, ALL, SUBTREE, Tls
 
 
 class AddProjectConnectAction(flow.ConnectAction):
@@ -709,7 +710,15 @@ class Users(flow.Map):
             return
 
         # Query active directory for user's info with ldap
-        server = Server("supamonks.lan", get_info=ALL)
+
+        tls_configuration = Tls(validate=ssl.CERT_NONE, version=ssl.PROTOCOL_TLSv1)
+        server = Server(
+            "supamonks.lan",
+            get_info=ALL,
+            use_ssl=True,
+            tls=tls_configuration,
+            port=636
+        )
         connection = Connection(
             server=server,
             user="supa-kabaret-ldap",

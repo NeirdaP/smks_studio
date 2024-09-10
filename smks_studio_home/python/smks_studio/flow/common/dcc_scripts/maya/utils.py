@@ -1636,13 +1636,21 @@ def copy_vertices(objects, relations, worker=None):
                 worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
 
 
-def merge_alembic(alembic_path, merge_list, worker=None):
+def merge_alembic(
+        alembic_path,
+        merge_list,
+        force_copy_vertices=False,
+        worker=None):
     """
     Merges the given alembic to the given objects
-    :param str alembic_path: path of the alembic
-    :param list[str] merge_list: list of object to merge the alembic on
-    :return:
+    Args:
+        alembic_path (str): path of the alembic
+        merge_list (list[str]): list of object to merge the alembic on
+        force_copy_vertices (bool): If true, copies vertices
+        of the source to the destination
+        worker: worker
     """
+
     import maya.mel as mel
 
     if not worker:
@@ -1706,7 +1714,13 @@ def merge_alembic(alembic_path, merge_list, worker=None):
 
     # Check for the alembics shapes, if they have no connections in the .inMesh,
     # connect there .outMesh directly to the source object
-
+    if force_copy_vertices:
+        relations = [relation_dict.get(obj) for obj in relation_dict.keys()]
+        copy_vertices(
+            objects=relation_dict.keys(),
+            relations=relations,
+            worker=worker
+        )
     # Get all transforms data
     for transform in transforms:
         transform_real_name = transform.split("|")[-1]

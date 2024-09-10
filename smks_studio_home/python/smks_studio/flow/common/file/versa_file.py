@@ -319,8 +319,14 @@ class VersaSystem(VersioningSystem):
             versions.append(version_name)
         if also_validate:
             versions.append(self.get_valid_version())
-        data = json.dumps({'author': self.root().session().cmds.Flow.current_user()["account_name"], 'message': message.replace('\\', '/'),
-                           'versions': versions, 'from_head': not file.is_folder()})
+        data = json.dumps(
+            {
+                "author": self.root().session().cmds.Flow.current_user()["account_name"],
+                "message": message.replace("\\", "/").replace("\"", "'"),
+                "versions": versions,
+                "from_head": not file.is_folder()
+            }
+        )
         self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
 
     def revision_is_valid(self, file, rev_id):

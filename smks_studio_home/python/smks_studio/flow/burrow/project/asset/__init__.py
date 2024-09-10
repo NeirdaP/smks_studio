@@ -193,7 +193,7 @@ class ChangePack(SmksAction):
     def get_child_relative_oid(self, relation):
         if relation is ChangePack.pack:
             # be sure to use correctly class attributes cause it refer to the Relation
-            return self._assets.add_task.pack.oid()
+            return self._assets.add_asset.pack.oid()
 
     def needs_dialog(self):
         return True

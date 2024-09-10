@@ -199,7 +199,8 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
                 job_name_suffix=' CHECK FRAMES',
                 job_start_callback_oid=job_start_callback_oid,
                 job_end_callback_oid=job_end_callback_oid,
-                job_error_limit=job_error_limit
+                job_error_limit=job_error_limit,
+                override_job_error_limit=override_job_error_limit
             )
 
         return jobs_ids

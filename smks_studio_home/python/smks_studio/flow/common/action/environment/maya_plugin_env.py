@@ -400,7 +400,7 @@ class BiomesPlugin(PluginEnvironment):
         return "{}/biomes/plugins/maya/plug-ins".format(self.get_plugin_root_path())
 
     def get_icons_path(self):
-        return "{}/plugins/maya/icons".format(self.get_plugin_root_path())
+        return "{}/biomes/plugins/maya/icons".format(self.get_plugin_root_path())
 
     def get_user_setup_path(self):
         return "{}/plugins/maya/scripts/userSetup.py".format(self.get_scripts_path())
