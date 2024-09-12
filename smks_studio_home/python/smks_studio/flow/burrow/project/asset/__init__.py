@@ -4,6 +4,8 @@ Asset Module
 import getpass
 import logging
 import os
+import csv
+import gazu
 
 from kabaret import flow
 
@@ -913,6 +915,135 @@ class AddAsset(AddTask):
         super(AddAsset, self)._connect_task_to_prod_tracker(asset)
         asset.change_pack(self.pack.get())
 
+class Line():
+    """
+    Presenter class to easily fill a csv file.
+    """
+    def __init__(self, asset_name="N/A", episodes="N/A", asset_type="N/A", type_status="N/A", pack_design_status="N/A", modeling_status="N/A", texturing_status="N/A", shading_status="N/A", shading_deliver_status="N/A", rig_status="N/A", rig_deliver_status="N/A", usable_status="N/A", asset_of="N/A"):
+        self.asset_name = asset_name
+        self.episodes = episodes
+        self.asset_type = asset_type
+        self.type_status = type_status
+        self.pack_design_status = pack_design_status
+        self.modeling_status = modeling_status
+        self.texturing_status = texturing_status
+        self.shading_status = shading_status
+        self.shading_deliver_status = shading_deliver_status
+        self.rig_status = rig_status
+        self.rig_deliver_status = rig_deliver_status
+        self.usable_status = usable_status
+        self.asset_of = asset_of
+
+    @property
+    def episodes(self):
+        return self._episodes
+    
+    @episodes.setter
+    def episodes(self, value):
+        if not value:
+            self._episodes = "N/A"
+        elif isinstance(value, str):
+            self._episodes = value
+        elif isinstance(value, set):
+            self._episodes = ",".join(list(value))
+        else:
+            raise KeyError(f"Value {value} should be of type str() or set() or None but is of type {type(value)}")
+
+    def format_as_str(self):
+        return ",".join(self.format_as_ordered_list())
+
+    def format_as_ordered_list(self):
+        return [self.asset_name, self.episodes, self.asset_of, self.asset_type, self.type_status, self.pack_design_status, self.modeling_status, self.texturing_status, self.shading_status, self.shading_deliver_status, self.rig_status, self.rig_deliver_status, self.usable_status]
+
+
+class ExportKitsuAssetList(SmksAction):
+    '''
+    Script permettant d'exporter la liste de tous les assets du projet depuis Kitsu sous forme la forme d'un fichier CSV.
+    Les infos récupérées et le formattage du CSV ont été défini par les prods de JOBS.
+    '''
+    ICON = 'kitsu-fleche'
+    download_path = flow.Param("G:\\Drive partagés\\production\\_productionsEnCours\\jobs\\documents\\kitsu_asset_tracking.csv")
+
+    def needs_dialog(self):
+        return True
+    
+    def run(self, button):
+        kitsu_url = "https://supamonks.cg-wire.com"
+        gazu.set_host(f"{kitsu_url}/api")
+        gazu.set_event_host(kitsu_url)
+        gazu.log_in("supaservice@supamonks.com", "8dGYZqby!$JqWy")
+
+        jobs_project = gazu.project.get_project_by_name("JOBS")
+        assets = gazu.asset.all_assets_for_project(jobs_project)
+
+        with open(self.path.get(), "w", newline='') as csv_file: #newline arg setted to prevent windows from creating blank line in csv file
+            writer = csv.writer(csv_file)
+            headers = Line(asset_name="Asset",
+                        episodes="Episodes",
+                        asset_of="Asset Of",
+                        asset_type="AssetType",
+                        type_status="Type",
+                        pack_design_status="Pack Design",
+                        modeling_status="Modeling",
+                        texturing_status="Texturing",
+                        shading_status="Shading",
+                        shading_deliver_status="ShadingDeliver",
+                        rig_status="Rig",
+                        rig_deliver_status="Rig Deliver",
+                        usable_status="Usable").format_as_ordered_list()
+            
+            writer.writerow(headers)
+            total_assets = len(assets)
+            for i, asset in enumerate(assets):
+                if i % 10 == 0:
+                    print(f"{i}/{total_assets} traités")
+
+                # Episodes where asset appears
+                casted_in_episode = set()
+                for casted in gazu.casting.get_asset_cast_in(asset):
+                    if 'episode_name' in casted.keys():
+                        casted_in_episode.add(casted.get('episode_name'))
+
+                # Asset Type
+                asset_type = gazu.asset.get_asset_type_from_asset(asset)
+                
+                line = Line(
+                    asset_name=asset.get('name'),
+                    episodes=casted_in_episode,
+                    asset_type=asset_type.get('name')
+                    )
+                
+                # Asset Metadata
+                if asset.get('data','None'):
+                    asset_of = asset.get('data').get('asset_of', None)
+                    if asset_of:
+                        line.asset_of = asset_of
+
+                # Asset Tasks
+                asset_tasks = gazu.task.all_tasks_for_asset(asset)
+
+                for task in asset_tasks:
+                    if task.get('task_type_name') == "Type":
+                        line.type_status = task.get('task_status_name')
+                    elif task.get('task_type_name') == "Pack Design":
+                        line.pack_design_status = task.get('task_status_name')
+                    elif task.get('task_type_name') == "Modeling":
+                        line.modeling_status = task.get('task_status_name')
+                    elif task.get('task_type_name') == "Texturing":
+                        line.texturing_status = task.get('task_status_name')
+                    elif task.get('task_type_name') == "Shading":
+                        line.shading_status = task.get('task_status_name')
+                    elif task.get('task_type_name') == "ShadingDeliver":
+                        line.shading_deliver_status = task.get('task_status_name')
+                    elif task.get('task_type_name') == "Rig":
+                        line.rig_status = task.get('task_status_name')
+                    elif task.get('task_type_name') == "Rig Deliver":
+                        line.rig_deliver_status = task.get('task_status_name')
+                    elif task.get('task_type_name') == "Usable":
+                        line.usable_status = task.get('task_status_name')
+            
+                writer.writerow(line.format_as_ordered_list())
+
 
 class Assets(Tasks):
     ICON = 'bank'
@@ -925,7 +1056,7 @@ class Assets(Tasks):
     add_task = flow.Child(AddAsset).ui(label="Add Asset")
     edit_settings = flow.Child(GoToSettings)
     sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
-
+    export_asset_list = flow.Child(ExportKitsuAssetList).ui(label="Export Asset List from Kitsu (csv)")
     _prod_tracker_id = flow.Param()
 
     def columns(self):
