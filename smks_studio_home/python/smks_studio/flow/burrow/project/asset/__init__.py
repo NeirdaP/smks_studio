@@ -962,7 +962,11 @@ class ExportKitsuAssetList(SmksAction):
     Les infos récupérées et le formattage du CSV ont été défini par les prods de JOBS.
     '''
     ICON = 'kitsu-fleche'
+    download_path = flow.Param("G:\\Drive partagés\\production\\_productionsEnCours\\jobs\\documents\\kitsu_asset_tracking.csv")
 
+    def needs_dialog(self):
+        return True
+    
     def run(self, button):
         kitsu_url = "https://supamonks.cg-wire.com"
         gazu.set_host(f"{kitsu_url}/api")
@@ -972,9 +976,7 @@ class ExportKitsuAssetList(SmksAction):
         jobs_project = gazu.project.get_project_by_name("JOBS")
         assets = gazu.asset.all_assets_for_project(jobs_project)
 
-        download_path = "G:\\Drive partagés\\production\\_productionsEnCours\\jobs\\documents\\kitsu_asset_tracking.csv"
-
-        with open(download_path, "w", newline='') as csv_file: #newline arg setted to prevent windows from creating blank line in csv file
+        with open(self.path.get(), "w", newline='') as csv_file: #newline arg setted to prevent windows from creating blank line in csv file
             writer = csv.writer(csv_file)
             headers = Line(asset_name="Asset",
                         episodes="Episodes",
