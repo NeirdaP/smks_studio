@@ -15,7 +15,7 @@ from smks_studio.flow.common.action.maya_client_actions import (
     AddToBakeOutputAction, RemoveFromBakeOutputAction,
     AddToGPUControllerOutputAction, RemoveFromGPUControllerOutputAction,
     MayaWorkContext, ShapeRenamer, SanityChecksAction,
-    CreateTexturePreviewAction
+    CreateTexturePreviewAction, ImportAssignMayaDisplayShader
 )
 
 
@@ -67,6 +67,7 @@ class MayaRigContext(MayaWorkContext):
     with flow.group("Tools"):
         create_texture_previews = flow.Child(CreateTexturePreviewAction)
         shape_renamer = flow.Child(ShapeRenamer)
+        import_maya_display_shader = flow.Child(ImportAssignMayaDisplayShader)
 
 
 class MayaRigWork(MayaWork):
