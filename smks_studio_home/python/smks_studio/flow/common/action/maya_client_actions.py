@@ -17,6 +17,7 @@ from .images import PDPlayer
 from .in_dcc_actions import SupaSaveClientAction
 from .video import QuickTime
 from smks_studio.resources import json  # do dot remove this import
+from smks_studio.flow.burrow.project.asset.actors import retrieve_shader
 
 from smks_studio.utils.color import (
     GREEN_BUTTON_COLOR, GRAY_BUTTON_COLOR, ORANGE_BUTTON_COLOR, RED_BUTTON_COLOR,
@@ -2256,3 +2257,15 @@ class CreateTexturePreviewAction(SmksAction):
 
         maya_utils.cmds.DisplayShadedAndTextured()
         logging.getLogger("kabaret.smks_studio").info("{}: {} Textures Reloaded !".format(task, count))
+
+
+class ImportAssignMayaDisplayShader(SmksAction):
+    """
+    Seek MayaDisplayShader from current asset shading task if available.
+    If found, use shader assignations file to reassign to current scene.
+    """
+    ICON = "shader"
+    work = flow.Parent(2)
+
+    def run(self, button):
+        retrieve_shader(self.work.asset)
