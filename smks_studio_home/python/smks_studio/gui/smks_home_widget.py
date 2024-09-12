@@ -454,9 +454,7 @@ class SmksButtonHomePage(ButtonHomePage):
         self.current_status.setStyleSheet('color:palette(highlight)')
 
         for status, buttons in self.project_buttons.items():
-            print(status)
             for button in buttons:
-                print(button.name)
                 layout.addWidget(button)
         self.update_buttons_visibility()
 
