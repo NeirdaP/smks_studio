@@ -10,7 +10,7 @@ import logging
 import os
 import traceback
 import json
-from qtpy import QtWidgets
+
 
 from kabaret import flow
 from kabaret.app import resources
@@ -84,6 +84,7 @@ class ShadingRenderSet(BlenderScene):
 
 
 class ActivateSanityChecks(SmksAction):
+
     project = flow.Parent()
 
     def __init__(self, parent, name):
@@ -175,6 +176,9 @@ class ActivateSanityChecks(SmksAction):
         self.project.set_project_sanity_check_settings(self.sanity_check_data)
 
     def build_dialog(self):
+        from qtpy import QtWidgets
+        from smks_studio.flow.burrow.project.sanity_check_management import SanityCheckBoxWidget
+
         self.dialog = QtWidgets.QDialog(self.root().session().main_window_manager.main_window)
         categories_to_layouts = {}
 
@@ -224,20 +228,6 @@ class ActivateSanityChecks(SmksAction):
         self.load_sanity_check_data()
         self.build_dialog()
         self.dialog.show()
-
-
-class SanityCheckBoxWidget(QtWidgets.QCheckBox):
-
-    def __init__(self, label, data, dialog):
-        super().__init__(label)
-        self.label = label
-        self.dialog = dialog
-        self.recurse = True
-        self.setChecked(data.get("checked"))
-        self.stateChanged.connect(self.update_check_state)
-
-    def update_check_state(self):
-        self.dialog.update_check_state(self.label, self.isChecked(), self.recurse)
 
 
 class BurrowProject(SmksProject):
