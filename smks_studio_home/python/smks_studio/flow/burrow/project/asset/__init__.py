@@ -991,7 +991,7 @@ class ExportKitsuAssetList(SmksAction):
                         rig_status="Rig",
                         rig_deliver_status="Rig Deliver",
                         usable_status="Usable").format_as_ordered_list()
-            return
+
             writer.writerow(headers)
             total_assets = len(assets)
             for i, asset in enumerate(assets):
