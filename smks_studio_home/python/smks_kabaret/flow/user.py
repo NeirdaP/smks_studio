@@ -614,7 +614,7 @@ class User(flow.Object):
             if self.is_current_user():
                 self._current_machine.set(os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME", ''))
             user_info = "<h3>%s</h3>" \
-                        "<h4>Machine: %s</h4>" % (self.get_full_name().get(), self._current_machine.get())
+                        "<h4>Machine: %s</h4>" % (self.get_full_name(), self._current_machine.get())
             sum_up = [
                 '<table><tr>',
                 '<td valign=\"middle\"><img src="%s" height="80"/></td>' % self.picture(),
