@@ -145,7 +145,7 @@ def walk_files(directory, skip_directory=skip_version_and_hidden_directory):
 def repath_file(file_path, rvs_client):
     ext = os.path.splitext(file_path)[-1]
 
-    if ext not in (".ma", ".vrak", ".nk"):
+    if ext not in (".ma", ".nk"):
         return
 
     # ensure file is editable
@@ -156,8 +156,6 @@ def repath_file(file_path, rvs_client):
 
     if ext == ".ma":
         run_repath_maya(file_path)
-    elif ext == ".vrak":
-        repath_text_file(file_path)
     elif ext == ".nk":
         run_repath_nuke(file_path)
 

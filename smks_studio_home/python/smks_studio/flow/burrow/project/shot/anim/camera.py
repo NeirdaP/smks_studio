@@ -126,12 +126,10 @@ class CameraTask(BaseAnimTask):
 
     def reset_camera(self, wait=False):
         import time
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
         self.inputs.clear()
 
         cam = self.root().project().assets.get_default_cam()
         cam.make_cam_jobs.wait_current_job()  # camera may be currently building
-        cam = cam.get_task_of_type(ActorizationTask)
         if not cam:
             raise RuntimeError("Cannot make camera for shot, there is no camera asset !")
 

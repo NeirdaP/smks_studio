@@ -10,7 +10,6 @@ from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
     ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
 )
-from smks_studio.utils.flow_utils import convert_dict_to_flow_tree
 
 
 class BlenderRenderingSettings(SmksObject):

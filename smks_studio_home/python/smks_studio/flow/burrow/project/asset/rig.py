@@ -641,7 +641,6 @@ class MayaGPUActor(MayaActor):
 
         worker.set_progress(9, 10, "Saving")
         self.save_and_publish(worker, job)
-        self.send_to_actorize_task()
 
 
 class MayaGPUCacheActor(MayaActor):
@@ -706,5 +705,3 @@ class MayaGPUCacheActor(MayaActor):
                 message = "Initialize Product From %s:%s" % (source, source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
-
-        self.send_to_actorize_task()

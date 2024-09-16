@@ -232,7 +232,7 @@ class ActivateSanityChecks(SmksAction):
 
 class BurrowProject(SmksProject):
     """
-    Burrow home page, like Organ, it is mainly a list of assets and films with some settings.
+    Burrow home page, it is mainly a list of assets and films with some settings.
 
     To initialize it, please refer to this page
     https://www.notion.so/supamonks/Burrow-2231f19a01604014bf07dca45588d433

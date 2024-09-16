@@ -51,15 +51,6 @@ except ImportError:
 else:
     script_view = ScriptView
 
-
-try:
-    from browser_view.view import BrowserView
-except ImportError:
-    browser_view = None
-else:
-    browser_view = BrowserView
-
-
 try:
     from kabaret.ingrid.ingrid_view import InGridView
 except ImportError:
@@ -467,10 +458,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         if script_view:
             type_name = self.register_view_type(script_view)
-            self.add_view(type_name, hidden=True)
-
-        if browser_view:
-            type_name = self.register_view_type(browser_view)
             self.add_view(type_name, hidden=True)
 
         if ingrid_view:

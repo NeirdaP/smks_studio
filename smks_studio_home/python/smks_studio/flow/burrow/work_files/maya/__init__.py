@@ -15,8 +15,6 @@ from smks_studio.flow.common.file.versioning import VersionHistoryEntry, Version
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
-from smks_studio.utils.file import file_modification_date
-
 
 def repath_broken_textures(job, messager=None):
     import tempfile
