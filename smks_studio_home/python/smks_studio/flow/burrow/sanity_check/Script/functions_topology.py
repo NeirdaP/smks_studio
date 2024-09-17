@@ -19,7 +19,7 @@ def no_present_log(name):
     return "There is no {name} present in the set output.".format(name=name)
 
 
-def decorator(function):
+def check_for_set_output_content(function):
     @wraps(function)  # essential to conserve the doc
     def check_input(set_list, option=""):
         output_content = get_set_output_content(set_list, option)
@@ -31,7 +31,7 @@ def decorator(function):
     return check_input
 
 
-@decorator
+@check_for_set_output_content
 def triangle_fnc(set_list):
     """ Check for any triangles on the objects.
     """
@@ -53,7 +53,7 @@ def triangle_fnc(set_list):
     }
 
 
-@decorator
+@check_for_set_output_content
 def ngon_fnc(set_list):
     """Check for any faces that have more than 4 vertices on the objects.
     """
@@ -75,7 +75,7 @@ def ngon_fnc(set_list):
     }
 
 
-@decorator
+@check_for_set_output_content
 def stars_fnc(set_list):
     """Check for any vertices that are connected to at least 5 edges on the objects.
     """
@@ -97,7 +97,7 @@ def stars_fnc(set_list):
     }
 
 
-@decorator
+@check_for_set_output_content
 def intermediate_shape_fnc(set_list):
     """ Check for any intermediate shapes.
     """
@@ -124,7 +124,7 @@ def fix_intermediate_shape(result):
     cmds.delete(result.found_items)
 
 
-@decorator
+@check_for_set_output_content
 def ghost_shapes_fnc(set_list):
     """
     Check for shape nodes that doesn't have any connections.
@@ -153,7 +153,7 @@ def ghost_shapes_fnc(set_list):
     }
 
 
-@decorator
+@check_for_set_output_content
 def uvs_presence_fnc(set_list):
     """
     Check for meshes that does not have UV mapping coordinates.
@@ -174,7 +174,7 @@ def uvs_presence_fnc(set_list):
     }
 
 
-@decorator
+@check_for_set_output_content
 def uvs_cross_udim_fnc(set_list):
     """
     Check for objects that have UV mapping coordinates not in UDIM bounds.
@@ -235,7 +235,7 @@ def uvs_cross_udim_fnc(set_list):
     }
 
 
-@decorator
+@check_for_set_output_content
 def overlapping_uvs_fnc(set_list):
     """
     Check for objects that have UV mapping coordinates that overlap.
@@ -312,7 +312,7 @@ def meshes_history_fnc(set_list):
                      "type of error": State.WARNING})
 
 
-@decorator
+@check_for_set_output_content
 def number_of_uv_sets_fnc(set_list):
     """
     Check each mesh has only one UV set.
@@ -322,7 +322,8 @@ def number_of_uv_sets_fnc(set_list):
 
     for shape in obj_in_set:
         indices = cmds.polyUVSet(shape, query=True, allUVSetsIndices=True)
-        if len(indices) != 1:
+
+        if not indices or len(indices) != 1:
             mesh_with_more_than_one_uv_list.append(shape)
 
     message = "All the meshes present in the set output have only one UV."
@@ -345,7 +346,7 @@ def name_of_uv_sets_fnc(set_list):
 
     for shape in obj_in_set:
         indices = cmds.polyUVSet(shape, query=True, allUVSetsIndices=True)
-        if len(indices) == 1:
+        if indices and len(indices) == 1:
             name = cmds.getAttr(shape + ".uvSet[0].uvSetName")
             if name != "map1":
                 mesh_with_more_than_one_uv_list.append(shape)
