@@ -708,7 +708,8 @@ class MayaWork(Work):
             worker.warning(warning)
         if errors:
             error = "\n".join(
-                "Error when handling {}: {}".format(name, str(e)) for (name, e, _) in errors
+                "Error when handling {}: {}. {}".format(
+                    name, str(e), traceback_message) for (name, e, traceback_message) in errors
             )
             raise RuntimeError(error)
 

@@ -591,9 +591,8 @@ class MayaConfoRenderWork(MayaWork):
                         namespace, len(namespace_content), len(namespace_dict["roots"])
                     )
                 )
+
             maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root, r=True)
-            if namespace_dict["parent"]:
-                maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
 
     def make_parent_object_from_asset_ref(self, asset_ref):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
