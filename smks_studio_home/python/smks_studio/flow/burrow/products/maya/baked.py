@@ -386,7 +386,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
     namespace = flow.Param("").ui(editable=False)
     asset_from = SmksConnection(flow.Object)
     parallel = flow.BoolParam(False)
-    force_copy_vertices = flow.BoolParam(False)
+    force_copy_vertices = flow.BoolParam(True)
 
     def get_related_input(self):
         return self._task.inputs.get_mapped(self.namespace.get())

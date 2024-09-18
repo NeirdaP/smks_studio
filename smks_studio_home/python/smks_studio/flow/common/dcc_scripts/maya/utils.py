@@ -1639,7 +1639,7 @@ def copy_vertices(objects, relations, worker=None):
 def merge_alembic(
         alembic_path,
         merge_list,
-        force_copy_vertices=False,
+        force_copy_vertices=True,
         worker=None):
     """
     Merges the given alembic to the given objects
