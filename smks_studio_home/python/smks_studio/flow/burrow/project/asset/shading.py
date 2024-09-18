@@ -27,6 +27,7 @@ from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.common.file.maya import AssFile
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
+from smks_studio.flow.burrow.project.asset.actors import retrieve_shader
 
 
 class ShadingBlenderProduct(BlenderProduct):
@@ -268,7 +269,7 @@ class MayaAssActor(MayaActor):
 
         arnold.load_mtoa()
 
-        self.retrieve_shader()
+        retrieve_shader(self.get_asset())
         self.pre_configure_scene(job, worker)
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, "Exporting Ass")

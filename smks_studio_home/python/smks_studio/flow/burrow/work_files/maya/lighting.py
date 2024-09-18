@@ -551,6 +551,7 @@ class MayaConfoRenderWork(MayaWork):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorGPUBaked
+        logger = logging.getLogger("kabaret.smks_studio")
         actor_roots_dict = {}
         for asset_ref in product.assets.mapped_items():
             proxy_actor = asset_ref.ref.get().get_proxy_actor()
@@ -563,6 +564,9 @@ class MayaConfoRenderWork(MayaWork):
             except RuntimeError:
                 # Namespace already exist
                 pass
+            if not os.path.exists(proxy_actor.get_direct_read_path()):
+                logger.warning("Proxy Actor of {} does not exist".format(asset_ref.ref.get().name()))
+                continue
             maya_utils.add_reference(proxy_actor.get_direct_read_path(), namespace=namespace)
             render_actor_roots = maya_utils.roots_of(
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
@@ -591,8 +595,21 @@ class MayaConfoRenderWork(MayaWork):
                         namespace, len(namespace_content), len(namespace_dict["roots"])
                     )
                 )
+            # Check if roots are empty, if it is, it means proxy actor is empty.
+            # We cant just let the cmds.parent happen even if given objects is None,
+            # as if None is given, it will parent selection instead and we don't want that
 
-            maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root, r=True)
+            if not namespace_dict["roots"]:
+                logger.warning("Proxy Actor of {} is empty".format(product.get_asset()))
+                if namespace_dict["parent"]:
+                    maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+                continue
+
+            maya_utils.cmds.parent(list(namespace_dict["roots"]), namespace_gpu_root, r=True)
+
+            if namespace_dict["parent"]:
+                maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+
 
     def make_parent_object_from_asset_ref(self, asset_ref):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
