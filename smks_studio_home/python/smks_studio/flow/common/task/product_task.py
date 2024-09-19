@@ -522,10 +522,10 @@ class WorkOrProductTypes(SmksMultiChoice):
 
     def unfiltered_choices(self):
         if not self._choices:
-            for type in ProductTask.AVAILABLE_PRODUCT_TYPES:
-                self._choices[type.type_name()] = type
-            for type in ProductTask.AVAILABLE_WORK_TYPES:
-                self._choices[type.type_name()] = type
+            for product_type in ProductTask.AVAILABLE_PRODUCT_TYPES:
+                self._choices[product_type.type_name()] = product_type
+            for work_type in ProductTask.AVAILABLE_WORK_TYPES:
+                self._choices[work_type.type_name()] = work_type
         return self._choices
 
     def get_types(self):
