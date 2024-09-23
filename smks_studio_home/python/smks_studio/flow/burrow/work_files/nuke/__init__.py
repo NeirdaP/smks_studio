@@ -648,10 +648,14 @@ class NukeWork(Work):
         self.build_write_nodes(is_update, origin_pos, max_y, settings, worker)
         self.configure_read_nodes(main_read, is_update, origin_pos, max_y, worker)
 
-        job.set_progress(75, 100, "Saving")
+        job.set_progress(75, 100, "Apply Init Hook")
+        # Apply init hooks
+        self._apply_init_hooks(work=self)
+
+        job.set_progress(80, 100, "Saving")
         nuke.scriptSave(comp_script)
         if job.do_publish.get():
-            job.set_progress(80, 100, "Publishing")
+            job.set_progress(90, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def build_write_nodes(self, is_update, origin_pos, max_y, settings, worker):
