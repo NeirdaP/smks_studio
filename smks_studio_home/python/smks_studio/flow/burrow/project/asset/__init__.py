@@ -976,7 +976,7 @@ class ExportKitsuAssetList(SmksAction):
         jobs_project = gazu.project.get_project_by_name("JOBS")
         assets = gazu.asset.all_assets_for_project(jobs_project)
 
-        with open(self.path.get(), "w", newline='') as csv_file: #newline arg setted to prevent windows from creating blank line in csv file
+        with open(self.download_path.get(), "w", newline='') as csv_file: #newline arg setted to prevent windows from creating blank line in csv file
             writer = csv.writer(csv_file)
             headers = Line(asset_name="Asset",
                         episodes="Episodes",
@@ -991,7 +991,7 @@ class ExportKitsuAssetList(SmksAction):
                         rig_status="Rig",
                         rig_deliver_status="Rig Deliver",
                         usable_status="Usable").format_as_ordered_list()
-            
+
             writer.writerow(headers)
             total_assets = len(assets)
             for i, asset in enumerate(assets):
