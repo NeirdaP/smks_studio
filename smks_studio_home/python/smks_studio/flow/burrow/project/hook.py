@@ -15,11 +15,11 @@ class WhenToExecuteChoice(SmksMultiChoice):
 
     DEFAULT_EDITOR = "smks_multichoice"
 
-    INIT, OPEN, SAVE, PUBLISH = "Initialisation", "Opening", "Before Save", "Before Publish"
+    INIT, OPEN, SAVE, PUBLISH = "Initialize", "Opening", "Before Save", "Before Publish"
 
     def choices(self):
         return [
-            self.OPEN, self.SAVE, self.PUBLISH
+            self.INIT, self.OPEN, self.SAVE, self.PUBLISH
         ]
 
 
