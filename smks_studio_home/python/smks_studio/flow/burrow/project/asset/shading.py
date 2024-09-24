@@ -421,7 +421,6 @@ class MayaShader(MayaProduct):
         from third_party.smks_core.api.smks_studio import get_shaders_assignations
         from smks_studio.flow.common.dcc_scripts.maya import utils
         import maya.cmds as cmds
-        import logging
 
         casting = self._asset.casting.mapped_items()
         casting_namespaces = [casted.namespace.get() for casted in casting]
