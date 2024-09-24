@@ -520,7 +520,7 @@ class MayaAnimActor(MayaActor):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.burrow.project.asset.actors import retrieve_shader
+        from smks_studio.flow.burrow.project.asset.actors import import_and_assign_display_shader
         super().post_configure_scene(job, worker)
         # Remove posing unnecessary sets at the very end of the process
         posing_set_name = self.get_asset().get_posing_output_set_name()
@@ -529,7 +529,7 @@ class MayaAnimActor(MayaActor):
             utils.cmds.delete(posing_set_name)
         if len(utils.cmds.ls(output_set_name)) > 0:
             utils.cmds.delete(output_set_name)
-        retrieve_shader(self.get_asset())
+        import_and_assign_display_shader(self.get_asset())
 
 
 class MayaGPUActor(MayaActor):
@@ -662,11 +662,9 @@ class MayaGPUCacheActor(MayaActor):
         return super(MayaGPUCacheActor, self)._injection_provider(slot_name, default_type)
 
     def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.burrow.project.asset.actors import retrieve_shader
-
+        from smks_studio.flow.burrow.project.asset.actors import import_and_assign_display_shader
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
             pass
@@ -677,20 +675,20 @@ class MayaGPUCacheActor(MayaActor):
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.get_direct_read_path())
-        retrieve_shader(self.get_asset())
+        import_and_assign_display_shader(self.get_asset())
         self.pre_configure_scene(job, worker)
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
         bake_output_set_name = maya_utils.find_backward_compatible_set(self._asset.get_bake_output_set_name())
-        objects = utils.filter_set_content(bake_output_set_name)
-        objects = utils.ls(objects, visible=True)
+        objects = maya_utils.filter_set_content(bake_output_set_name)
+        objects = maya_utils.ls(objects, visible=True)
 
-        utils.delete_others(objects)
+        maya_utils.delete_others(objects)
 
         bake.export_gpu_cache(
             self.file.local_path(),
-            objects=utils.ls("|::*", transforms=True),
+            objects=maya_utils.ls("|::*", transforms=True),
             start=1, end=1, messager=worker.message
         )
 

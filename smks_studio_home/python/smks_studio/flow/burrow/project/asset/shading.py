@@ -27,7 +27,7 @@ from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.common.file.maya import AssFile
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-from smks_studio.flow.burrow.project.asset.actors import retrieve_shader
+from smks_studio.flow.burrow.project.asset.actors import import_and_assign_display_shader
 
 
 class ShadingBlenderProduct(BlenderProduct):
@@ -136,7 +136,8 @@ class MayaShadingTask(AssetDispatcherTask):
             MayaProxyActor,
             MayaBifrostActor,
             MayaShadingRenderProduct,
-            MayaDisplayShader
+            MayaDisplayShader,
+            MayaRenderShader
         ]
 
     def on_validate(self, validated):
@@ -146,6 +147,7 @@ class MayaShadingTask(AssetDispatcherTask):
             self.ensure_product_from_work(validated, MayaAssActor)
             self.ensure_product_from_work(validated, MayaBifrostActor)
             self.ensure_product_from_work(validated, MayaDisplayShader)
+            self.ensure_product_from_work(validated, MayaRenderShader)
 
         if isinstance(validated, MayaAssActor):
             self.ensure_product_from_work(validated, MayaProxyActor)
@@ -269,7 +271,7 @@ class MayaAssActor(MayaActor):
 
         arnold.load_mtoa()
 
-        retrieve_shader(self.get_asset())
+        import_and_assign_display_shader(self.get_asset())
         self.pre_configure_scene(job, worker)
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, "Exporting Ass")
@@ -404,13 +406,13 @@ class MayaRenderActor(MayaActor):
         maya_bifrost_actor.do_publish("", True)
 
 
-class MayaDisplayShader(MayaProduct):
-    TYPENAME = "DisplayShader"
+class MayaShader(MayaProduct):
+    TYPENAME = "Shader"
 
     def get_environment_namespace(self):
         return "Lighting"
 
-    def get_shader(self):
+    def get_shaders(self):
         """
         Retrieve assigned shaders and shader engines (excluding casting) and return the result in a list
         Assignation is also saved in an Extra Attribute for each shader listing the objects for which the material
@@ -462,26 +464,6 @@ class MayaDisplayShader(MayaProduct):
             filtered.append(shader)
         return filtered
 
-    def update_rig_actors(self):
-        """
-        Regenerate ActorAnim, MayaGPUCacheActor and MayaGPUActor if they already exist.
-        """
-        from .rig import RigTask
-        from .rig import MayaAnimActor, MayaGPUCacheActor
-
-        rig = self._asset.get_task_of_type(RigTask, create=False)
-
-        if not rig:
-            return
-
-        anim_actor_product = rig.get_product_of_type(MayaAnimActor, create=False)
-        gpu_cache_actor_product = rig.get_product_of_type(MayaGPUCacheActor, create=False)
-
-        if gpu_cache_actor_product:
-            gpu_cache_actor_product.generate(do_publish=True, do_validate=True)
-        if anim_actor_product:
-            anim_actor_product.generate(do_publish=True, do_validate=True)
-
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         import maya.cmds as cmds
@@ -502,16 +484,8 @@ class MayaDisplayShader(MayaProduct):
             namespace = casted.namespace.get()
             utils.reap_reference(namespace, rmv_namespace=False)
 
-        # Remove link between SG and render shader
-        for shadingGroup in cmds.ls(type="shadingEngine"):
-            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source=True, plugs=True)
-            if connection:
-                cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
-            connection = cmds.listConnections(shadingGroup + ".displacementShader", source=True, plugs=True)
-            if connection:
-                cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
-
-        shader_list = self.get_shader()
+        self.pre_configure_scene(job, worker)
+        shader_list = self.get_shaders()
         if not shader_list:
             raise RuntimeError(
                 "No shader found. \n"
@@ -529,6 +503,67 @@ class MayaDisplayShader(MayaProduct):
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 
+
+class MayaRenderShader(MayaShader):
+    TYPENAME = "RenderShader"
+
+    def pre_configure_scene(self, job, worker):
+        import maya.cmds as cmds
+
+        super().pre_configure_scene(job, worker)
+        logger = logging.getLogger("kabaret.smks_studio.shading")
+
+        # Remove display shader linked to SG
+        logger.debug("Removing display shader linked to SG ")
+
+        for shadingGroup in cmds.ls(type="shadingEngine"):
+            connection = cmds.listConnections(shadingGroup + ".surfaceShader", source=True)
+            if connection:
+                cmds.delete(connection[0])
+
+
+class MayaDisplayShader(MayaShader):
+    TYPENAME = "DisplayShader"
+
+    def update_rig_actors(self):
+        """
+        Regenerate ActorAnim, MayaGPUCacheActor and MayaGPUActor if they already exist.
+        """
+        from .rig import RigTask
+        from .rig import MayaAnimActor, MayaGPUCacheActor
+
+        rig = self._asset.get_task_of_type(RigTask, create=False)
+
+        if not rig:
+            return
+
+        anim_actor_product = rig.get_product_of_type(MayaAnimActor, create=False)
+        gpu_cache_actor_product = rig.get_product_of_type(MayaGPUCacheActor, create=False)
+
+        if gpu_cache_actor_product:
+            gpu_cache_actor_product.generate(do_publish=True, do_validate=True)
+        if anim_actor_product:
+            anim_actor_product.generate(do_publish=True, do_validate=True)
+    
+    def pre_configure_scene(self, job, worker):
+        import maya.cmds as cmds
+        
+        super().pre_configure_scene(job, worker)
+        logger = logging.getLogger("kabaret.smks_studio.shading")
+
+        # Remove link between SG and render shader
+        logger.debug("Removing link between SG and render shader")
+
+        for shadingGroup in cmds.ls(type="shadingEngine"):
+            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source=True, plugs=True)
+            if connection:
+                cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
+            connection = cmds.listConnections(shadingGroup + ".displacementShader", source=True, plugs=True)
+            if connection:
+                cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
+
+    def build(self, job, worker):
+        super().build(job, worker)
         self.update_rig_actors()
 
 

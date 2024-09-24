@@ -834,6 +834,11 @@ class Asset(EntityWithMontage):
         mod_task = self.get_task_of_type(ModTask)
         return mod_task.get_product_of_type(MayaModAlembic)
 
+    def get_render_shader(self):
+        from smks_studio.flow.burrow.project.asset.shading import MayaRenderShader
+        shading_task = self.get_task_of_type(MayaShadingTask, create=True)
+        return shading_task.get_product_of_type(MayaRenderShader, create=True)
+
     def get_thumbnail_path(self):
         tasks = self.get_tasks().mapped_items()
         sorted_tasks = sorted(tasks, key=lambda task: self.TASKS_ORDER.get(type(task)) or 0, reverse=True)

@@ -10,7 +10,8 @@ from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor
+from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor, MayaRenderShader
+from smks_studio.flow.burrow.project.asset.actors import import_and_assign_render_shader
 
 
 class ConfoRenderAssemblyController(controller.KabaretAssemblyController):
@@ -439,7 +440,7 @@ class MayaConfoRenderWork(MayaWork):
             super()._ingest_input(worker, main_source_path, input, is_update)
 
     def ingest_product_ref_input(self, worker, product, input):
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorSetBaked, MayaActorGPUBaked, MayaActorAnimBaked
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorGPUBaked, MayaActorAnimBaked
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         if isinstance(product, MayaActorGPUBaked):
@@ -454,7 +455,6 @@ class MayaConfoRenderWork(MayaWork):
             )
 
     def ingest_actor_set_baked(self, product, worker):
-        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.cmds.namespace(add=product.namespace.get())
         for set_alembic in product.set_alembics.mapped_items():
@@ -474,69 +474,33 @@ class MayaConfoRenderWork(MayaWork):
         # Check if a corresponding render actor exists in inputs
 
         asset = product.asset_from.get()
-
-        if not isinstance(product.asset_from.get(), CameraAsset):
-            render_actor = asset.get_render_actor()
-            if not os.path.exists(render_actor.get_direct_read_path()):
-                raise RuntimeError("Asset {} has no RenderActor".format(
-                    asset.name())
-                )
-            # make sure the namespace exist in the scene,
-            # as giving a nested namespace to a reference does not work if it does not already exist
-
-            try:
-                maya_utils.cmds.namespace(add=namespace)
-            except RuntimeError:
-                # Namespace already exist
-                pass
-
-            new_nodes = maya_utils.ensure_reference(
-                render_actor.get_direct_read_path(),
-                namespace=namespace,
-                parent=parent
-            )
-
-            # Reset all transforms  of render actor before merging alembic,
-            # as all the transforms (including hierarchy) will be applied by the alembic
-            to_reset = maya_utils.cmds.ls(new_nodes, type="transform")
-
-            if not to_reset:
-                worker.warning("Cannot find any transforms in {}".format(render_actor.path_basename()))
-                return
-
-            maya_utils.cmds.makeIdentity(to_reset, t=True, r=True, s=True)
-
-            # Get all objects from the namespace recursively (also gets children namespaces)
-            maya_utils.cmds.namespace(setNamespace=namespace)
-            maya_utils.cmds.namespace(relativeNames=True)
-
-            objs = maya_utils.cmds.ls("*", recursive=True, type="mesh")
-            objs = [maya_utils.cmds.listRelatives(obj, p=True)[0]
-                    for obj in objs if maya_utils.cmds.listRelatives(obj, p=True)]
-            objs = ["{}:{}".format(namespace, obj) for obj in objs]
-
-            maya_utils.cmds.namespace(setNamespace=':')
-            maya_utils.cmds.namespace(relativeNames=False)
-
-            failures = maya_utils.merge_alembic(
-                product_path,
-                maya_utils.filter_objects(
-                    objs,
-                    object_types=["mesh"],
-                    all_descendants=False,
-                ),
-                force_copy_vertices=product.force_copy_vertices.get(),
-                worker=worker
-            )
-
-            for fail in failures:
-                worker.warning(str(fail))
-
-        else:
+        if isinstance(product.asset_from.get(), CameraAsset):
             maya_utils.ensure_reference(
                 product.get_direct_read_path(),
                 namespace=namespace,
                 parent=parent)
+            return
+
+        render_shader = asset.get_render_actor()
+        if not os.path.exists(render_shader.get_direct_read_path()):
+            raise RuntimeError("Asset {} has no Render Shader".format(
+                asset.name())
+            )
+        # make sure the namespace exist in the scene,
+        # as giving a nested namespace to a reference does not work if it does not already exist
+
+        try:
+            maya_utils.cmds.namespace(add=namespace)
+        except RuntimeError:
+            # Namespace already exist
+            pass
+
+        maya_utils.ensure_reference(
+            product.get_direct_read_path(),
+            namespace=namespace,
+            parent=parent
+        )
+        import_and_assign_render_shader(asset, namespace=f"{namespace}{MayaRenderShader.__name__}")
 
     def ingest_actor_gpu_baked(self, product, worker):
 

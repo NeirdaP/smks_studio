@@ -71,46 +71,22 @@ def repair_texture_path(path, low=False, environ=None):
     return new_path
 
 
-def retrieve_shader(asset):
-    """
-    Search for shading task in the current asset and check if MayaDisplayShader output is available.
-    If MayaDisplayShader output is found, shader assignations is retrieved from shader file
-    and shaders are reassigned in the current scene.
-    """
-    from .shading import MayaShadingTask
-    from .shading import MayaDisplayShader
+def assign_shaders(asset, shader_attribute):
     import maya.cmds as cmds
-    from smks_studio.flow.common.dcc_scripts.maya import utils
-    shading = asset.get_task_of_type(MayaShadingTask, create=False)
-    logger = logging.getLogger("kabaret.smks_studio.maya")
+    logger = logging.getLogger("kabaret.smks_studio")
+    shader_list = cmds.ls(type="shadingEngine")
 
-    if not shading:  #shading task
-        return
-
-    display_shader_product = shading.get_product_of_type(MayaDisplayShader, create=False)
-    if not display_shader_product:  #DisplayShader product of shading taks
-        return
-
-    file_path = display_shader_product.get_direct_read_path()
-
-    if not os.path.exists(file_path):
-        return
-
-    logger.debug("Importing {}".format(file_path))
-    utils.import_file(file_path, namespace='MayaDisplayShader')
-
-    list_shader = cmds.ls(type="shadingEngine")
-
-    for shading_engine in list_shader:
-        shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
-
+    for shading_engine in shader_list:
+        shader = cmds.listConnections(f"{shading_engine}.{shader_attribute}", source=True)
         if not shader:
-            logger.warning("No MayaDisplayShader product found in shading task")
+            logger.warning(f"No connection found for {shading_engine}.{shader_attribute}, "
+                           f"skipping shader assignation")
             continue
         if not cmds.attributeQuery("shader_assignation", node=shader[0], exists=True):
+            logger.warning(f"No shading assignation attribute found for {shading_engine}, "
+                           f"skipping shader assignation")
             continue
-
-        assignation = cmds.getAttr(shader[0]+".shader_assignation")
+        assignation = cmds.getAttr(shader[0] + ".shader_assignation")
 
         casting = list(asset.casting.get_casting_info().keys())
 
@@ -121,6 +97,68 @@ def retrieve_shader(asset):
                 if shape.split(":")[0] not in casting:  # exclude shapes from casting
                     relative = cmds.listRelatives(shape, parent=True, fullPath=True)
                     cmds.sets(relative, e=True, forceElement=shading_engine)
+
+
+def import_and_assign_render_shader(asset, namespace=""):
+    from .shading import MayaShadingTask
+    from smks_studio.flow.common.dcc_scripts.maya import utils
+    from smks_studio.flow.burrow.project.asset.shading import MayaRenderShader
+    shading = asset.get_task_of_type(MayaShadingTask, create=False)
+    logger = logging.getLogger("kabaret.smks_studio.maya")
+
+    if not shading:
+        logger.warning(f"No Shading Task found for {asset.name()}, "
+                       f"skipping shader assignation")
+        return
+    shader_product = shading.get_product_of_type(MayaRenderShader, create=False)
+    if not shader_product:
+        logger.warning(f"No {MayaRenderShader.__name__} found for asset {asset.name()}, "
+                       f"skipping shader assignation")
+        return
+
+    file_path = shader_product.get_direct_read_path()
+
+    if not os.path.exists(file_path):
+        logger.warning(f"File path {file_path} does not exist, "
+                       f"skipping shader assignation")
+        return
+
+    logger.debug("Importing {}".format(file_path))
+    utils.import_file(file_path, namespace=namespace)
+    assign_shaders(asset=asset, shader_attribute="aiSurfaceShader")
+
+
+def import_and_assign_display_shader(asset, namespace="MayaDisplayShader"):
+    """
+    Search for shading task in the current asset and check if MayaDisplayShader output is available.
+    If MayaDisplayShader output is found, shader assignations is retrieved from shader file
+    and shaders are reassigned in the current scene.
+
+    Args:
+        asset (smks_studio.flow.burrow.project.asset.Asset): asset to retrieve shader
+        namespace (str): Namespace given to the imported shader
+    """
+    from .shading import MayaShadingTask
+    from smks_studio.flow.common.dcc_scripts.maya import utils
+    from smks_studio.flow.burrow.project.asset.shading import MayaDisplayShader
+    shading = asset.get_task_of_type(MayaShadingTask, create=False)
+    logger = logging.getLogger("kabaret.smks_studio.maya")
+
+    if not shading:
+        return
+
+    shader_product = shading.get_product_of_type(MayaDisplayShader, create=False)
+    if not shader_product:
+        return
+
+    file_path = shader_product.get_direct_read_path()
+
+    if not os.path.exists(file_path):
+        return
+
+    logger.debug("Importing {}".format(file_path))
+    utils.import_file(file_path, namespace=namespace)
+    assign_shaders(asset=asset, shader_attribute="surfaceShader")
 
 
 class BlenderActor(BlenderProduct):
