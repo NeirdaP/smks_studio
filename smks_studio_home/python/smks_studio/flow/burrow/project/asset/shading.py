@@ -423,8 +423,6 @@ class MayaShader(MayaProduct):
         import maya.cmds as cmds
         import logging
 
-        logger = logging.getLogger("kabaret.smks_studio.shading")
-
         casting = self._asset.casting.mapped_items()
         casting_namespaces = [casted.namespace.get() for casted in casting]
 
@@ -435,8 +433,8 @@ class MayaShader(MayaProduct):
         assignation = get_shaders_assignations(maya_objects)[0]
 
         # assignation.keys() contains shader only (not SG)
-        shader_list = list(assignation.keys())
-        shader_list = self._filter_to_keep_only_shader_from_uncasted_assets(shader_list, casting_namespaces)
+        shading_engine_list = list(assignation.keys())
+        shading_engine_list = self._filter_to_keep_only_shader_from_uncasted_assets(shading_engine_list, casting_namespaces)
         maya_objects = set(cmds.listRelatives(maya_objects, shapes=True, fullPath=True) or [])
 
         for shader, assigned in assignation.items():
@@ -450,11 +448,13 @@ class MayaShader(MayaProduct):
             cmds.setAttr(shader + ".shader_assignation", ";".join(assigned), type="string")
 
             # add shader engines to the export list
-            shading_engine = cmds.listConnections(shader + ".outColor", d=True)
-            if shading_engine not in shader_list:
-                shader_list.append(shading_engine[0])
+            connected_nodes = cmds.listConnections(shader, d=True)
+            for node in connected_nodes:
+                if cmds.nodeType(node) == "shadingEngine":
+                    if node not in shading_engine_list:
+                        shading_engine_list.append(node)
 
-        return shader_list
+        return shading_engine_list
 
     def _filter_to_keep_only_shader_from_uncasted_assets(self, shader_list, casting_namespaces):
         filtered = []
