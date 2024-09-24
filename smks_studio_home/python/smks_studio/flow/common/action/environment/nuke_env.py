@@ -97,7 +97,7 @@ class NukeEnvironment(Environment):
                 "Look at the notion documentation : https://www.notion.so/supamonks/Optimize-nuke-tools-loading-50fb2766a2a64ea0baf132398a8081d8#88ad92472b5844a097a1d0414320962b")
     td_tools_script_path = CustomizableParam()
     additionnal_python_path = CustomizableParam([])
-    project_tools_path = flow.Computed()
+    project_tools_path = flow.Param("M:/KABARET_PROJECTS/BurrowTest/TOOLS/NUKE")
     license_server = flow.Param("4101@win-srv01")
     neat_license_server = flow.Param("25053@win-srv01")
     rsmb_license_server = flow.Param("win-srv01")
@@ -186,9 +186,8 @@ class NukeEnvironment(Environment):
 
         if self.use_local_tools.get():
             NUKE_PATH.append(str(os.path.dirname(third_party.nuke_tools.nuke.__file__)))
-        else:
-            td_tools_script_path = self.td_tools_script_path.get()
-            NUKE_PATH.append(str(td_tools_script_path))
+        td_tools_script_path = self.td_tools_script_path.get()
+        NUKE_PATH.append(str(td_tools_script_path))
 
         if self.project_tools_path.get():
             NUKE_PATH.append(str(self.project_tools_path.get()))
