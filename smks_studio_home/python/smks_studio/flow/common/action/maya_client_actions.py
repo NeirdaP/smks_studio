@@ -2219,13 +2219,14 @@ class CreateTexturePreviewAction(SmksAction):
         import logging
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
         from smks_studio.flow.burrow.project.asset.rig import RigTask
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
 
         task = self.work.get_task()
         count = 0
 
-        if type(task) is AnimTask:
+        if type(task) in [AnimTask, LayoutTask]:
             # Detect all ref
             list_references = maya_utils.cmds.ls(type="reference")
             for reference in list_references:
