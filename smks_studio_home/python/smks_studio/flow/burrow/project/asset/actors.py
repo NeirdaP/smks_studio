@@ -101,7 +101,6 @@ def retrieve_shader(asset):
     utils.import_file(file_path, namespace=namespace)
 
     list_shader = cmds.ls(f"{namespace}:*", type="shadingEngine")
-
     for shading_engine in list_shader:
         shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
 
@@ -113,15 +112,12 @@ def retrieve_shader(asset):
 
         assignation = cmds.getAttr(shader[0]+".shader_assignation")
 
-        casting = list(asset.casting.get_casting_info().keys())
-
         for obj in assignation.split(";"):
-            shapes = cmds.ls("*" + obj.split(":")[-1], recursive=True)
+            shapes = cmds.ls("*" + obj.split("|")[-1])
 
             for shape in shapes:
-                if shape.split(":")[0] not in casting:  # exclude shapes from casting
-                    relative = cmds.listRelatives(shape, parent=True, fullPath=True)
-                    cmds.sets(relative, e=True, forceElement=shading_engine)
+                relative = cmds.listRelatives(shape, parent=True, fullPath=True)
+                cmds.sets(relative, e=True, forceElement=shading_engine)
 
 
 class BlenderActor(BlenderProduct):
