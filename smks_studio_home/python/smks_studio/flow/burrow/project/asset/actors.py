@@ -96,10 +96,11 @@ def retrieve_shader(asset):
     if not os.path.exists(file_path):
         return
 
+    namespace = "MayaDisplayShader"
     logger.debug("Importing {}".format(file_path))
-    utils.import_file(file_path, namespace='MayaDisplayShader')
+    utils.import_file(file_path, namespace=namespace)
 
-    list_shader = cmds.ls(type="shadingEngine")
+    list_shader = cmds.ls(f"{namespace}:*", type="shadingEngine")
 
     for shading_engine in list_shader:
         shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
