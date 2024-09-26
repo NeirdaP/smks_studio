@@ -113,6 +113,8 @@ class GenerateShadingAction(SmksAction):
         work.initialize(
             force=True, do_publish=True, do_validate=True
         )
+        task_status = self._task.task_tracker.get_tracked_tasks()[0]
+        task_status.send_task_status_to_prod_tracker(comment="Generate Shading")
 
 
 class MayaShadingTask(AssetDispatcherTask):
