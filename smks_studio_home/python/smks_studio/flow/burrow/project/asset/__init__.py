@@ -228,6 +228,53 @@ class GenerateAssetAction(SmksAction):
                 force=True, do_publish=True, do_validate=True
             )
 
+class GetLinkedCharsAction(SmksAction):
+    ICON = "factory"
+    _asset = flow.Parent()
+    results = flow.Param("").ui(editable=False)
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        self.results.set("")
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):        
+        print(self._asset)
+        print(type(self._asset))
+        containing_characters = []
+
+        # get all assets on the project 
+        #print("assets on the project:")
+        for item in self._asset._assets.mapped_items():
+            #if item.TYPENAME == "Char" and item.name() == "allergologue001":
+            if item.TYPENAME == "Char":
+
+                #print("\nChecking casting on character:")
+                #print(item)
+                cast_items = item.casting.mapped_items()
+                if cast_items:
+                #    print(cast_items)
+
+                    #print("Subcasting of the asset:")
+                    for casted_item in cast_items:
+                        #print(casted_item)
+                        #print(casted_item.casting.mapped_items())
+                        subcasted_items = casted_item.casting.mapped_items()
+
+                        for subcast_item in subcasted_items:
+                            #print("subcast item asset:")
+                            #print(subcast_item.asset.get().name())
+                            if subcast_item.asset.get().name() == self._asset.name():
+                                containing_characters.append(item)
+                                break
+
+
+        #print("For the selected asset, these are the containing characters:")
+        #print(containing_characters)
+        self.results.set("\n".join(c.name() for c in containing_characters))
+        return self.get_result(close=False)
 
 class Asset(EntityWithMontage):
     """
@@ -283,6 +330,8 @@ class Asset(EntityWithMontage):
     open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Shading")
     open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Rig")
     generate_asset = flow.Child(GenerateAssetAction)
+    get_linked_chars = flow.Child(GetLinkedCharsAction)
+
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
