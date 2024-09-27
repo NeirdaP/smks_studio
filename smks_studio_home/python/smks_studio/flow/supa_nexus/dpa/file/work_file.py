@@ -159,6 +159,14 @@ class UpdateInputsAndPublishValidateAction(InitializeWorkAction):
             do_validate=self.validate.get(),
             update=True
         )
+        tracked_task = self._work.get_task().task_tracker.get_tracked_tasks()[0]
+        print("AAAAAAAAAAA")
+        print(tracked_task)
+        print(tracked_task.choices_dict)
+        tracked_task.publish_status(
+            status=self.root().project().admin.task_statuses.to_check.get().upper(),
+            comment="Update Inputs + Publish and Validate"
+        )
 
     def get_buttons(self):
         return [self.CANCEL, self.OK]

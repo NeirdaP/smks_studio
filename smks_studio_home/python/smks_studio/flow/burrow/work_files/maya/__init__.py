@@ -537,7 +537,7 @@ class MayaWork(Work):
                 maya_utils.cmds.delete(objects_under_namespace)
             # In case non-deletable objects exist in this namespace, move remaining objects of this namespace
             # to the root namespace
-            maya_utils.cmds.namespace(moveNamespace=[namespace, ":"])
+            maya_utils.cmds.namespace(moveNamespace=[namespace, ":"], force=True)
 
             maya_utils.cmds.namespace(removeNamespace=namespace)
 
