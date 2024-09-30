@@ -520,7 +520,7 @@ class MayaAnimActor(MayaActor):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.burrow.project.asset.actors import import_and_assign_display_shader
+        from .shading import import_and_assign_display_shader
         super().post_configure_scene(job, worker)
         # Remove posing unnecessary sets at the very end of the process
         posing_set_name = self.get_asset().get_posing_output_set_name()
@@ -664,7 +664,7 @@ class MayaGPUCacheActor(MayaActor):
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.burrow.project.asset.actors import import_and_assign_display_shader
+        from .shading import import_and_assign_display_shader
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
             pass

@@ -448,12 +448,12 @@ class MayaActorAnimBaked(MayaAnimBaked):
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        meshes = self.get_meshes_to_bake()
+        meshes = self.get_objects_to_export()
         shot_range = self._task.get_shot().get_range_with_preroll()
 
         maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
 
-    def get_meshes_to_bake(self):
+    def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         namespace = self.namespace.get()
         asset = self.asset_from.get()
@@ -465,8 +465,8 @@ class MayaActorAnimBaked(MayaAnimBaked):
             asset.get_bake_output_set_name(),
             namespace=namespace
         )
-        meshes = maya_utils.filter_set_content(bksn_set_name) + \
-                 maya_utils.filter_set_content(bake_output_set_name)
+        meshes = maya_utils.list_set_content(bksn_set_name) + \
+                 maya_utils.list_set_content(bake_output_set_name)
         return meshes
 
     def export(self):
@@ -478,7 +478,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         filepath = self.file_path()
 
-        meshes = self.get_meshes_to_bake()
+        meshes = self.get_objects_to_export()
         shot_range = self._task.get_shot().get_range_with_preroll()
         abc.export_alembic(
             filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1],

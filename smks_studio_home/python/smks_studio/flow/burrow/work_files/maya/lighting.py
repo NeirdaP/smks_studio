@@ -10,8 +10,8 @@ from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor, MayaRenderShader
-from smks_studio.flow.burrow.project.asset.actors import import_and_assign_render_shader
+from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor, MayaRenderShader, \
+    import_and_assign_render_shader
 
 
 class ConfoRenderAssemblyController(controller.KabaretAssemblyController):
@@ -500,7 +500,7 @@ class MayaConfoRenderWork(MayaWork):
             namespace=namespace,
             parent=parent
         )
-        import_and_assign_render_shader(asset, namespace=f"{namespace}{MayaRenderShader.__name__}")
+        import_and_assign_render_shader(asset, namespace=f"{namespace}:{MayaRenderShader.__name__}")
 
     def ingest_actor_gpu_baked(self, product, worker):
 
