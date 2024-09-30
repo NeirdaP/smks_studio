@@ -108,10 +108,6 @@ class MayaProduct(Product):
         synchro_casting_jobs = flow.Child(SynchroCastingJobs)
         synchro_casting = flow.Child(SynchroCastingAction)
 
-    def pre_make_product(self):
-        super(MayaProduct, self).pre_make_product()
-        self.file.trash_local()
-
     def _injection_provider(self, slot_name, default_type):
         return MayaScene
 
@@ -125,49 +121,6 @@ class MayaProduct(Product):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.save_scene(str(self.file_path()), worker.message)
         self._publish_from_job(worker, job, default_message)
-
-    def force_switch_actor(self, input, actor_type, condition, messager=None):
-        from maya import cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.utils.file import make_smart_path
-
-        # Clean maya actors
-        namespace = input.namespace.get()
-        refnode = namespace + 'RN'
-        if not cmds.objExists(refnode):
-            return '{}: does not exist in maya - check casting'.format(namespace)
-
-        if condition(namespace):
-            input.actor.set(actor_type.type_name())
-            path = make_smart_path(input.get_direct_read_path())
-            maya_utils.change_reference(refnode, path)
-            messager("%s : switch actor to %s" % (namespace, actor_type.type_name()))
-
-    def fix_actors_paths(self, job, worker):
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor
-        from smks_studio.flow.burrow.project.asset import MayaAnimActor
-
-        def matching_switch(namespace):
-            from maya import cmds
-
-            if namespace.split("_id")[0] in ("Mars_Day", "Nebulous_Cloudy", "Island_dusk", "Space"):
-                return True
-            return False
-
-        max_inputs = len(self._task.inputs)
-        for i, input in enumerate(self._task.inputs.mapped_items()):
-            if isinstance(input, AssetActorInput) and input.enabled.get():
-                if not isinstance(input.actor.get_actor(), MayaActor):
-                    continue
-                namespace = input.namespace.get()
-                worker.set_progress(i, max_inputs, "Check actor %s" % namespace)
-
-                r = self.force_switch_actor(input, MayaAnimActor, matching_switch, messager=worker.message)
-                if not r:
-                    r = local_to_server_refpath(input, force=True, messager=worker.message)
-                if r:
-                    worker.warning(r)
 
     def build(self, job, worker):
         """

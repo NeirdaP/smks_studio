@@ -19,7 +19,7 @@ from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 from smks_studio.flow.burrow.project.casting import Casting, CastingItem
 from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
-from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask, ConfoLayoutTask
+from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.action.video import ConversionPreset
 from smks_studio.flow.common.browsing.browser import Browser
@@ -31,8 +31,6 @@ from smks_studio.flow.common.task import OpenProdTracker, SetTaskStatusAction
 from smks_studio.flow.common.task import SetCancelledAction, SetDoneAction, SetTodoAction, SetInProgressAction
 from smks_studio.flow.common.task import TaskStatusValue
 from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
-from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.flow.common.task.tasks import CopyAssetsAction
 from smks_studio.flow.common.task.tasks import Tasks, AddTask, TaskTypes
 from smks_studio.flow.common.entity import EntityWithMontage
 from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
@@ -476,8 +474,6 @@ class Shot(EntityWithMontage):
         lighting_task_type = settings.get_lighting_task_type()
 
         self.task_types = {
-            # "Layout": LayoutTask, Didn't work for shot now
-            # "Confo_Layout": ConfoLayoutTask, Also the same for this one
             "Camera": CameraTask,
             "Animation": AnimTask,
             "Confo Anim": ConfoAnimTask,

@@ -2,20 +2,14 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import logging
 import os
-import re
 
 from kabaret import flow
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksAction
-from smks_kabaret.flow import SmksRelative
 from smks_kabaret.flow import indexed_relation
-from smks_kabaret.values.choices import SmksChoiceValue
-from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.attributes_json import (
     AttributesJsonProduct
 )
@@ -28,10 +22,10 @@ from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDes
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.work_files.maya.anim import MayaAnimWork, BaseMayaAnimWork
+
 from smks_studio.flow.common.task.status import PublishTrackedTask, TaskTracker
-from .anim_export import (
-    AnimBakeDispatcherGroup, MayaAnimProduct, ForAfterEffectsProduct
-)
+
+
 from ...asset import MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from ...set.set_dress import MayaSetActor
 from ...shared.data_export import ExportData, BakeGroup, ExportDataJobs
@@ -124,7 +118,7 @@ class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
     task_tracker = indexed_relation(flow.Child(AnimTaskTracker), 1)
-    outputs = copy_child(BaseAnimTask.outputs, override_type=AnimProducts)  # type: SmksMap
+    outputs = copy_child(BaseAnimTask.outputs, override_type = AnimProducts)  # type: SmksMap
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportData)
