@@ -229,18 +229,15 @@ class GenerateAssetAction(SmksAction):
             )
 
 class GetLinkedCharsAction(SmksAction):
-    ICON = "factory"
+    ICON = "actor"
     _asset = flow.Parent()
-    results = flow.Param("").ui(editable=False)
-
-    def __init__(self, parent, name):
-        super().__init__(parent, name)
-        self.results.set("")
+    result_list = flow.Child(flow.Map).ui(expanded=True)
 
     def needs_dialog(self):
+        self.result_list.clear()
         return True
 
-    def run(self, button):        
+    def run(self, button):
         print(self._asset)
         print(type(self._asset))
         containing_characters = []
@@ -255,7 +252,7 @@ class GetLinkedCharsAction(SmksAction):
                 #print(item)
                 cast_items = item.casting.mapped_items()
                 if cast_items:
-                #    print(cast_items)
+                    #print(cast_items)
 
                     #print("Subcasting of the asset:")
                     for casted_item in cast_items:
@@ -270,11 +267,12 @@ class GetLinkedCharsAction(SmksAction):
                                 containing_characters.append(item)
                                 break
 
-
         #print("For the selected asset, these are the containing characters:")
         #print(containing_characters)
-        self.results.set("\n".join(c.name() for c in containing_characters))
-        return self.get_result(close=False)
+        for character in containing_characters:
+            self.result_list.add(character.name())
+
+        return self.get_result(close=False, refresh=True)
 
 class Asset(EntityWithMontage):
     """
