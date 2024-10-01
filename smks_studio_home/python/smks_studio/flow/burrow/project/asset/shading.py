@@ -113,6 +113,9 @@ class MayaShadingTask(AssetDispatcherTask):
     maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
     maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
 
+    def get_environment_namespace(self):
+        return "Lighting"
+
     def available_work_types(self):
         return [MayaShadingWork]
 
