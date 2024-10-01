@@ -229,7 +229,7 @@ class GenerateAssetAction(SmksAction):
             )
 
 class GetLinkedCharsAction(SmksAction):
-    ICON = "actor"
+    ICON = "actors"
     _asset = flow.Parent()
     result_list = flow.Child(flow.Map).ui(expanded=True)
 
