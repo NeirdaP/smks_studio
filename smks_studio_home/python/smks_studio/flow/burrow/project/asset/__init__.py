@@ -238,37 +238,19 @@ class GetLinkedCharsAction(SmksAction):
         return True
 
     def run(self, button):
-        print(self._asset)
-        print(type(self._asset))
         containing_characters = []
 
-        # get all assets on the project 
-        #print("assets on the project:")
         for item in self._asset._assets.mapped_items():
-            #if item.TYPENAME == "Char" and item.name() == "allergologue001":
             if item.TYPENAME == "Char":
-
-                #print("\nChecking casting on character:")
-                #print(item)
                 cast_items = item.casting.mapped_items()
                 if cast_items:
-                    #print(cast_items)
-
-                    #print("Subcasting of the asset:")
                     for casted_item in cast_items:
-                        #print(casted_item)
-                        #print(casted_item.casting.mapped_items())
                         subcasted_items = casted_item.casting.mapped_items()
-
                         for subcast_item in subcasted_items:
-                            #print("subcast item asset:")
-                            #print(subcast_item.asset.get().name())
                             if subcast_item.asset.get().name() == self._asset.name():
                                 containing_characters.append(item)
                                 break
 
-        #print("For the selected asset, these are the containing characters:")
-        #print(containing_characters)
         for character in containing_characters:
             self.result_list.add(character.name())
 
