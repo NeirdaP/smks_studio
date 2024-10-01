@@ -38,8 +38,7 @@ from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
 from .anim import AnimTask
 from .comp import CompTask
 from .fx import FXTask
-from .lighting import BlenderLightingTask, MayaLightingTask, MayaConfoRenderTask, ConfoAnimTask
-from .lighting import ConfoAnimTask
+from .lighting import BlenderLightingTask, MayaLightingTask, MayaConfoRenderTask
 from .polish import PolishTask
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
 
@@ -430,7 +429,6 @@ class Shot(EntityWithMontage):
         LayoutTask: 20,
         CameraTask: 1,
         AnimTask: 40,
-        ConfoAnimTask: 50,
         GroomShotTask: 53,
         FXTask: 54,
         MayaConfoRenderTask: 55,
@@ -476,7 +474,6 @@ class Shot(EntityWithMontage):
         self.task_types = {
             "Camera": CameraTask,
             "Animation": AnimTask,
-            "Confo Anim": ConfoAnimTask,
             "Groom": GroomShotTask,
             "Confo Render": MayaConfoRenderTask,
             "Lighting": lighting_task_type,
