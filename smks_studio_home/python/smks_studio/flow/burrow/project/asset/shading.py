@@ -440,9 +440,7 @@ class MayaShader(MayaProduct):
         # dict() with shader as key, and list of object with shader as assigned material
         assignation = get_shaders_assignations(maya_objects)[0]
 
-        # assignation.keys() contains shader only (not SG)
-        shader_list = list(assignation.keys())
-        shader_list = self._filter_to_keep_only_shader_from_uncasted_assets(shader_list, casting_namespaces)
+        shading_engines_list = []
         maya_objects = set(cmds.listRelatives(maya_objects, shapes=True, fullPath=True) or [])
 
         for shader, assigned in assignation.items():
@@ -451,17 +449,19 @@ class MayaShader(MayaProduct):
                 continue
 
             # extra attribute to save objects with the currently assigned shader
-            cmds.addAttr(shader, ln="shader_assignation", dt="string")
+            cmds.addAttr(shader, ln=self.SHADER_ATTRIBUTE, dt="string")
             assigned = set(cmds.ls(assigned, l=True)).intersection(maya_objects)
-            cmds.setAttr(shader + ".shader_assignation", ";".join(assigned), type="string")
+            assigned = [obj.split("|")[-1] for obj in assigned]
+
+            cmds.setAttr(f"{shader}.{self.SHADER_ATTRIBUTE}", ";".join(assigned), type="string")
 
             # add shader engines to the export list
-            shading_engine = cmds.listConnections(shader + ".outColor", d=True)
-            if shading_engine not in shader_list:
-                shader_list.append(shading_engine[0])
+            connected_nodes = cmds.listConnections(shader, d=True)
+            for connected in connected_nodes:
+                if cmds.objectType(connected) == "shadingEngine" and connected not in shading_engines_list:
+                    shading_engines_list.append(connected)
 
-        return shader_list
-
+        return shading_engines_list
 
     def _filter_to_keep_only_shader_from_uncasted_assets(self, shader_list, casting_namespaces):
         filtered = []
