@@ -311,7 +311,8 @@ class Asset(EntityWithMontage):
     open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Rig")
     generate_asset = flow.Child(GenerateAssetAction)
     get_linked_chars = flow.Child(GetLinkedCharsAction)
-
+    generate_rig = smks_flow.SmksRelative(default_type=SmksAction).ui(hidden=True)
+    generate_shading = smks_flow.SmksRelative(default_type=SmksAction).ui(hidden=True)
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
@@ -392,6 +393,17 @@ class Asset(EntityWithMontage):
         return super().get_task_of_type(task_type, create, strict)
 
     def get_child_relative_oid(self, relation):
+        if relation is Asset.generate_rig:
+            task = self.get_task_of_type(RigTask)
+            if not task:
+                return None
+            return task.generate_rig_action.oid()
+        if relation is Asset.generate_shading:
+            task = self.get_task_of_type(MayaShadingTask)
+            if not task:
+                return None
+            return task.generate_shading_action.oid()
+
         task = None  # type: None|AssetProductTask
         if relation is Asset.open_mod:
             task = self.get_task_of_type(task_type=ModTask)
@@ -400,7 +412,7 @@ class Asset(EntityWithMontage):
         elif relation is Asset.open_rig:
             task = self.get_task_of_type(task_type=RigTask)
         elif relation is Asset.open_shading:
-            task = self.get_task_of_type(task_type=BlenderShadingTask)
+            task = self.get_task_of_type(task_type=MayaShadingTask)
 
         if not task:
             # Beware to return Super if there are get_child_relative_oid in a parent

@@ -1088,7 +1088,7 @@ class InjectFileAction(SmksAction):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return True
-        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.ARTIST)
 
     def needs_dialog(self):
         return True

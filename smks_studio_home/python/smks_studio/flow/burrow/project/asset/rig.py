@@ -304,8 +304,11 @@ class GenerateRigAction(SmksAction):
         work.initialize(
             force=True, do_publish=True, do_validate=True
         )
-        task_status = self._task.task_tracker.get_tracked_tasks()[0]
-        task_status.send_task_status_to_prod_tracker(comment="Generate Rig")
+        sup_rev_status = self.root().project().admin.task_statuses.supervisor_review.get()
+
+        tracked_task = self._task.task_tracker.get_tracked_tasks()[0]
+        tracked_task.set(sup_rev_status.upper())
+        tracked_task.send_task_status_to_prod_tracker(comment="Generate Rig")
 
 
 class RigTask(AssetProductTask):
