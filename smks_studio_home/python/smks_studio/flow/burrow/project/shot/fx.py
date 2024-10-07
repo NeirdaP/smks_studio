@@ -12,6 +12,7 @@ from smks_studio.flow.burrow.project.asset.rig import MayaGPUCacheActor
 from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
 from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.products.houdini.export import HoudiniAlembicExport, HoudiniUSDExport, HoudiniVDBExport, HoudiniVDBSequenceExport
 
 
 class InitRenderAction(flow.Action):
@@ -64,7 +65,7 @@ class FXTask(BlenderLightingTask):
         return [MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor]
 
     def available_product_types(self):
-        return [HoudiniProduct, HoudiniFxBlastProduct, FXRenderProduct]
+        return [HoudiniProduct, HoudiniFxBlastProduct, FXRenderProduct, HoudiniAlembicExport, HoudiniUSDExport, HoudiniVDBExport, HoudiniVDBSequenceExport]
 
     def get_default_product_type(self):
         return HoudiniProduct
