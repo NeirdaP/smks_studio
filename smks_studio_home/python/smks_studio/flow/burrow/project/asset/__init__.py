@@ -228,6 +228,33 @@ class GenerateAssetAction(SmksAction):
                 force=True, do_publish=True, do_validate=True
             )
 
+class GetLinkedCharsAction(SmksAction):
+    ICON = "actors"
+    _asset = flow.Parent()
+    result_list = flow.Child(flow.Map).ui(expanded=True)
+
+    def needs_dialog(self):
+        self.result_list.clear()
+        return True
+
+    def run(self, button):
+        containing_characters = []
+
+        for item in self._asset._assets.mapped_items():
+            if item.TYPENAME == "Char":
+                cast_items = item.casting.mapped_items()
+                if cast_items:
+                    for casted_item in cast_items:
+                        subcasted_items = casted_item.casting.mapped_items()
+                        for subcast_item in subcasted_items:
+                            if subcast_item.asset.get().name() == self._asset.name():
+                                containing_characters.append(item)
+                                break
+
+        for character in containing_characters:
+            self.result_list.add(character.name())
+
+        return self.get_result(close=False, refresh=True)
 
 class Asset(EntityWithMontage):
     """
@@ -283,6 +310,7 @@ class Asset(EntityWithMontage):
     open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Shading")
     open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Rig")
     generate_asset = flow.Child(GenerateAssetAction)
+    get_linked_chars = flow.Child(GetLinkedCharsAction)
     generate_rig = smks_flow.SmksRelative(default_type=SmksAction).ui(hidden=True)
     generate_shading = smks_flow.SmksRelative(default_type=SmksAction).ui(hidden=True)
 
