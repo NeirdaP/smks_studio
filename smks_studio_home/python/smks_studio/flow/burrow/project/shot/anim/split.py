@@ -38,7 +38,6 @@ class DestinationChoiceValue(flow.values.ChoiceValue):
         """
         return self._choices.get(self.get())
 
-
 class SplitJob(MayaLocalJob):
 
     _split_group = flow.Parent(2)
