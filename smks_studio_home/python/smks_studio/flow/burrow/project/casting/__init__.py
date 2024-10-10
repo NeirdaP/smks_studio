@@ -2,14 +2,14 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import getpass
+import logging
 
 from kabaret import flow
 from six import string_types as basestring
 from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
-
 from smks_kabaret.flow import SmksMap
 from smks_kabaret.flow.user import UserType
-
+import smks_studio
 
 class DuplicateCastingItemAction(SmksAction):
 
@@ -343,17 +343,6 @@ class CastingItem(SmksObject):
         self._casting.touch()
 
 
-class AddSetAndContentToCasting(flow.ConnectAction):
-
-    _casting = flow.Parent()
-
-    def accept_label(self, objects, urls):
-        return None
-
-    def run(self, objects, urls):
-        return
-
-
 class UpdateSetContentInCasting(flow.ConnectAction):
 
     _casting = flow.Parent()
@@ -389,6 +378,7 @@ class AddAssetToCasting(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
         from ..asset import Asset
+        super().accept_label(objects, urls)
         dropable_objects = [o for o in objects
                             if isinstance(o, (Asset, CastingItem)) and not o.oid().startswith(self._casting.oid())]
         if not dropable_objects:
@@ -410,6 +400,9 @@ class AddAssetToCasting(flow.ConnectAction):
                     asset = o
                 if asset:
                     self._casting.add_asset(asset, cast_id=cast_id, origin="User DnD")
+                    # Add parent entity to the cast_in_assets map of the added asset
+                    if not o.cast_in_assets.has_mapped_name(o.name()):
+                        o.cast_in_assets.add(o.name())
         self._casting.touch()
 
 
@@ -429,7 +422,7 @@ class AddSetToCasting(flow.ConnectAction):
 
     def run(self, objects, urls):
         from smks_studio.flow.burrow.project.set import Set
-
+        super().run(objects, urls)
         for o in objects:
             set = None
             cast_id = None
@@ -441,6 +434,9 @@ class AddSetToCasting(flow.ConnectAction):
                     set = o
                 if set:
                     self._casting.add_asset(set, cast_id=cast_id, origin="User DnD")
+                    # Add parent entity to the cast_in_assets map of the added asset
+                    if not o.cast_in_sets.has_mapped_name(o.name()):
+                        o.cast_in_sets.add(o.name())
         self._casting.touch()
 
 
@@ -603,6 +599,129 @@ class CleanCastingAction(SmksAction):
         self._casting.touch()
 
 
+class UpdateCastIn(SmksAction):
+    """
+    Checks all assets, shots, and sets castings,
+    and adds them to the map if the current entity is contained in their casting
+    """
+    ICON = "update"
+    _cast_in_map = flow.Parent()  # type: CastIn
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        # First clear the map
+        self._cast_in_map.clear()
+
+        current_entity = self._cast_in_map.get_entity()
+        # Retrieve all entities from the _cast_in_map
+        # to check if current entity is cast in them
+        for entity in self._cast_in_map.get_entities_to_check_for_casting():
+            for casting_item in entity.casting.mapped_items():
+                casted_entity = casting_item.casted.get()
+                if casted_entity is current_entity:
+                    if not self._cast_in_map.has_mapped_name(entity.name()):
+                        casted_in_item = self._cast_in_map.add(entity.name())
+                        casted_in_item.cast.set(entity)
+
+        self._cast_in_map.touch()
+
+
+class CastInItem(SmksObject):
+    cast = SmksConnection().ui(editable=False)
+
+    def _fill_ui(self, ui):
+        cast = self.cast.get()
+        if cast:
+            ui["icon"] = cast.ICON
+
+
+class CastInAssetsItem(CastInItem):
+    ICON = "actor"
+
+
+class CastInSetsItem(CastInItem):
+    ICON = "set"
+
+
+class CastInSequencesItem(CastInItem):
+    ICON = "sequence"
+
+
+class CastInShotsItem(CastInItem):
+    ICON = "shot"
+
+
+class CastIn(SmksMap):
+    ICON = "casting"
+    _entity = flow.Parent()
+    update = flow.Child(UpdateCastIn)
+
+    def mapped_type(cls):
+        return CastInItem
+
+    def get_entity(self):
+        return self._entity
+
+    def get_entities_to_check_for_casting(self):
+        """
+        Override this method by returning the list of entities
+        you want to check if the current entity is cast in
+        Returns:
+            (list[smks_studio.flow.common.entity.EntityWithCastingAndMontage]): list of entities
+
+        """
+        raise NotImplementedError
+
+
+class CastInAssets(CastIn):
+    ICON = "actor"
+
+    def mapped_type(cls):
+        return CastInAssetsItem
+
+    def get_entities_to_check_for_casting(self):
+        return self.root().project().assets.mapped_items()
+
+
+class CastInSets(CastIn):
+    ICON = "set"
+
+    def mapped_type(cls):
+        return CastInSetsItem
+
+    def get_entities_to_check_for_casting(self):
+        return self.root().project().sets.mapped_items()
+
+
+class CastInSequences(CastIn):
+    ICON = "sequence"
+
+    def mapped_type(cls):
+        return CastInSequencesItem
+
+    def get_entities_to_check_for_casting(self):
+        sequences = list()
+        for film in self.root().project().films.mapped_items():
+            sequences.extend(film.sequences.mapped_items())
+        return sequences
+
+
+class CastInShots(CastIn):
+    ICON = "shot"
+
+    def mapped_type(cls):
+        return CastInShotsItem
+
+    def get_entities_to_check_for_casting(self):
+        shots = list()
+        for film in self.root().project().films.mapped_items():
+            for sequence in film.sequences.mapped_items():
+                shots.extend(sequence.shots.mapped_items())
+        return shots
+
+
 class Casting(SmksMap):
 
     # Todo: set the proper link
@@ -611,7 +730,6 @@ class Casting(SmksMap):
 
     _group = flow.Parent()
 
-    _add_set_and_content = flow.Child(AddSetAndContentToCasting)
     _update_set_content = flow.Child(UpdateSetContentInCasting)
     _add_asset = flow.Child(AddAssetToCasting)
     _add_set = flow.Child(AddSetToCasting)
@@ -919,3 +1037,50 @@ class Casting(SmksMap):
             if name.startswith(asset.name() + '_id'):
                 return True
         return False
+
+    def get_entity(self):
+        return self._group
+
+    def get_corresponding_cast_in_map_for_entity(self, entity):
+        from smks_studio.flow.burrow.project.shot import Shot
+        from smks_studio.flow.burrow.project.shot.sequence import Sequence
+        from smks_studio.flow.burrow.project.asset import Asset
+        from smks_studio.flow.burrow.project.set import Set
+
+        if type(self.get_entity()) is Asset:
+            return entity.cast_in_assets
+
+        elif type(self.get_entity()) is Set:
+            return entity.cast_in_sets
+
+        elif type(self.get_entity()) is Shot:
+            return entity.cast_in_shots
+
+        elif type(self.get_entity()) is Sequence:
+            return entity.cast_in_sequences
+
+    def remove(self, name):
+        removed_item = self.get_mapped(name)
+        removed_cast_entity = removed_item.casted.get()
+        super().remove(name)
+        if removed_cast_entity:
+            #  Remove the parent entity to the cast_in map of the removed item
+            #  (only if there are no same entity as the removed one in the current entity)
+            for item in self.mapped_items():
+                cast = item.casted.get()
+                if cast is removed_cast_entity:
+                    return
+            try:
+                cast_in_map = self.get_corresponding_cast_in_map_for_entity(removed_cast_entity)
+                cast_in_map.remove(self.get_entity().name())
+                cast_in_map.touch()
+            except flow.MappedNameError:
+                # Not supposed to happen as whenever an entity is added to a casting,
+                # the parent entity is added to the casted_in map, but we to a try except for good measure
+                logging.getLogger("kabaret.smks_studio.casting").debug(
+                    f"Tried to remove {self.get_entity().name()} "
+                    f"from {removed_cast_entity.cast_in_shots} "
+                    f"of entity {removed_cast_entity.name()} "
+                    f"but failed as it did no exist"
+                )
+

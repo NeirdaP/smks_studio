@@ -2,6 +2,7 @@ import os
 
 from kabaret import flow
 from ..settings.montage import Montage
+from smks_studio.flow.burrow.project.casting import Casting
 
 from ..task import Task
 from ..task.tasks import Tasks
@@ -133,12 +134,13 @@ class Entity(Task):
         raise NotImplementedError()
 
 
-class EntityWithMontage(Entity):
+class EntityWithCastingAndMontage(Entity):
     """
-    Base class for Shot and Set since they need a montage
+    Base class for Asset, Shot and Set since they need a casting and montage
     """
 
     montage = flow.Child(Montage)
+    casting = flow.Child(Casting)
 
     def get_montage(self):
         return self.montage

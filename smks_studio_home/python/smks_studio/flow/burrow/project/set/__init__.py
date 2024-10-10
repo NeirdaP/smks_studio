@@ -13,8 +13,9 @@ from smks_studio.flow.burrow.project.shot import MayaConfoRenderTask, MayaLighti
 from smks_studio.flow.burrow.project.shot.lighting import MayaSetLightingTask
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task.tasks import Tasks
-from smks_studio.flow.common.entity import Entity, EntityWithMontage
+from smks_studio.flow.common.entity import Entity, EntityWithCastingAndMontage
 from smks_studio.flow.common.task.tasks import AddTask
+from smks_studio.flow.burrow.project.casting import CastInShots, CastInSequences
 
 
 class SetTasks(Tasks):
@@ -63,7 +64,7 @@ class ChangePack(SmksAction):
             self._set.root().project().sets.touch()
 
 
-class Set(EntityWithMontage):
+class Set(EntityWithCastingAndMontage):
     ICON = "set"
     TYPENAME = "Set"
     ASSET_SHORT_TYPE = "SETS"
@@ -81,6 +82,10 @@ class Set(EntityWithMontage):
     _film = flow.Parent(2)
     change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
     connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
+
+    with flow.group("Related Shots and Sequences"):
+        cast_in_shots = flow.Child(CastInShots)
+        cast_in_sequences = flow.Child(CastInSequences)
 
     def __init__(self, parent, name):
         super(Set, self).__init__(parent, name)
@@ -311,8 +316,6 @@ class Sets(Tasks):
     FOLDER = "SHOTS"
 
     add_task = flow.Child(AddSet).ui(label="Add Set")
-    # sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(
-    #     label="Synchronize From Prod Tracker")
 
     @classmethod
     def mapped_type(cls):
