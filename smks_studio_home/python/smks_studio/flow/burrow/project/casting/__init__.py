@@ -150,6 +150,7 @@ class ToggleCastingItemAction(SmksAction):
         self._casted.enabled.set(not self._casted.enabled.get())
         self._casting.touch()
 
+
 class CastingItem(SmksObject):
     ICON = 'asset'
 

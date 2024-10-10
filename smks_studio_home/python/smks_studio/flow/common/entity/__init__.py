@@ -11,7 +11,7 @@ from ..task.tasks import Tasks
 class Entity(Task):
     """
     An entity is a list of tasks
-    It can be an Asset, a Shot, a Set...
+    It can be an Asset a Set, a Shot, a Sequence
     """
 
     TYPENAME = "Group"
@@ -136,7 +136,7 @@ class Entity(Task):
 
 class EntityWithCastingAndMontage(Entity):
     """
-    Base class for Asset, Shot and Set since they need a casting and montage
+    Base class for Asset, Set, Shot and Sequences, or anything that needs casting and montage
     """
 
     montage = flow.Child(Montage)
