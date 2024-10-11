@@ -708,6 +708,18 @@ class CastInSequences(CastIn):
             sequences.extend(film.sequences.mapped_items())
         return sequences
 
+    def columns(self):
+        return ["Name", "Film"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        sequence = item.cast.get()
+        if not sequence:
+            film_name = "None"
+        else:
+            film_name = sequence.get_film().name()
+        row["Film"] = film_name
+
 
 class CastInShots(CastIn):
     ICON = "shot"
@@ -721,6 +733,22 @@ class CastInShots(CastIn):
             for sequence in film.sequences.mapped_items():
                 shots.extend(sequence.shots.mapped_items())
         return shots
+
+    def columns(self):
+        return ["Name", "Sequence", "Film"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        shot = item.cast.get()
+        if not shot:
+            sequence_name = "None"
+            film_name = "None"
+        else:
+            sequence_name = shot.get_sequence().name()
+            film_name = shot.get_sequence().get_film().name()
+
+        row["Sequence"] = sequence_name
+        row["Film"] = film_name
 
 
 class Casting(SmksMap):
