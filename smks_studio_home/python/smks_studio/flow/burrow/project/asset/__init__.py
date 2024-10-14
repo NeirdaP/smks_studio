@@ -1003,7 +1003,7 @@ class ExportKitsuAssetList(SmksAction):
     Les infos récupérées et le formattage du CSV ont été défini par les prods de JOBS.
     '''
     ICON = 'kitsu-fleche'
-    download_path = flow.Param("G:\\Drive partagés\\production\\_productionsEnCours\\jobs\\documents\\kitsu_asset_tracking.csv")
+    download_path = flow.Param("G:\\Drive partagés\\Data_Kitsu\\kitsu_asset_tracking.csv")
 
     def needs_dialog(self):
         return True
