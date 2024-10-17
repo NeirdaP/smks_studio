@@ -3,13 +3,12 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksMap, GenericRemoveFromMapAction
+from smks_kabaret.flow import SmksAction, SmksMapWithDefault, GenericRemoveFromMapAction, SetMapItemAsDefault
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, AddToSelectionSetAction
-from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.maya import MayaScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.utils.python.string import titlelized
-
+from smks_kabaret.flow import DefaultMapItem
 
 SCALE_SELECTION_SET = "scene_scale"
 
@@ -60,7 +59,7 @@ class AddRenderSetAction(SmksAction):
         self._render_sets.touch()
 
 
-class RenderSetMap(SmksMap, FolderMixin):
+class RenderSetMap(SmksMapWithDefault, FolderMixin):
     """
     Map of render sets
     Can be of different types
@@ -76,12 +75,15 @@ class RenderSetMap(SmksMap, FolderMixin):
         return cls.SET_TYPE
 
     def columns(self):
-        return ["Name", "Type", "Summary", "Date"]
+        return ["Name", "Type", "Summary", "Date", "Default"]
+
 
     def _fill_row_cells(self, row, item):
         row["Name"] = os.path.relpath(item.path(), self.path())
         row["Type"] = titlelized(self.SET_TYPE.__name__)
         row["Summary"] = item.summary()
+        row["Default"] = ""
+
         date = item.last_modification.get()
         if date:
             row["Date"] = datetime.datetime.fromtimestamp(date).strftime(
@@ -91,10 +93,17 @@ class RenderSetMap(SmksMap, FolderMixin):
             row["Date"] = "?"
 
     def _fill_row_style(self, style, item, row):
-        item._fill_ui(style)
+        super()._fill_row_style(style, item, row)
+        if item.is_default.get():
+            style["Default_icon"] = ("icons.flow", "check")
+
+    def get_default(self):
+        for item in self.mapped_items():
+            if item.is_default.get():
+                return item
 
 
-class RenderSet(flow.Object):
+class RenderSet(DefaultMapItem):
     """
     Base class for render sets
     """
@@ -113,15 +122,6 @@ class RenderSet(flow.Object):
             self.duration.set(self.last_frame.get() - self.first_frame.get() + 1)
         else:
             super(RenderSet, self).compute_child_value(child_value)
-
-
-class BlenderRenderSet(BlenderScene, RenderSet):
-    pass
-
-
-class BlenderRenderSetMap(RenderSetMap):
-    SET_TYPE = BlenderRenderSet
-    ICON = "blender"
 
 
 class AddtoScaleSet(AddToSelectionSetAction):

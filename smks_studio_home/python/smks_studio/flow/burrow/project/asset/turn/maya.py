@@ -251,7 +251,6 @@ class MayaTurn(AssetTurn):
                 maya_utils.open_scene(render_set, self.get_maya_settings(), messager=worker.message)
                 maya_utils.save_scene(turn_file, worker.message)
                 maya_utils.cmds.delete(maya_utils.cmds.ls(transforms=True))
-                maya_utils.cmds.delete("*render_set*")  # to have the right namespace
                 maya_utils.add_reference(render_set, namespace=self.RENDER_SET_NAMESPACE)
             else:
                 maya_utils.open_new_scene(turn_file, self.get_maya_settings(), messager=worker.message)

@@ -77,31 +77,6 @@ class MayaDefaultRenderSet(MayaRenderSetChoice):
         return super(MayaDefaultRenderSet, self).choices()[1:]
 
 
-class ShadingSettings(SmksObject):
-    ICON = "settings"
-
-    maya_turn = flow.Param("", MayaDefaultRenderSet)
-    # BLENDER_TURN = flow.Param("", BlenderRenderSetChoices)
-
-    def get_render_set_for(self, name, dcc=None, inherit_from_project=False):
-        """
-        Returns the appropriate turn scene
-        Using project settings, if "client" or "intern"
-        """
-        from smks_studio.flow.global_resources import GlobalResourcesProject
-        # TODO: for now, manage only one set
-        turn = self.maya_turn.get()
-        if not turn:
-            try:
-                turn = self.maya_turn.choices()[0]
-            except IndexError:
-                raise RuntimeError(
-                    "There is no available render set\nplease go to {}".format(GlobalResourcesProject.NAME)
-                )
-            self.maya_turn.set(turn)
-        return turn
-
-
 class MayaSettings(SmksObject):
     _main_settings = flow.Parent()
 
@@ -239,7 +214,6 @@ class Settings(BaseSettings):
     rendering = flow.Child(RenderingSettings)
     compositing = flow.Child(CompositingSettings)
     asset = flow.Child(AssetSettings)
-    shading = flow.Child(ShadingSettings)
 
     def set_settings(self, settings):
         super(Settings, self).set_settings(settings)

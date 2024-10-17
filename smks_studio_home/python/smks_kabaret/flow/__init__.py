@@ -1447,3 +1447,90 @@ class SmksRelative(flow.Relative):
             if value:
                 ui[key] = value
         return ui
+
+
+class SetMapItemAsDefault(SmksAction):
+    """
+    Action to set as default an item of a map.
+    All items of the map must inherit from DefaultMapItem
+    """
+    ICON = 'check'
+
+    parent_item = flow.Parent()
+    parent_map = flow.Parent(2)
+
+    def run(self, button):
+        try:
+            self.parent_item.is_default.set(True)
+            self.parent_map.touch()
+        except NotImplementedError:
+            raise TypeError(
+                f"Item {self.parent_item} must be inheriting from {DefaultMapItem.__name__} to be set as default.")
+        return super(SetMapItemAsDefault, self).run(button)
+
+
+class DefaultMapItem(flow.Object):
+    """
+    Inherit this to be able to set an item of a map as default (you can mix it with other things)
+    All items of the map this item is contained
+    must be inheriting from DefaultMapItem (in case you have multiple types in your map)
+    When an item is set as default, the is_default parameter of all other items in the map
+    will be set to False
+    """
+    _map = flow.Parent()
+    is_default = flow.BoolParam().watched().ui(editable=False)
+    set_as_default = flow.Child(SetMapItemAsDefault)
+
+    def child_value_changed(self, child_value):
+        if child_value.get():
+            for item in self._map.mapped_items():
+                if not isinstance(item, DefaultMapItem):
+                    raise TypeError(f"Item {item} must be inheriting from {self.__class__}")
+                if item is not self:
+                    item.is_default.set(False)
+
+
+class SmksMapWithDefault(SmksMap):
+    """
+    Map that contains DefaultMapItems (all items must be inheriting from DefaultMapItem or be mixed with it)
+    call get_default method to retrieve the default item.
+    All DefaultMapItem have an "is_default" parameter and an action to set it as the default item.
+    """
+    def mapped_type(cls):
+        return DefaultMapItem
+
+    def get_default(self):
+        for item in self.mapped_items():
+            try:
+                if item.is_default.get():
+                    return item
+            except AttributeError:
+                raise AttributeError(
+                    f"Could not set item {item} as default, make sure it inherits from {DefaultMapItem.__name__}"
+                )
+
+    def add(self, name, object_type=None):
+        """
+        Override of add to set added item to be the default one if there is no default yet
+        """
+        item = super().add(name, object_type)  # type: DefaultMapItem
+        if not self.get_default():
+            item.is_default.set(True)
+        return item
+
+    def remove(self, name):
+        """
+        Override of remove to set the first item to be default if there is no default anymore
+        """
+        super().remove(name)
+        if not self.get_default():
+            mapped_items = self.mapped_items()
+            if mapped_items:
+                mapped_items[0].is_default.set(True)
+
+    def columns(self):
+        return ["Name", "Default"]
+
+    def _fill_row_style(self, style, item, row):
+        if item.is_default.get():
+            style['Default_icon'] = ('icons.flow', 'check')

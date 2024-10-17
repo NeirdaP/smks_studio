@@ -7,7 +7,6 @@ from smks_studio.flow.common.browsing.browser import Browser, FolderBrowser
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.global_resources.render_set import (
-    BlenderRenderSetMap,
     MayaRenderSetMap,
 )
 
@@ -26,10 +25,6 @@ class GlobalResourcesProject(SmksProject, FolderMixin):
     NAME = "/GLOBAL_RESOURCES"
     sources = flow.Child(GlobalSourcesFolder)
 
-    with flow.group("Render sets"):
-        blender_render_sets = flow.Child(BlenderRenderSetMap).ui(hidden=True)
-        maya_render_sets = flow.Child(MayaRenderSetMap)  # type: MayaRenderSetMap
-
     with flow.group("Tech"):
         admin = flow.Child(Admin)
 
@@ -47,10 +42,4 @@ class GlobalResourcesProject(SmksProject, FolderMixin):
         """
         flow_actor = session.get_actor('Flow')
         return flow_actor.get_object(cls.NAME)
-
-    def get_maya_render_sets(self):
-        return self.maya_render_sets
-
-    def get_maya_render_set(self, name):
-        return self.maya_render_sets.get_mapped(name)
 

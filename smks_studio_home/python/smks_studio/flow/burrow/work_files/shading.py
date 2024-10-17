@@ -7,11 +7,7 @@ class RenderSetChoices(flow.values.ChoiceValue):
     _turn = flow.Parent(2)
     _parent = flow.Parent()
 
-    """The RenderSet type either 'Blender' or 'Maya'"""
-    RENDER_SET_TYPE = None
-
     """Uses the main dcc from project settings"""
-    USE_PROJECT_MAIN_DCC_TYPE = True
     USE_DEFAULT_VALUE = True
 
     def __init__(self, parent, name):
@@ -21,36 +17,25 @@ class RenderSetChoices(flow.values.ChoiceValue):
     def invalidate(self):
         self._choices = []
 
-    def get_render_set_type(self):
-        # Use the project settings value
-        if self.USE_PROJECT_MAIN_DCC_TYPE:
-            return self.root().project().settings.global_settings.main_dcc.get()
-
-        # Can be defined either by parent relation or on the class itself
-        return (self.RENDER_SET_TYPE or self._parent.RENDER_SET_TYPE).lower()
-
     def choices(self):
-        from smks_studio.flow.global_resources import GlobalResourcesProject
 
         if self._choices:
             return self._choices
 
-        global_resources = self.root().session().get_actor('Flow').get_object(GlobalResourcesProject.NAME)
-        render_sets = getattr(global_resources,
-                              "{}_render_sets".format(self.get_render_set_type().lower()))
+        common_resources = self.root().project().common_resources
+        render_sets = common_resources.render_sets
 
         self._choices = [""] + render_sets.mapped_names()
         return self._choices
 
     def get_render_set(self):
-        from smks_studio.flow.global_resources import GlobalResourcesProject
 
         value = self.get()
         if not value:
-            settings = self.root().project().settings
-            value = settings.shading.get_render_set_for(self.name(), "maya")
+            default_render_set = self.root().project().common_resources.render_sets.get_default()
+            value = default_render_set
 
-        return GlobalResourcesProject.instance(self.root().session()).get_maya_render_set(value)
+        return value
 
     def get(self):
         if not self._choices:

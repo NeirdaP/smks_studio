@@ -3,14 +3,15 @@ import shutil
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject, SmksAction, SmksMap
+from smks_kabaret.flow import SmksObject, SmksAction, SmksMap, SetMapItemAsDefault, SmksMapWithDefault
 from smks_studio.flow.burrow.project.hook import HookScriptsMap
-from smks_studio.flow.common.file.blender import BlenderRenderSet, BlenderCommonResource
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.file.json_file import JsonFile, JsonCommonResource
 from smks_studio.flow.common.file.maya import MayaBinaryScene, MayaScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
+from smks_studio.flow.global_resources.render_set import MayaRenderSetMap
+from smks_kabaret.flow import DefaultMapItem
 
 
 class TexturesLib(Folder):
@@ -83,31 +84,10 @@ class MayaSceneAov(MayaScene):
         return self.parent.path_dirname()
 
 
-class SelectDefaultMap(SmksAction):
-    ICON = 'check'
-
-    render_setting = flow.Parent()
-    render_settings_map = flow.Parent(2)
-
-    def run(self, button):
-        self.render_setting.is_default.set(True)
-        self.render_settings_map.touch()
-        return super(SelectDefaultMap, self).run(button)
-
-
-class MayaAov(CommonResourceJsonFile):
+class MayaAov(CommonResourceJsonFile, DefaultMapItem):
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
     maya_file = flow.Child(MayaSceneAov)
-    is_default = flow.BoolParam().watched()
-
-    change_to_default = flow.Child(SelectDefaultMap)
-
-    def child_value_changed(self, child_value):
-        if child_value.get():
-            for aov in self._aov_list.mapped_items():
-                if aov is not self:
-                    aov.is_default.set(False)
 
     def path_dirname(self):
         path_dirname = super().path_dirname()
@@ -115,21 +95,12 @@ class MayaAov(CommonResourceJsonFile):
         return path_dirname
 
 
-class MayaRenderSettings(CommonResourceJsonFile):
+class MayaRenderSettings(CommonResourceJsonFile, DefaultMapItem):
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
-    is_default = flow.BoolParam().watched()
-
-    change_to_default = flow.Child(SelectDefaultMap)
-
-    def child_value_changed(self, child_value):
-        if child_value.get():
-            for aov in self._aov_list.mapped_items():
-                if aov is not self:
-                    aov.is_default.set(False)
 
 
-class JsonMap(SmksMap, FolderMixin):
+class JsonMap(SmksMapWithDefault, FolderMixin):
 
     @classmethod
     def mapped_type(cls):
@@ -143,10 +114,6 @@ class JsonMap(SmksMap, FolderMixin):
         row["Description"] = item.get_description() or "No description"
         row["Default"] = ""
 
-    def _fill_row_style(self, style, item, row):
-        if item.is_default.get():
-            style["Default_icon"] = ("icons.flow", "check")
-
 
 class MayaRenderSettingsMap(JsonMap):
     ICON = "maya"
@@ -154,13 +121,6 @@ class MayaRenderSettingsMap(JsonMap):
     @classmethod
     def mapped_type(cls):
         return MayaRenderSettings
-
-    def get_default(self):
-        for i in self.mapped_items():
-            if i.is_default.get():
-                return i
-        if self.mapped_items():
-            return self.mapped_items()[0]
 
 
 class DropMayaAov(flow.ConnectAction):
@@ -184,7 +144,7 @@ class DropMayaAov(flow.ConnectAction):
         self._aovs_map.touch()
 
 
-class MayaAovsMap(SmksMap, FolderMixin):
+class MayaAovsMap(SmksMapWithDefault, FolderMixin):
     ICON = "maya"
 
     _drop_aov = flow.Child(DropMayaAov)
@@ -205,21 +165,6 @@ class MayaAovsMap(SmksMap, FolderMixin):
         if item.is_default.get():
             style['Default_icon'] = ('icons.flow', 'check')
 
-    def get_default(self):
-        for i in self.mapped_items():
-            if i.is_default.get():
-                return i
-        if self.mapped_items():
-            return self.mapped_items()[0]
-
-
-class AovLibraryDummy(SmksObject):
-    pass
-
-
-class RenderSettingsDummy(SmksObject):
-    pass
-
 
 class SubstanceExportPreset(File):
     ICON = 'file'
@@ -232,16 +177,14 @@ class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
     with flow.group("Shading"):
-        shading_render_set = flow.Child(BlenderRenderSet).ui(hidden=True)
-        shading_render_set_character = flow.Child(BlenderRenderSet).ui(hidden=True)
         texturing_base_file = flow.Child(SubstanceCommonProject)
         substance_export_preset = flow.Child(SubstanceExportPreset)
 
     with flow.group("Lighting"):
-        aov_library = flow.Child(AovLibraryDummy).injectable(False)
-        render_settings = flow.Child(RenderSettingsDummy).injectable(False)
-        render_layers_library = flow.Child(RenderSettingsDummy).injectable(False)
-        render_layers = flow.Child(JsonCommonResource).ui(hidden=True)
+        render_sets = flow.Child(MayaRenderSetMap)  # type: MayaRenderSetMap
+        aov_library = flow.Child(MayaAovsMap)  # type: MayaAovsMap
+        render_settings = flow.Child(MayaRenderSettingsMap)  # type: MayaRenderSettingsMap
+        render_layers_library = flow.Child(MayaRenderSettingsMap)  # type: MayaRenderSettingsMap
 
     with flow.group("Actors"):
         maya_missing_actor = flow.Child(MayaMissingActor).ui(hidden=True)
@@ -250,24 +193,6 @@ class CommonResources(SmksObject, FolderMixin):
         hook_scripts = flow.Child(HookScriptsMap).ui(expanded=True)
 
     library = flow.Child(Library)
-
-    def _injection_provider(self, slot_name, default_type):
-        render_software = self.root().project().settings.rendering.render_software
-        class_dict = {
-            render_software.BLENDER: {
-                "aov_library": BlenderCommonResource,
-                "render_settings": JsonCommonResource
-            },
-            render_software.MAYA: {
-                "aov_library": MayaAovsMap,
-                "render_settings": MayaRenderSettingsMap
-            }
-        }
-        software_dict = class_dict[render_software.get()]
-        if default_type is AovLibraryDummy:
-            return software_dict["aov_library"]
-        if default_type is RenderSettingsDummy:
-            return software_dict["render_settings"]
 
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
