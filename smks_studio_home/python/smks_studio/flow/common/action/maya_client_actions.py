@@ -2269,4 +2269,22 @@ class ImportAssignMayaDisplayShader(SmksAction):
     work = flow.Parent(2)
 
     def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        # Remove existing MayaDisplayShader
+        namespace = "MayaDisplayShader"
+        previous_display_shader_content = maya_utils.ls(f"{namespace}:*") or []
+        if previous_display_shader_content:
+            maya_utils.cmds.delete(previous_display_shader_content)
+        if maya_utils.cmds.namespace(exists=namespace):
+            maya_utils.cmds.namespace(removeNamespace=namespace)
+
+        # Import shaders
         retrieve_shader(self.work.asset)
+
+        # Rename shader_assignation attribute so it's not processed for future ActorAnim generations
+        for shading_engine in maya_utils.cmds.ls(type="shadingEngine"):
+            shader = maya_utils.cmds.listConnections(f"{shading_engine}.surfaceShader", source=True)
+            if not shader:
+                continue
+            if maya_utils.cmds.attributeQuery("shader_assignation", node=shader[0], exists=True):
+                maya_utils.cmds.renameAttr(f"{shader[0]}.shader_assignation", "shader_assignation_old")
