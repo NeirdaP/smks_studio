@@ -174,6 +174,7 @@ class GlobalSettings(SmksObject):
     bake_start_frame = flow.Param(None)
     bake_samples = flow.IntParam(1)
     simulation_preroll = flow.IntParam(101)
+    force_copy_vertices = flow.BoolParam(False)
 
     def reset(self):
         self.shots_start_frame.set(None)
