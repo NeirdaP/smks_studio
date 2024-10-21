@@ -172,6 +172,10 @@ class BakeJob(MayaLocalJob):
                     )
 
             product = self.ensure_product(product_name, product_type, source, namespace)
+            if product_type is MayaActorAnimBaked:
+                value = self.root().project().settings.global_settings.force_copy_vertices.get()
+                product.force_copy_vertices.set(value)
+
             products.append(product)
 
         # BAKE VISIBILITY
