@@ -20,7 +20,6 @@ class MessageBox(QtWidgets.QMessageBox):
     Does not trigger anything
     """
     def __init__(self, title="Message", text="Warning", parent=None):
-        from
         super().__init__(parent=parent)
         self.setWindowTitle(title)
         self.setText(text)
