@@ -251,7 +251,8 @@ class BakeJob(MayaLocalJob):
         product.pre_make_product()
         force_copy_vertices_value = self.root().project().settings.global_settings.force_copy_vertices.get()
         for set_alembic in product.set_alembics.mapped_items():
-            set_alembic.force_copy_vertices.set(force_copy_vertices_value)
+            if type(set_alembic) is MayaSetActorAnimBaked:
+                set_alembic.force_copy_vertices.set(force_copy_vertices_value)
         return product
 
 
