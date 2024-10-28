@@ -90,38 +90,6 @@ def activate_vray(messager=None):
         messager('Error Loading VRay: %s' % (err,))
 
 
-def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
-                        replacements_namespaces, messager):
-    messager = messager or utils.print_message
-
-    utils.open_new_scene(lighting_scene, maya_settings, messager)
-
-    if not os.path.isfile(lighting_scene):
-        utils.save_scene()
-
-    activate_vray(messager)
-    create_global_render_layer('VRAK', messager)
-    utils.apply_maya_settings(maya_settings, messager)
-    apply_vray_settings(maya_settings, messager)
-    utils.set_range(first, last, messager)
-
-    for input in inputs:
-        path = input["path"]
-        namespace = input.get("namespace")
-        if input.get("as_reference", True):
-            utils.add_reference(path, namespace=namespace or '', messager=messager)
-        else:
-            utils.import_file(path, namespace=namespace or '', messager=messager)
-
-    visited = set()
-    for to_replace_namespace, replacer_namespace in replacements_namespaces:
-        substitution.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
-                                         False, visited, False, True,
-                                         messager=messager, handle_lo_to_hi=True)
-    utils.set_range(first, last, messager)
-    utils.save_scene(lighting_scene, messager)
-
-
 def render_vray(output, width, height, format='png'):
     vray = cmds.ls('vraySettings')[0]
     cmds.undoInfo(openChunk=True)

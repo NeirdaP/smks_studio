@@ -201,46 +201,6 @@ class Dispatcher(SmksObject):
         )
         return destination_folder, actual_version
 
-    def submit_vray_job(
-            self,
-            template_id, dept, project_tools_path,
-            scene_object, render_folders, version, maya_project_path,
-            render_eids, cam_names, vrak_render_layer,
-            first, last, step, image_extension, image_width, image_height, environment,
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
-    ):
-        """
-        Submit Maya Vray Rendering job
-        :param template_id:
-        :param dept:
-        :param project_tools_path:
-        :param scene_object:
-        :param vrak_object:
-        :param render_folders:
-        :param version:
-        :param maya_project_path:
-        :param render_eids:
-        :param cam_names:
-        :param vrak_render_layer:
-        :param first:
-        :param last:
-        :param step:
-        :param image_extension:
-        :param image_width:
-        :param image_height:
-        :param environment:
-        :param pools:
-        :param priority:
-        :param packet_size:
-        :param paused:
-        :param inherit_previous_render:
-        :param job_start_callback_oid:
-        :param job_end_callback_oid:
-        :return: list of jobs ids
-        """
-        raise NotImplementedError()
-
     def submit_nuke_job(
             self, template_id,
             dept, project_tools_path,

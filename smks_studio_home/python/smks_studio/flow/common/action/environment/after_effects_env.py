@@ -78,7 +78,7 @@ class AdobeEnvironment(Environment):
         return self._EXE
 
     def install(self):
-        logging.getLogger('kabaret.organ.adobe').debug("Nothing to install")
+        logging.getLogger('kabaret.smks_studio.adobe').debug("Nothing to install")
 
     def empty_file_content(self, filename):
         import datetime

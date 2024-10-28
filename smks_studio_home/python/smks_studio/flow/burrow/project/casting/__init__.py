@@ -606,7 +606,6 @@ class CleanCastingAction(SmksAction):
 class Casting(SmksMap):
 
     # Todo: set the proper link
-    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/casting"
     ICON = 'casting'
 
     _group = flow.Parent()

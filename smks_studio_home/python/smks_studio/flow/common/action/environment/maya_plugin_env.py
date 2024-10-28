@@ -27,7 +27,7 @@ class CustomPluginEnvironment(PluginEnvironment):
     def get_path(self, filename):
         path = os.path.join(self._plugin_root, filename)
         if not os.path.exists(path):
-            logger = logging.getLogger('kabaret.organ.maya')
+            logger = logging.getLogger('kabaret.studio.maya')
             logger.debug("/!\\ The path %r does not exist /!\\ " % path)
             return ''
         return path.replace('\\', '/')
@@ -58,7 +58,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         sys.path.append(self.get_path("scripts"))
 
         for path in self._get_mll_paths(maya_version):
-            logging.getLogger('kabaret.organ.maya').info("Plugin found: %r" % path)
+            logging.getLogger('kabaret.smks_studio.maya').info("Plugin found: %r" % path)
             self.add_environment_path("MAYA_MODULE_PATH", os.path.dirname(path))
             self.add_environment_path("MAYA_PLUG_IN_PATH", os.path.dirname(path))
 
@@ -72,7 +72,7 @@ class CustomPluginEnvironment(PluginEnvironment):
 
             userSetup = os.path.join(plugin_root, 'scripts/userSetup.py')
             if userSetup and os.path.isfile(userSetup):
-                logging.getLogger('kabaret.organ.maya').debug("Execute %r" % userSetup)
+                logging.getLogger('kabaret.smks_studio.maya').debug("Execute %r" % userSetup)
 
                 try:
                     exec(open(userSetup).read(), locals(), globals())
@@ -118,7 +118,7 @@ class VrayEnvironment(PluginEnvironment):
         import maya.utils
 
         if self.vray_version.has_been_overridden():
-            logging.getLogger('kabaret.organ.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
+            logging.getLogger('kabaret.smks_studio.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
 
             maya.utils.executeDeferred(
                 "import maya.cmds as cmds\n"
@@ -135,7 +135,7 @@ class VrayEnvironment(PluginEnvironment):
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return str(path)
 
@@ -451,7 +451,7 @@ class ArnoldEnvironment(PluginEnvironment):
         def get_arnold_path(arnold_filename):
             path = os.path.join(arnold_dir, arnold_filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return str(path)
 
@@ -777,7 +777,7 @@ class VrayNextEnvironment(VrayEnvironment):
         import maya.utils
 
         if self.vray_version.has_been_overridden():
-            logging.getLogger('kabaret.organ.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
+            logging.getLogger('kabaret.smks_studio.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
 
             maya.utils.executeDeferred(
                 "import maya.cmds as cmds\n"
@@ -790,7 +790,7 @@ class VrayNextEnvironment(VrayEnvironment):
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.skms_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -853,7 +853,7 @@ class BCSEnvironment(PluginEnvironment):
         def get_bcs_path(filename):
             path = os.path.join(bcs_root, filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 

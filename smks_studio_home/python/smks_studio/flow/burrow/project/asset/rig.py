@@ -39,128 +39,6 @@ class MayaAdditionalOutputAlembic(MayaAlembicBaked):
         return False
 
 
-class RigProduct(MayaProduct):
-
-    def find_texture_path(self, original_path, textures_path_cache, messager):
-        """
-        :param original_path:
-        :param textures_path_cache: dict storing textures already found according to theirs basenames
-        :return:
-        """
-        from smks_studio.utils.python.string import titlelized
-        from .texturing import TexturingTask
-
-        basename = os.path.basename(original_path)
-
-        if basename in textures_path_cache:
-            return textures_path_cache[basename]
-
-        asset_path = original_path.split('assets/', 1)[-1]
-        try:
-            type, name, texture_path = asset_path.split('/', 2)
-        except ValueError:
-            messager("Cannot determine new path, %s (%s) does not correspond to scripted rules"
-                     % (asset_path, original_path))
-            return
-        name = titlelized(name)
-        new_path = ''
-        try:
-            asset = self.root().project().assets.get_mapped(name)
-        except flow.MappedNameError:
-            pass
-        else:
-            texturing = asset.get_task_of_type(TexturingTask)
-            if texturing:
-                for output in texturing.outputs.mapped_items():
-                    output_path = output.file.path()
-                    if not os.path.isdir(output_path):
-                        continue
-                    for root, folders, files in os.walk(output_path):
-                        for file in files:
-                            textures_path_cache[file] = os.path.join(root, file)
-            if basename in textures_path_cache:
-                return textures_path_cache[basename]
-        return new_path
-
-    def delete_non_deformer_history(self, worker):
-        import maya.cmds as cmds
-
-        for shape in cmds.ls(geometry=True):
-            try:
-                cmds.select([shape])
-                cmds.bakePartialHistory(prePostDeformers=True)
-            except Exception as e:
-                worker.warning(str(e))
-
-    def _process_scene(self, job, worker):
-        import maya.cmds as cmds
-        from third_party.smks_core.api.smks_studio import remove_all_anim_curves
-        from smks_studio.flow.common.dcc_scripts.maya import shading
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.utils.file import compute_smart_path, make_smart_path
-        utils.reap_references(worker.message)
-
-        worker.message("Process Shaders")
-        textures_path_cache = dict()
-        for texture_attr, path in shading.textures_path():
-            path = compute_smart_path(path)
-            if not path.strip():
-                worker.warning("%s is empty !" % texture_attr)
-                cmds.delete(texture_attr.split('.', 1)[0])
-                continue
-            if not os.path.exists(path):
-                worker.message("Repath {}".format(path))
-                path = self.find_texture_path(path, textures_path_cache, worker.message) or path
-            cmds.setAttr(texture_attr, make_smart_path(path), type="string")
-
-        # self.delete_non_deformer_history(worker)
-        self.set_bksn()
-        utils.fix_broken_shader(worker.message)
-        remove_all_anim_curves()  # temporary solution, must be driven with a parameter
-
-    def set_bksn(self):
-
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-
-        geo_group = 'GEO'
-        bksn_name = bake.get_bksn_name(self._asset.name())
-
-        if not cmds.objExists(bksn_name):
-            bksn_objects = self._get_all_bksn_objects([geo_group])
-            maya_utils.add_objects_to_set(bksn_objects, bksn_name)
-
-    def _get_all_bksn_objects(self, grps):
-
-        import maya.cmds as cmds
-
-        obj_list = []
-        for grp in grps:
-
-            if not cmds.objExists(grp):
-                continue
-
-            child_list = cmds.listRelatives(grp, f=1)
-            if not child_list:
-                continue
-
-            for child in child_list:
-
-                try:
-                    is_mesh = cmds.objectType(child, i='mesh')
-                except:
-                    cmds.error('"%s" is not a unique name, please use the "get homonyms" tool in the mod section '
-                               'of the supa tools and fix all clashing names before validate' % child)
-
-                if is_mesh:
-                    obj_list.append(grp)
-                else:
-                    obj_list.extend(self._get_all_bksn_objects(grps=[child]))
-
-        return obj_list
-
-
 class ForRigInput(VersionableInput):
 
     source = flow.Connection(Product)
@@ -641,7 +519,6 @@ class MayaGPUActor(MayaActor):
 
         worker.set_progress(9, 10, "Saving")
         self.save_and_publish(worker, job)
-        self.send_to_actorize_task()
 
 
 class MayaGPUCacheActor(MayaActor):
@@ -706,5 +583,3 @@ class MayaGPUCacheActor(MayaActor):
                 message = "Initialize Product From %s:%s" % (source, source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
-
-        self.send_to_actorize_task()

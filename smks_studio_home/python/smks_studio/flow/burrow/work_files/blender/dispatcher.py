@@ -22,7 +22,6 @@ def get_view_layers_in_blender(result_flag=None):
     import json
     import bpy
 
-    print(bpy.data.filepath)
     layers = [layer.name for layer in bpy.data.scenes[0].view_layers]
 
     if result_flag:

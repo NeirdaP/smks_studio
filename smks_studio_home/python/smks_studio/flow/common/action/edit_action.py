@@ -157,12 +157,12 @@ class EditAction(SmksAction):
                 return parent.get_settings().as_dict()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        logging.getLogger('kabaret.organ.maya').debug(
+        logging.getLogger('kabaret.smks_studio.maya').debug(
             "There is no settings defined. Default settings will be used...")
         try:
             return self.root().project().get_default_settings().as_dict()
         except (AttributeError, NotImplementedError):
-            logging.getLogger('kabaret.organ.maya').debug(
+            logging.getLogger('kabaret.studio.maya').debug(
                 "There is no default settings defined in project...")
             return dict()
 
@@ -178,7 +178,7 @@ class EditAction(SmksAction):
             try:
                 return self.get_default_executable(button)
             except NotImplementedError:
-                logging.getLogger('kabaret.organ.maya').warning(
+                logging.getLogger('kabaret.studio.maya').warning(
                     "Cannot find this application."
                     " No environment has been set for %r."
                     "Please refer to your lead." % self.EDITOR_NAME

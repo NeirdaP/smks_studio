@@ -208,7 +208,6 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
     def update_is_needed(self):
         from smks_studio.utils.file import file_modification_date
         from ..shot.anim.camera import CameraMayaProduct
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
 
         cam = self.root().project().assets.get_default_cam()  # type:  CameraAsset
         shots = self._sequence.shots.mapped_items()
@@ -237,9 +236,6 @@ class Sequence(Entity):
     SHOT_TYPE = 'Shot'
     ICON = 'sequence'
     FOLDER = ''
-
-    # Todo: Set the proper link
-    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/sequences"
 
     film = flow.Parent(2).ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)

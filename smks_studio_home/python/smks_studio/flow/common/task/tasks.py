@@ -254,6 +254,7 @@ class UpdateDeliveryInformation(flow.Action):
         self._lock = False
         self.touch()
 
+
 class CopyAssetsAction(SmksAction):
 
     REPORT_STYLE = """
@@ -277,7 +278,6 @@ class CopyAssetsAction(SmksAction):
     to_package = flow.Param([], AssetsChoices)
 
     update_information = flow.Child(UpdateDeliveryInformation)
-
 
     DEFAULT_MESSAGE = "Copy Valid files to destination folder:"
     OK = 'Copy'
@@ -341,7 +341,6 @@ class CopyAssetsAction(SmksAction):
 
     def _add_product_task(self, task, to_copy, asset_dependencies):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
 
         for input in task.inputs.mapped_items():
             if isinstance(input, AssetActorInput):

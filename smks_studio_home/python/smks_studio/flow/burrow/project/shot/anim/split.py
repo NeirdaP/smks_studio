@@ -20,11 +20,9 @@ class DestinationChoiceValue(flow.values.ChoiceValue):
     """
     def __init__(self, parent, name):
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
-        from smks_studio.flow.burrow.project.shot.anim.layout import ConfoLayoutTask
         super(DestinationChoiceValue, self).__init__(parent, name)
         self._choices = {
             "Animation": AnimTask,
-            "Confo Layout": ConfoLayoutTask
         }
 
     def choices(self):
@@ -179,7 +177,7 @@ class SplitJob(MayaLocalJob):
             def messager(message):
                 worker.set_progress((i * 2) + 1, nb_steps, '{}:\n{}'.format(current_state, message))
 
-            # get the task which will receive the split (ConfoLayout or Animation)
+            # get the task which will receive the split (only Animation for now)
             destination_task = shot.get_task_of_type(task_type, create=True)
 
             # connect shots to prod tracker
