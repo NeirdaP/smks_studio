@@ -1,4 +1,0 @@
-
-raise Exception('OBSOLETE PACKAGE')
-
-

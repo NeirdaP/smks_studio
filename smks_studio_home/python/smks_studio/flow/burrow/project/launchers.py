@@ -2,10 +2,8 @@
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksRelative
 
-from smks_studio.flow.supalib.browser import OpenLibraryBrowserAction, get_default_library
-from smks_studio.flow.common.dispatcher.muster import OpenMusterConsoleAction
-
 from smks_studio.flow.common.action.standalones import *
+from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
 
 
 class Launchers(SmksObject):
@@ -34,7 +32,6 @@ class Launchers(SmksObject):
     krita = flow.Child(OpenKritaAction).ui(group="2D", hidden=OpenKritaAction.get_default_executable("") is None)
 
     kabaret = flow.Child(OpenKabaretAction).ui(group="Others")
-    vrak = flow.Child(OpenEmptyVrakAction).ui(group="Others")
     dispatcher = SmksRelative(default_type=SmksAction).ui(group="Others")
     video_converter = flow.Child(OpenVideoConverter).ui(group="Others")
     color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group="Others")

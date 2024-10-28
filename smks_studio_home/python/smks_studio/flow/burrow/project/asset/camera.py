@@ -43,7 +43,6 @@ class MakeCameraJob(MayaLocalJob):
         setup_scene.do_publish("Init Cam", False)
         utils.save_scene(actor_scene.path())
         actor_scene.do_publish("Init Cam", True)
-        cam_actor.send_to_actorize_task()
 
         self._cam.cam_object_name.set("%s" % cam_name)
         worker.set_progress(5, 5, "End")

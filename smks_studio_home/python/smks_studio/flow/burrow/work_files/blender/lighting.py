@@ -1688,9 +1688,6 @@ class BlenderLightingWork(BlenderWork):
         elif isinstance(product, MayaActorLayoutBaked):
             self.ingest_layout_baked(input, worker)
 
-        elif isinstance(product, CameraBaked):
-            self.ingest_camera(input, worker, is_update=is_update)
-
         elif isinstance(product, ActorsAttributesJsonProduct) or \
                 isinstance(product, BlenderActorsAttributesJsonProduct):
             product.read_and_apply(messager=worker.message)
@@ -1941,58 +1938,6 @@ class BlenderLightingWork(BlenderWork):
             scale=1
         )
 
-    def ingest_camera(self, input, worker, is_update=False):
-        from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic, SKIP_IF_EXISTS
-        from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection, \
-            set_active_collection, get_user_cameras
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        import bpy
-        old_cam = None
-
-        if is_update:
-            try:
-                old_cam = blender_utils.get_camera(self._shot.get_cameras())
-            except ValueError as error:
-                worker.message(error)
-            else:
-                old_cam.name = "old_cam"
-                bpy.ops.outliner.orphans_purge()  # Delete camera cache file
-
-        product = input.product.get()
-        product_path = product.get_direct_read_path()
-        ext = os.path.splitext(product_path)[-1]
-
-        root_col = create_collection(self.default_collection_name(), suffix=False)
-        cam_col = create_collection("CM", suffix=False, parent=root_col)
-        set_active_collection(cam_col.name)
-        imported = import_alembic(alembic_path=product_path,
-                                  namespace="",
-                                  if_exists_behavior=SKIP_IF_EXISTS,
-                                  set_frame_range=False)
-        blender_utils.apply_pipeline_scale(imported, ext, product.export_origin.get(),
-                                           product.scale_info.get(), apply_transform=False)
-        for obj in imported:
-            if obj.type != "CAMERA":
-                blender_utils.remove(obj)
-
-        camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
-                           and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
-
-        try:
-            camera = get_camera(self._shot.get_cameras())
-        except ValueError:
-            camera = get_user_cameras()[0]
-
-        if camera_json:
-            product = camera_json.product.get()
-            product.read_and_apply(camera)
-
-        if is_update and old_cam:
-            camera.data = old_cam.data
-            bpy.data.objects.remove(old_cam)
-
-        return camera
 
     def ingest_keyshot(self, worker, input=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils

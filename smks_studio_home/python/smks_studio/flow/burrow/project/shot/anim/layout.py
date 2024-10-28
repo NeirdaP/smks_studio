@@ -7,7 +7,6 @@ import logging
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_studio.flow.burrow.products.maya import MayaProduct
 
 from smks_studio.flow.burrow.products.maya.blast import MayaLayoutBlastProduct
 from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask
@@ -230,18 +229,3 @@ class LayoutTask(BaseAnimTask):
         return product
 
 
-class ConfoLayoutTask(LayoutTask):
-    """
-    This task is created in a shot when splitting layout from a sequence,
-    if destination of the split is set to Confo Layout
-    Nothing changes from the LayoutTask for now, but we create a different class to make the process clearer.
-    """
-    TASK_SHORT_TYPE = "CFL"
-
-
-class MayaLayoutProduct(MayaProduct):
-    TYPENAME = "LayoutProduct"
-
-    def _process_scene(self, job, worker):
-        super(MayaLayoutProduct, self)._process_scene(job, worker)
-        self.fix_actors_paths(job, worker)

@@ -204,15 +204,6 @@ class BlenderShadingTask(AssetDispatcherTask):
 
     def on_validate(self, validated):
         import threading
-        from .actors import (
-            ActorizationTask,
-            BlenderActorRenderHI,
-            BlenderActorRenderLO,
-            BlenderActorRenderMD,
-            BlenderActorRenderMDHI,
-            BlenderActorRenderMDLO,
-            SceneDescriptionActor,
-        )
 
         super(BlenderShadingTask, self).on_validate(validated)
         if isinstance(validated, BlenderShadingWork):
@@ -220,12 +211,6 @@ class BlenderShadingTask(AssetDispatcherTask):
             thread.start()
         elif isinstance(validated, ShadingBlenderProduct):
             self.ensure_product_from_work(validated, BlenderAssetDescription)
-            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-            actor_task.add_actors([BlenderActorRenderHI,
-                                   BlenderActorRenderLO,
-                                   BlenderActorRenderMDLO,
-                                   BlenderActorRenderMDHI,
-                                   BlenderActorRenderMD])
         """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
         elif isinstance(validated, BlenderModellingFBX):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
@@ -296,8 +281,6 @@ class MayaAssActor(MayaActor):
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 
-        self.send_to_actorize_task()
-
 
 class MayaProxyActor(MayaActor):
     """
@@ -352,7 +335,6 @@ class MayaProxyActor(MayaActor):
 
         worker.set_progress(5, 5, "Saving")
         self.save_and_publish(worker, job)
-        self.send_to_actorize_task()
 
 
 class MayaRenderActor(MayaActor):
