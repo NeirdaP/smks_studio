@@ -6,21 +6,17 @@ import os
 import logging
 import shutil
 import subprocess
-import tempfile
 
 import kabaret.flow as flow
 from kabaret.app.actors.flow import Flow
 from kabaret.flow.object import _Relation
 
-from smks_kabaret.flow import SmksObject, SmksAction, indexed_relation
+from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.values import UserValue
 
-from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
 from smks_kabaret.flow.user import UserType
 from smks_studio.utils import file
 from smks_studio.utils.color import ERROR_COLOR
-
-from ..monkey_patch import MonkeyPatch
 
 from ..file.path import FolderMixin
 from ..browsing.browser import Browser
@@ -29,16 +25,6 @@ from smks_kabaret.flow.user import ReferencedUsers
 
 
 _Relation.MAX_INDEX = 200
-
-
-class Supalib(SmksObject):
-    ICON = 'supalib'
-
-    open_library = flow.Child(OpenLibraryBrowserAction)
-    library = flow.Child(LibraryView).ui(hidden=True)
-
-    def get_library(self):
-        return self.library.get_library()
 
 
 class SetPathAction(flow.Action):
@@ -191,7 +177,6 @@ class SmksProject(SmksObject, FolderMixin):
     Base class of Supamonks project root
     """
 
-    supalib = flow.Child(Supalib).ui(hidden=True)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
 
     with flow.group("Admin"):
@@ -205,7 +190,6 @@ class SmksProject(SmksObject, FolderMixin):
         push_pull_mode = flow.BoolParam(False).ui(editable=False, hidden=True).ordered(100)
         local_store = flow.Param(None, UserValue).ui(hidden=True).ordered(100)
 
-        # monkey_patch = flow.Child(MonkeyPatch)
         smks_repo_path = flow.Param("").ui(hidden=True).ordered(100)
         remove_project = flow.Child(RemoveProject).ordered(100).ui(hidden=True).ordered(150)
 
