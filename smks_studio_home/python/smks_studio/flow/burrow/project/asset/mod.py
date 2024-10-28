@@ -314,9 +314,9 @@ class MayaModContext(MayaWorkContext):
         add_to_mod_output = flow.Child(AddToModOutputAction)
         remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
         add_to_posing_output = flow.Child(AddToPosingOutputAction)
+        remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
         add_to_mod_facial_output = flow.Child(AddToModFacialOutputAction)
         remove_from_mod_facial_output = flow.Child(RemoveFromModFacialOutputAction)
-        remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
         add_substance_output = flow.Child(AddSubstanceOutputAction)
         export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
 
