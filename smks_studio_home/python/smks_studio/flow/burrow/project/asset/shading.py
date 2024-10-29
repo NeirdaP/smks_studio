@@ -418,41 +418,44 @@ class MayaShader(MayaProduct):
     def get_environment_namespace(self):
         return "Lighting"
 
-    def get_shaders(self):
+    def get_shading_engines_assignations(self):
+        from third_party.smks_core.api.smks_studio import get_shading_engines_assignations
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        output_set = utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())
+        maya_objects = utils.filter_set_content(output_set)
+        casting = self._asset.casting.mapped_items()
+        casting_namespaces = [casted.namespace.get() for casted in casting]
+        shading_engines_assignation = {}
+        for shading_engine, shape_list in get_shading_engines_assignations(maya_objects).items():
+            if self.IGNORE_CASTING:
+                # Ignore if starts with a namespace coming from the casting
+                if any([shading_engine.startswith(namespace + ":") for namespace in casting_namespaces]):
+                    continue
+            shading_engines_assignation[shading_engine] = shape_list
+
+        return shading_engines_assignation
+
+    def set_shader_assignation_attributes(self):
         """
         Retrieve assigned shaders and shader engines (excluding casting if IGNORE_CASTING is True)
         and return the result in a list
         Assignation is also saved in an Extra Attribute for each shader listing the objects for which the material
         is assigned.
         """
-        from third_party.smks_core.api.smks_studio import get_shading_engines_assignations
-        from smks_studio.flow.common.dcc_scripts.maya import utils
+
         import maya.cmds as cmds
 
-        casting = self._asset.casting.mapped_items()
-        casting_namespaces = [casted.namespace.get() for casted in casting]
-
-        output_set = utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())
-        maya_objects = utils.filter_set_content(output_set)
-
         # dict() with shader_engine as key, and list of shapes that the shader_engine is assigned to
-        shading_engines_assignation = get_shading_engines_assignations(maya_objects)
-        shading_engine_list = []
-        for shading_engine, shape_list in shading_engines_assignation.items():
-            if self.IGNORE_CASTING:
-                # Don't assign if assigned starts with a namespace coming from the casting
-                if any([shading_engine.startswith(namespace + ":") for namespace in casting_namespaces]):
-                    continue
-            shading_engine_list.append(shading_engine)
+        shading_engines_assignations = self.get_shading_engines_assignations()
+        for shading_engine, shape_list in shading_engines_assignations.items():
+
             # extra attribute to save objects with the currently assigned shader
             cmds.addAttr(shading_engine, ln=self.SHADER_ATTRIBUTE, dt="string")
 
             cmds.setAttr(f"{shading_engine}.{self.SHADER_ATTRIBUTE}", ";".join(shape_list), type="string")
 
-        return shading_engine_list
-
-
-    def _filter_to_keep_only_shader_from_uncasted_assets(self, shader_list, casting_namespaces):
+    @staticmethod
+    def _filter_to_keep_only_shader_from_uncasted_assets(shader_list, casting_namespaces):
         filtered = []
         for shader in shader_list:
             if any([shader.startswith(namespace + ":") for namespace in casting_namespaces]):
@@ -473,20 +476,16 @@ class MayaShader(MayaProduct):
 
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
+        self.pre_configure_scene(job, worker)
 
         # Import references for assets coming from casting
         for casted in self.get_entity().casting.mapped_items():
             namespace = casted.namespace.get()
             utils.reap_reference(namespace, rmv_namespace=False)
 
-        self.pre_configure_scene(job, worker)
-        shading_engines_list = self.get_shaders()
-        if not shading_engines_list:
-            raise RuntimeError(
-                "No shader found. \n"
-                "Check your render actor selection set"
-            )
-        utils.export_scene(self.file.path(), shading_engines_list)
+        self.set_shader_assignation_attributes()
+        self.export()
+        self.post_configure_scene(job, worker)
 
         if job.do_publish.get():
             try:
@@ -498,6 +497,21 @@ class MayaShader(MayaProduct):
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 
+    def get_export_content(self):
+        export_content = list(self.get_shading_engines_assignations().keys())
+        if not export_content:
+            raise RuntimeError(
+                "No shader found. \n"
+                "Check your render actor selection set"
+            )
+
+        return export_content
+
+    def export(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        export_list = self.get_export_content()
+        utils.export_scene(self.file.path(), export_list)
+
 
 class MayaRenderShader(MayaShader):
     TYPENAME = "RenderShader"
@@ -507,6 +521,33 @@ class MayaRenderShader(MayaShader):
     Used for shader assignation in Confo Render
     We don't ignore casting as we want to apply shaders on everything including casting.
     """
+
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from third_party.smks_core.api.smks_studio import get_shading_engines_assignations
+        super().pre_configure_scene(job, worker)
+        spheres_group = maya_utils.cmds.group(name=self.get_shading_spheres_group_name(), em=True, w=True)
+        output_set = maya_utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())
+        maya_objects = maya_utils.filter_set_content(output_set)
+        shading_engines = get_shading_engines_assignations(maya_objects)
+        sphere_radius = 1.0
+        for i, shading_engine in enumerate(shading_engines.keys()):
+            shading_sphere_transform = maya_utils.cmds.polySphere(
+                name=f"{shading_engine}_shd", radius=sphere_radius, sx=10, sy=10)[0]
+            maya_utils.cmds.parent(shading_sphere_transform, spheres_group)
+            sphere_shape = maya_utils.cmds.listRelatives(shading_sphere_transform, shapes=True)[0]
+            # Shift spheres of each other
+            maya_utils.cmds.xform(shading_sphere_transform, t=(i*sphere_radius*2, 0, 0))
+            maya_utils.cmds.sets(sphere_shape, e=True, forceElement=shading_engine)
+
+    def get_export_content(self):
+        export_list = super().get_export_content()
+        export_list.append(self.get_shading_spheres_group_name())
+
+        return export_list
+
+    def get_shading_spheres_group_name(self):
+        return f"{self.get_asset().name()}_shd"
 
 
 class MayaDisplayShader(MayaShader):
@@ -620,8 +661,19 @@ def import_and_assign_render_shader(asset, namespace=""):
         return
 
     logger.debug("Importing {}".format(file_path))
-    imported_objects = utils.import_file(file_path, namespace=namespace)
+    imported_objects = utils.ensure_reference(file_path, namespace=namespace)
+    # Retrieve shading engines
     shading_engines = [obj for obj in imported_objects if utils.cmds.objectType(obj) == "shadingEngine"]
+
+    # Make shaders hierarchy and parent shading spheres under it
+    shading_spheres_group = f"{namespace}:{shader_product.get_shading_spheres_group_name()}"
+    parent_group = utils.ensure_group_exists(f"|SHADERS|{asset.ASSET_SHORT_TYPE}_SHD|{asset.name()}_shd")
+
+    if not utils.cmds.objExists(shading_spheres_group):
+        logger.warning("No shading sphere group found in RenderShader")
+    else:
+        utils.cmds.parent(shading_spheres_group, parent_group)
+
     for shading_engine in shading_engines:
         shading_engine_namespace = shading_engine.split(":")[0]
         assignation = utils.cmds.getAttr(f"{shading_engine}.{MayaShader.SHADER_ATTRIBUTE}")
@@ -668,11 +720,14 @@ def import_and_assign_display_shader(asset, namespace="MayaDisplayShader"):
         return
 
     logger.debug("Importing {}".format(file_path))
-    imported_objects = utils.import_file(file_path, namespace=namespace)
+    imported_objects = utils.ensure_reference(file_path, namespace=namespace)
     shading_engines = [obj for obj in imported_objects if utils.cmds.objectType(obj) == "shadingEngine"]
     for shading_engine in shading_engines:
-        assignation = utils.cmds.getAttr(f"{shading_engine}.shader_assignation")
-
+        try:
+            assignation = utils.cmds.getAttr(f"{shading_engine}.shader_assignation")
+        except ValueError:
+            logger.warning(f"No display shader attribute found for shader group {shading_engine}")
+            continue
         for obj in assignation.split(";"):
             shapes = utils.cmds.ls("*" + obj.split(":")[-1], recursive=True)
             for shape in shapes:

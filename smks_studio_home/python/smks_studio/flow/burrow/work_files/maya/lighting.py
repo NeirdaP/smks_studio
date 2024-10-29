@@ -500,7 +500,7 @@ class MayaConfoRenderWork(MayaWork):
             namespace=namespace,
             parent=parent
         )
-        import_and_assign_render_shader(asset, namespace=f"{namespace}:{MayaRenderShader.__name__}")
+        import_and_assign_render_shader(asset, namespace=f"{namespace}:shd")
 
     def ingest_actor_gpu_baked(self, product, worker):
 
