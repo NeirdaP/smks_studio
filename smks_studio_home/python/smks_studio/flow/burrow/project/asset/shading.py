@@ -667,7 +667,8 @@ def import_and_assign_render_shader(asset, namespace=""):
 
     # Make shaders hierarchy and parent shading spheres under it
     shading_spheres_group = f"{namespace}:{shader_product.get_shading_spheres_group_name()}"
-    parent_group = utils.ensure_group_exists(f"|SHADERS|{asset.ASSET_SHORT_TYPE}_SHD|{asset.name()}_shd")
+    parent_group = f"|SHADERS|{asset.ASSET_SHORT_TYPE}_SHD|{asset.name()}_shd"
+    utils.ensure_group_exists(parent_group)
 
     if not utils.cmds.objExists(shading_spheres_group):
         logger.warning("No shading sphere group found in RenderShader")
