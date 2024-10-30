@@ -671,7 +671,7 @@ def import_and_assign_render_shader(asset, namespace=""):
     utils.ensure_group_exists(parent_group)
 
     if not utils.cmds.objExists(shading_spheres_group):
-        logger.warning("No shading sphere group found in RenderShader")
+        logger.warning(f"No shading sphere group found in RenderShader for asset {asset.name()}")
     else:
         utils.cmds.parent(shading_spheres_group, parent_group)
 
