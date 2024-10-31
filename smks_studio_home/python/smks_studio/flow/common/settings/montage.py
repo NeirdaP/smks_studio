@@ -39,7 +39,7 @@ class Montage(SmksObject):
         return int(self.last.get() or 0) - int(self.first.get() or 0) + 1
 
     def get_range(self):
-        return self.first.get(), self.last.get()
+        return int(self.first.get()), int(self.last.get())
 
     def get_scene_range(self):
         """

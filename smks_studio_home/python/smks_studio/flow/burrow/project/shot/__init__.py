@@ -995,8 +995,8 @@ class Shot(EntityWithMontage):
 
         # Add metadata
         frame_count = self.montage.nb_frames.get()
-        start_frame = self.montage.first.get()
-        last_frame = self.montage.last.get()
+        start_frame = int(self.montage.first.get())
+        last_frame = int(self.montage.last.get())
         frame_rate = self.get_settings().image.frame_rate.get()
         timecode = frames_to_timecode(frame_count, frame_rate, milliseconds=False)
         metadata = dict(
@@ -1009,7 +1009,6 @@ class Shot(EntityWithMontage):
             duration="%02dmin %02ds %02df" % timecode[1:],
             fps=frame_rate
         )
-
         shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name(), **metadata)
         self.set_prod_tracker_id(shot["id"])
 
