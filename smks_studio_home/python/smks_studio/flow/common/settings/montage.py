@@ -89,6 +89,8 @@ class Montage(SmksObject):
 
     def get_preroll(self):
         preroll = self.simulation_preroll.get()
+        if preroll == "None":
+            preroll = None
         if not preroll:
             preroll = self._shot.get_settings().global_settings.simulation_preroll.get()
         return preroll or 0
