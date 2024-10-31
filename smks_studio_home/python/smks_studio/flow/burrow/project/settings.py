@@ -10,7 +10,6 @@ from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
     ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
 )
-from smks_studio.utils.flow_utils import convert_dict_to_flow_tree
 
 
 class BlenderRenderingSettings(SmksObject):
@@ -174,6 +173,7 @@ class GlobalSettings(SmksObject):
     bake_start_frame = flow.Param(None)
     bake_samples = flow.IntParam(1)
     simulation_preroll = flow.IntParam(101)
+    force_copy_vertices = flow.BoolParam(False)
 
     def reset(self):
         self.shots_start_frame.set(None)

@@ -805,12 +805,6 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         """
         raise NotImplementedError()
 
-    def get_vrak_object(self):
-        """
-        Must return an instance of the VrakStage to use for render.
-        Not all job will need this, so default is to return None.
-        """
-        return None
 
     def get_render_folders(self):
         """

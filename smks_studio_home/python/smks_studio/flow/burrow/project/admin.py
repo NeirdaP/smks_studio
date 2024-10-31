@@ -2,23 +2,16 @@
 Admin module
 """
 
-# lib imports
-import logging
 import os
 
-# kabaret.flow imports
-
-import kabaret.flow as flow
 from kabaret import flow
 from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
 
 from smks_kabaret.flow import SmksObject, SmksAction
 
-# smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.flow.common.file.file import File
 
-from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
 
 from smks_studio.flow.common.dispatcher.muster import Muster
@@ -27,34 +20,6 @@ from smks_studio.flow.common.dispatcher.deadline import Deadline
 from smks_studio.flow.common.prod_trackers.aquarium import AquariumClient
 from smks_studio.flow.common.prod_trackers.kitsu import KitsuClient
 from smks_studio.flow.common.task.status import SupaTaskStatuses
-
-
-class ProjectMonkeyPatch(File):
-
-    _admin = flow.Parent()
-
-    edit = flow.Child(TextEditorsAction)
-
-    def path_extension(self):
-        return 'py'
-
-    def path_dirname(self):
-        return self._admin.project.get_tools_path()
-
-    def apply(self):
-        script_filename = self.filename.get()
-        if not os.path.isfile(script_filename):
-            return
-
-        namespace = dict(
-            __file__=script_filename,
-            project=self._admin.project
-        )
-        try:
-            exec(open(script_filename).read(), namespace, namespace)
-        except:
-            import traceback
-            traceback.print_exc()
 
 
 class ChooseImageAction(flow.Action):
@@ -154,7 +119,6 @@ class VersioningSettings(SmksObject):
     ICON = "history"
 
     system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
-    reversion_system = flow.Child(ReversionSystem)
     versa_system = flow.Child(VersaSystem)  # type: VersaSystem
 
 
@@ -294,7 +258,6 @@ class AssetTypes(SmksObject):
 
     camera = flow.Param("Camera")
     character = flow.Param("Characters")
-    library = flow.Param("Library")
     matte_painting = flow.Param("Matte Painting")
     prop = flow.Param("Props_set")
     set = flow.Param("Set")

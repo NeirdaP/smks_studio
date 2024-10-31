@@ -9,10 +9,8 @@ from kabaret import flow
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from kabaret.app import resources
-from smks_kabaret.flow import SmksAction, SmksObject, indexed_relation
+from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.flow import SmksRelative
-from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
-    ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
 from .images import PDPlayer
 from .in_dcc_actions import SupaSaveClientAction
 from .video import QuickTime
@@ -348,68 +346,6 @@ class ExportSelectionAsLightAction(ExportSelectionAction):
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
 
-class ExportSelectionAsShaderAction(ExportSelectionAction):
-    ICON = 'import_shader_into_lib'
-
-    @classmethod
-    def to_export(cls):
-        import maya.cmds as cmds
-
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        current_selection = cmds.ls(selection=True)
-        maya_objects = current_selection
-        maya_objects = maya_objects + (cmds.listRelatives(maya_objects, shapes=True) or [])
-        objects = cmds.ls(maya_objects, geometry=True, lights=True)
-        shaders = maya_utils.get_shaders_from_objects(objects)
-        return shaders
-
-    def category(self):
-        return ShadersList.CATEGORY
-
-    def configure_dialog(self, dialog):
-        from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
-
-        super(ExportSelectionAsShaderAction, self).configure_dialog(dialog)
-        thumbnail_action = QtWidgets.QAction('Render Template Thumbnail',
-                                             dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(
-            lambda _dialog=dialog: self.set_thumbnail_from_rendering(_dialog))
-        dialog.file_form.thumbnail_label.addAction(thumbnail_action)
-
-    def set_thumbnail_from_rendering(self, dialog):
-        import maya.cmds as cmds
-        import tempfile
-        import os
-
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        tmp_folder = tempfile.mkdtemp()
-        shaders = self.to_export()
-        if not shaders:
-            cmds.confirmDialog(title='Fail', message="No shaders found !", button=['Ok'],
-                               defaultButton='Ok', dismissString='Ok')
-            return
-
-        cmds.undoInfo(openChunk=True)
-        hidden = cmds.ls(shapes=True, geometry=True)
-        cmds.hide(hidden)
-        created_objects = maya_utils.create_render_template_scene(shaders[0])
-        created_objects += maya_utils.create_template_camera(created_objects)
-        cmds.undoInfo(closeChunk=True)
-
-        maya_utils.render_vray(os.path.join(tmp_folder, 'thumbnail'), 512, 512)
-
-        cmds.delete(created_objects)
-        cmds.showHidden(hidden)
-
-        rendered = os.listdir(tmp_folder)
-        if rendered:
-            dialog.file_form.set_thumbnail(os.path.join(tmp_folder, rendered[0]))
-
-        cmds.select(current_selection)
-
-
 class ImportIntoSceneAction(flow.Action):
     ICON = 'import_in_maya'
 
@@ -518,262 +454,6 @@ class AssignInMayaAction(flow.Action):
             break
 
 
-class ShowAllImported(flow.Action):
-    ICON = 'list_imported'
-
-    _library = flow.Parent()
-
-    def allow_context(self, context):
-        try:
-            import maya.cmds as cmds
-        except ImportError:
-            return False
-        else:
-            return True
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        import maya.cmds as cmds
-        try:
-            imported = cmds.sets(MayaFile.LIBRARY_SET, q=True)
-        except (ValueError, TypeError):
-            return
-
-        result = []
-        objects = []
-
-        if imported:
-            attribute = "." + MayaFile.PATH_ATTR
-            for object in imported:
-                try:
-                    result.append(cmds.getAttr(object + attribute))
-                    objects.append(object)
-                except ValueError:
-                    pass
-        cmds.select(objects)
-        return self.get_result(goto=' '.join(['path:' + path for path in result]))
-
-
-class RenderThumbnailAction(ThumbnailAction):
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        import maya.cmds as cmds
-        import tempfile
-        import os
-
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        tmp_folder = tempfile.mkdtemp()
-        current_selection = cmds.ls(selection=True)
-        if not self._file.exists_in_current_scene():
-            self._file.import_in_maya()
-        shaders = self._file.matching_maya_objects()
-
-        hidden = cmds.ls(shapes=True, geometry=True)
-        cmds.hide(hidden)
-        for shader in shaders:
-            shader = cmds.ls(shader, materials=True)
-            if not shader:
-                continue
-            shader = shader[0]
-            cmds.undoInfo(openChunk=True)
-            created_objects = []
-            try:
-                created_objects = maya_utils.create_render_template_scene(shader)
-                created_objects += maya_utils.create_template_camera(created_objects)
-                cmds.undoInfo(closeChunk=True)
-            except RuntimeError as e:
-                cmds.undoInfo(closeChunk=True)
-                cmds.undo()
-            else:
-                maya_utils.render_vray(os.path.join(tmp_folder, 'thumbnail'), 512, 512)
-                cmds.undo()
-                rendered = os.listdir(tmp_folder)
-                if rendered:
-                    self._file.set_thumbnail(os.path.join(tmp_folder, rendered[0]))
-                    break
-            if created_objects:
-                cmds.delete(created_objects)
-
-        cmds.showHidden(hidden)
-        cmds.select(current_selection)
-
-
-class BlastThumbnailAction(ThumbnailAction):
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        import tempfile
-        import shutil
-        import os
-        import maya.cmds as cmds
-
-        from ..dcc_scripts.playblast import playblast_manager
-
-        frame = cmds.currentTime(q=True)
-        tmp_thumb_folder = tempfile.mkdtemp()
-        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(
-            None, None,
-            None, None,
-            None, None, '',
-            tmp_thumb_folder,
-            cmds.file(
-                sn=True,
-                q=True))
-
-        selected = cmds.ls(selection=True)
-        hidden = cmds.ls(visible=True, geometry=True)
-        cmds.hide(hidden)
-        cmds.showHidden(selected)
-        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame,
-                              end=frame,
-                              width=512, height=512,
-                              scale=1, bg_color=None,
-                              display_types='', display_options=[], hud_options=None)
-        cmds.showHidden(hidden)
-        cmds.select(selected)
-        self._file.set_thumbnail(os.path.join(blast.seq_path(), os.listdir(blast.seq_path())[0]))
-        self._file.touch()
-        cmds.currentTime(frame)
-        shutil.rmtree(tmp_thumb_folder)
-
-
-class MayaFile(LibraryFile):
-    LIBRARY_NAMESPACE = "LIBRARY"
-    LIBRARY_GROUP = "LIBRARY:GROUP"
-    LIBRARY_SET = "LIBRARY_SET"
-
-    PATH_ATTR = "library_path"
-    CATEGORY_ATTR = "library_category"
-
-    import_action = flow.Child(ImportIntoSceneAction).ui(label='Import into current scene')
-    select_in_maya = flow.Child(SelectInMayaAction)
-    assign_material = flow.Child(AssignInMayaAction)
-    render_thumbnail = flow.Child(RenderThumbnailAction)
-    blast_thumbnail = flow.Child(BlastThumbnailAction)
-
-    def import_in_maya(self):
-        import maya.cmds as cmds
-
-        path = self.path()
-        imported = []
-        if isinstance(self._files, (ModelsList, ShadersList, ActorsList, LightsList)):
-            imported = cmds.file(path, i=True, groupReference=True, groupName=self.namespace.get(),
-                                 mergeNamespacesOnClash=False, namespace=self.namespace.get(),
-                                 returnNewNodes=True)
-            imported_transform = cmds.ls(imported, transforms=True)
-
-            if imported_transform:
-                imported = [imported_transform[0]]
-                if not cmds.ls(self.LIBRARY_GROUP):
-                    cmds.group(empty=True, name=self.LIBRARY_GROUP)
-                imported = cmds.parent(imported, self.LIBRARY_GROUP)
-
-            for object in imported:
-                try:
-                    connections = cmds.listConnections(object + ".outColor")
-                except ValueError:
-                    pass
-                else:
-                    if not connections:
-                        object_shd_group = cmds.sets(name='%sSG' % object, empty=True,
-                                                     renderable=True,
-                                                     noSurfaceShader=True)
-                        cmds.connectAttr('%s.outColor' % object,
-                                         '%s.surfaceShader' % object_shd_group)
-                        try:
-                            cmds.connectAttr('%s.displacement' % object,
-                                             '%s.displacementShader' % object_shd_group)
-                        except RuntimeError:
-                            pass
-
-        elif isinstance(self._files, ImagesList):
-            imported = [cmds.shadingNode('file', asTexture=True)]
-            cmds.setAttr(imported[0] + '.fileTextureName', path, type='string')
-
-        if imported:
-            for object in imported:
-                cmds.select(object)
-                cmds.addAttr(longName=self.PATH_ATTR, dataType="string")
-                cmds.addAttr(longName=self.CATEGORY_ATTR, dataType="string")
-                cmds.setAttr("." + self.PATH_ATTR, path, type="string")
-                cmds.setAttr("." + self.CATEGORY_ATTR, self._files.CATEGORY, type="string")
-
-                try:
-                    cmds.sets(object, addElement=self.LIBRARY_SET)
-                except (ValueError, TypeError):
-                    cmds.sets(name=self.LIBRARY_SET)
-
-    def exists_in_current_scene(self):
-        import maya.cmds as cmds
-        namespace = self.namespace.get().split(':')[-1]
-        try:
-            cmds.select('%s:*' % namespace)
-        except ValueError:
-            return False
-        imported = cmds.ls(selection=True)
-        return len(imported) > 0
-
-    def matching_maya_objects(self):
-        import maya.cmds as cmds
-        namespace = self.namespace.get().split(':')[-1]
-        try:
-            cmds.select('%s:*' % namespace)
-        except ValueError:
-            return []
-        imported = cmds.ls(selection=True)
-        return imported
-
-
-class MayaLibraryView(LibraryView):
-    _asset_task = flow.Parent(2)
-    export_selection_geoms_into_library = flow.Child(ExportSelectionAsModelAction)
-    export_selection_scene_into_library = flow.Child(ExportSelectionAsSceneAction)
-    export_selection_lights_into_library = flow.Child(ExportSelectionAsLightAction)
-    export_selection_shader_into_library = flow.Child(ExportSelectionAsShaderAction)
-    import_file_into_library = flow.Child(ImportFileAction)
-    show_all_imported = flow.Child(ShowAllImported)
-
-    def __init__(self, parent, name):
-        super(MayaLibraryView, self).__init__(parent, name)
-        self.library = None
-
-    def __del__(self):
-        if self.library:
-            self.library.root().remove_object_touched_handler(self.watch_library)
-
-    @classmethod
-    def file_type(cls):
-        return MayaFile
-
-    def get_library(self):
-        if not self.library:
-            parent = self._asset_task
-            while parent:
-                try:
-                    self.library = parent.get_library()
-                except AttributeError:
-                    parent = parent._mng.parent
-                else:
-                    self.library.root().add_object_touched_handler(self.watch_library)
-                    break
-        return self.library
-
-    def get_browser_categories(self):
-        return self.get_library().get_browser_categories()
-
-    def watch_library(self, object):
-        if self.library.oid() == object.oid():
-            self.touch()
-
-
 class InitMayaSettings(flow.Action):
     ICON = 'settings'
 
@@ -790,31 +470,6 @@ class InitMayaSettings(flow.Action):
             print(message)
 
         apply_maya_settings(self._task.get_maya_settings(), messager)
-
-
-class OpenLibraryBrowserAction(flow.Action):
-    ICON = 'supalib'
-
-    _scene = flow.Parent(2)
-    _context = flow.Parent()
-
-    def __init__(self, parent, name):
-        import uuid
-
-        super(OpenLibraryBrowserAction, self).__init__(parent, name)
-        self.target_id = str(uuid.uuid4())
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from browser_view.view import BrowserView
-
-        return self.get_result(
-            goto=self._context.get_library().oid(),
-            goto_target_type=BrowserView.view_type_name(),
-            goto_target=self.target_id
-        )
 
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
@@ -1419,9 +1074,6 @@ class MayaContext(SmksObject):
 
     _parent = flow.Parent()  # type: Task|Work
     status = SmksRelative().ui(hidden=True)
-    # init_settings = flow.Child(InitMayaSettings)
-    library = flow.Child(MayaLibraryView).ui(hidden=True)
-    # open_library = flow.Child(OpenLibraryBrowserAction)
 
     with flow.group("Publish"):
         sanity_checks = flow.Child(SanityChecksAction)
@@ -1773,50 +1425,6 @@ class RemoveFromStaticBKSNAction(flow.Action):
 
     def get_static_bksn_set_name(self):
         return self._scene.asset.asset_config.get_static_bksn_set_name()
-
-
-class AddVRAYSelectionSet(flow.Action):
-    _scene = flow.Parent(2)
-
-    selection_tag = flow.Param("noSmooth")
-    CANCEL, OK = "Cancel", "Apply"
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("Tag the current selection for Vray/Vrak\n"
-                         "Example:\nselection tag='noSmooth' ->"
-                         "\n\tSelection Set 'vray_sel_noSmooth' ->"
-                         "\n\t\tVray attr 'noSmooth=sel'")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
-        from smks_studio.flow.common.dcc_scripts.maya.shading import VRAY_SELECTION_SET_PREFIX
-
-        if button is self.CANCEL:
-            return
-        add_selection_to_set("%s%s" % (VRAY_SELECTION_SET_PREFIX, self.selection_tag.get()))
-
-
-# class OpenLibraryBrowserAction(flow.Action):
-#
-#     _scene = flow.Parent(2)
-#     _context = flow.Parent()
-#
-#     def needs_dialog(self):
-#         return False
-#
-#     def run(self, button):
-#         from qtpy import QtCore
-#
-#         from browser_view.view import BrowserView
-#
-#         view = BrowserView(self.root().session(), oid=self._context.oid())
-#         view.setAttribute(QtCore.Qt.WA_DeleteOnClose)
-#         view.show()
-#         view.on_show()
 
 
 class ExportToAssetMod(flow.Action):
@@ -2218,13 +1826,14 @@ class CreateTexturePreviewAction(SmksAction):
         import logging
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
         from smks_studio.flow.burrow.project.asset.rig import RigTask
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
 
         task = self.work.get_task()
         count = 0
 
-        if type(task) is AnimTask:
+        if type(task) in [AnimTask, LayoutTask]:
             # Detect all ref
             list_references = maya_utils.cmds.ls(type="reference")
             for reference in list_references:

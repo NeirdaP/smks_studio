@@ -6,7 +6,7 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow.user import UserType
 from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.casting import Casting
-from smks_studio.flow.burrow.project.asset import ActorizationTask, PackValue
+from smks_studio.flow.burrow.project.asset import PackValue
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask, SetProductTask
 from smks_studio.flow.burrow.project.set.lighting import MayaConfoRenderSetTask
 from smks_studio.flow.burrow.project.shot import MayaConfoRenderTask, MayaLightingTask
@@ -22,7 +22,6 @@ class SetTasks(Tasks):
         SetDressTask.TYPENAME: (142, 155, 69, 255),
         MayaConfoRenderTask.TYPENAME: (91, 69, 155, 255),
         MayaSetLightingTask.TYPENAME: (155, 69, 154, 255),
-        ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
 
     def columns(self):
@@ -72,7 +71,6 @@ class Set(EntityWithMontage):
         SetDressTask: 50,
         MayaConfoRenderSetTask: 55,
         MayaSetLightingTask: 60,
-        ActorizationTask: 70
     }
 
     casting = flow.Child(SetCasting).ui(show_filter=True)

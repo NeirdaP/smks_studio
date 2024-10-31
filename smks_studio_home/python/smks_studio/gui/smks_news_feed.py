@@ -189,7 +189,6 @@ class NewsTable(QtWidgets.QTableWidget):
 
         self._remove_action = QtWidgets.QAction("Remove", self)
         icon = resources.get_icon(('icons.gui', 'remove-symbol'))
-        icon.addPixmap(QtGui.QPixmap(resources.get('icons.gui', 'blank_overlay')), QtGui.QIcon.Disabled)
         self._remove_action.setIcon(icon)
         self._remove_action.setEnabled(False)
         self.addAction(self._remove_action)

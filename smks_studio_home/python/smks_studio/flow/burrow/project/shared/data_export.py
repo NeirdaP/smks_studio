@@ -3,7 +3,7 @@ from smks_kabaret.flow import SmksAction, SmksObject
 
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.products.maya.baked import MayaActorGPUBaked, \
-    MayaActorAnimBaked, MayaAnimBaked, MayaActorSetBaked
+    MayaActorAnimBaked, MayaAnimBaked, MayaActorSetBaked, MayaSetActorAnimBaked
 from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction, PythonLocalJob
@@ -172,6 +172,10 @@ class BakeJob(MayaLocalJob):
                     )
 
             product = self.ensure_product(product_name, product_type, source, namespace)
+            if product_type is MayaActorAnimBaked:
+                value = self.root().project().settings.global_settings.force_copy_vertices.get()
+                product.force_copy_vertices.set(value)
+
             products.append(product)
 
         # BAKE VISIBILITY
@@ -245,7 +249,10 @@ class BakeJob(MayaLocalJob):
         product.main_source.set(source)
         product.namespace.set(namespace)
         product.pre_make_product()
-
+        force_copy_vertices_value = self.root().project().settings.global_settings.force_copy_vertices.get()
+        for set_alembic in product.set_alembics.mapped_items():
+            if type(set_alembic) is MayaSetActorAnimBaked:
+                set_alembic.force_copy_vertices.set(force_copy_vertices_value)
         return product
 
 

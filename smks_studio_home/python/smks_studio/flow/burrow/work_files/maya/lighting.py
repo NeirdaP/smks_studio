@@ -391,7 +391,7 @@ class MayaConfoRenderWork(MayaWork):
         input_task_outputs = input_task.outputs
 
         for opt in input_task_outputs.mapped_items():
-            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput)):
+            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked)):
                 self._task.add_render_input_from_product(opt)
 
         # Add Fxs

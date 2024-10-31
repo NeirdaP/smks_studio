@@ -30,7 +30,6 @@ from smks_studio.flow.common.task.tasks import Tasks, CopyAssetsAction
 from smks_studio.flow.common.entity import Entity, EntityWithMontage
 from smks_studio.utils import color
 from smks_studio.utils.flow_utils import ActionMirror
-from .actors import ActorizationTask
 from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
@@ -75,7 +74,6 @@ class AssetTasks(Tasks):
         TexturingTask.TYPENAME: (69, 130, 155, 255),
         GroomAssetTask.TYPENAME: (91, 69, 155, 255),
         MayaShadingTask.TYPENAME: (155, 69, 154, 255),
-        ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
 
     def columns(self):
@@ -90,7 +88,7 @@ class AssetTasks(Tasks):
         ))
 
     def _filter_item(self, item_name, filters, extra_filters):
-        if item_name.lower() in ["asset_status", "actorize"]:
+        if item_name.lower() in ["asset_status"]:
             return None
 
         item = super(AssetTasks, self)._filter_item(item_name, filters, extra_filters)
@@ -154,9 +152,6 @@ class OpenAssetProdTracker(OpenProdTracker):
 
 
 class AssetSourcesFolder(Browser):
-    """
-    Copied from smks_studio.flow.organ.project.bank.asset.AssetSourcesFolder
-    """
     asset = flow.Parent()
 
     def get_root_path(self):
@@ -503,7 +498,6 @@ class Asset(EntityWithMontage):
         GroomAssetTask: 42,
         BlenderShadingTask: 45,
         MayaShadingTask: 45,
-        ActorizationTask: 50
     }
     TASK_TYPES_NAMES = [
         RigTask.TYPENAME,
@@ -744,9 +738,6 @@ class Asset(EntityWithMontage):
         self.reset_tasks_types()
         self.tasks.reset_task_order()
         for name in self.tasks.mapped_names():
-            if name == "Actorize":
-                continue
-
             type = self.tasks.get_mapped_type(name)
             if type is AssetProductTask or not issubclass(type, AssetProductTask):
                 self.tasks.remove(name)
@@ -946,17 +937,6 @@ class Asset(EntityWithMontage):
         return sanity_check_results
 
 
-class LibraryTask(Asset):
-    ICON = "prop"
-
-    ASSET_TYPE = 'LIB'
-    ASSET_SHORT_TYPE = 'LB'
-    FOLDER = 'LIBS'
-    LONG_TYPE = ASSET_TYPE
-
-    TYPENAME = ASSET_TYPE
-
-
 class PropTask(Asset):
     ICON = "prop"
 
@@ -1117,7 +1097,6 @@ class SyncFromProdTracker(ProdTrackerAction):
     FORCE = "Force Synchro"
 
     PROD_TRACKER_ASSET_TYPES = {
-        "Library": LibraryTask,
         "Props": PropTask,
         "Matte Painting": MattePaintingTask,
         "FX Assets": FXAssetTask,
@@ -1196,55 +1175,6 @@ class AssetsChoices(SmksMultiChoice):
 
     def unfiltered_choices(self):
         return self._assets.mapped_names()
-
-
-class IngestAssets(SmksAction):
-    _assets = flow.Parent()
-
-    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\ORIGINAL_S4\assets") \
-        .ui(editor="path", mode="d")
-    assets = flow.Param([], AssetsChoices)
-
-    DEFAULT_MESSAGE = "Update Asset from receptions"
-    OK = 'Ingest'
-
-    def get_ingest_folder_for_asset(self, asset):
-        root_folder = self.source_folder.get()
-        name = asset.source_name.get() or asset.name()
-        if isinstance(asset, LibraryTask):
-            source_folder = os.path.join(root_folder, PropTask.LONG_TYPE + 'S', name)
-            if not os.path.exists(source_folder):
-                source_folder = os.path.join(root_folder, CharTask.LONG_TYPE + 'S', name)
-        else:
-            source_folder = os.path.join(root_folder, asset.LONG_TYPE + 'S', name)
-        return source_folder
-
-    def process(self):
-        import time
-
-        max = len(self.assets.get())
-        logger = logging.getLogger("kabaret.smks_studio")
-
-        for i, asset_name in enumerate(self.assets.get()):
-            logger.info("Asset Ingesting %s %d/%d \nprogress:%s"
-                        % (asset_name, i + 1, max, 100 * i / max))
-            asset = self._assets.get_mapped(asset_name)
-            try:
-                ingest = asset.get_task("Ingest")
-            except flow.MappedNameError:
-                logger.debug("No Ingest Task for %s" % asset_name)
-            else:
-                source_folder = self.get_ingest_folder_for_asset(asset)
-                ingest.ingest_folder.source_folder.set(source_folder)
-                ingest.ingest_folder.run(ingest.ingest_folder.OK)
-                logger.info("Asset Ingesting %s %s \nprogress:%s"
-                            % (asset_name, ingest.ingest_folder.message.get(), 100 * i / max))
-                time.sleep(5)
-        logging.getLogger("kabaret.smks_studio").info("Asset Ingesting\nprogress:100")
-
-    def run(self, button):
-        import threading
-        threading.Thread(target=self.process).start()
 
 
 class AddAsset(AddTask):
