@@ -721,7 +721,7 @@ def import_and_assign_display_shader(asset, namespace="MayaDisplayShader"):
         return
 
     logger.debug("Importing {}".format(file_path))
-    imported_objects = utils.ensure_reference(file_path, namespace=namespace)
+    imported_objects = utils.import_file(file_path, namespace=namespace)
     shading_engines = [obj for obj in imported_objects if utils.cmds.objectType(obj) == "shadingEngine"]
     for shading_engine in shading_engines:
         try:
