@@ -255,7 +255,6 @@ class MayaAssActor(MayaActor):
 
         arnold.load_mtoa()
 
-        import_and_assign_display_shader(self.get_asset())
         self.pre_configure_scene(job, worker)
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, "Exporting Ass")
