@@ -39,7 +39,7 @@ class Montage(SmksObject):
         return int(self.last.get() or 0) - int(self.first.get() or 0) + 1
 
     def get_range(self):
-        return self.first.get(), self.last.get()
+        return int(self.first.get()), int(self.last.get())
 
     def get_scene_range(self):
         """
@@ -89,6 +89,8 @@ class Montage(SmksObject):
 
     def get_preroll(self):
         preroll = self.simulation_preroll.get()
+        if preroll == "None":
+            preroll = None
         if not preroll:
             preroll = self._shot.get_settings().global_settings.simulation_preroll.get()
         return preroll or 0
