@@ -1204,8 +1204,44 @@ class AddToSelectionSetAction(SmksAction):
 
 class AddToRenderActorAction(AddToSelectionSetAction):
 
+    SUBDIV_ITERATIONS_ATTRIBUTE = "proxy_subdiv_iterations"
+    SUBDIV_TYPE_ATTRIBUTE = "proxy_subdiv_type"
+
     def get_selection_set_name(self):
         return self._scene.asset.get_render_actor_set_name()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset.shading import SubdivTypeChoices
+
+        super().run(button)
+        # Add standIn parameters to output set
+        selection_set = self.get_selection_set_name()
+        if not maya_utils.cmds.attributeQuery(self.SUBDIV_ITERATIONS_ATTRIBUTE, node=selection_set, exists=True):
+            maya_utils.cmds.addAttr(
+                selection_set,
+                longName=self.SUBDIV_ITERATIONS_ATTRIBUTE,
+                attributeType="long",
+                defaultValue=1
+            )
+            maya_utils.cmds.setAttr(
+                f"{self.get_selection_set_name()}.{self.SUBDIV_ITERATIONS_ATTRIBUTE}",
+                edit=True,
+                keyable=True
+            )
+        if not maya_utils.cmds.attributeQuery(self.SUBDIV_TYPE_ATTRIBUTE, node=selection_set, exists=True):
+            maya_utils.cmds.addAttr(
+                selection_set,
+                longName=self.SUBDIV_TYPE_ATTRIBUTE,
+                attributeType="enum",
+                enumName=":".join(SubdivTypeChoices.CHOICES),
+                defaultValue=1
+            )
+            maya_utils.cmds.setAttr(
+                f"{self.get_selection_set_name()}.{self.SUBDIV_TYPE_ATTRIBUTE}",
+                edit=True,
+                keyable=True
+            )
 
 
 class AddToBifrostOutputAction(AddToSelectionSetAction):
