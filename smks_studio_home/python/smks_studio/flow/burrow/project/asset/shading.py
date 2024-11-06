@@ -377,7 +377,7 @@ class MayaProxyActor(MayaActor):
         subdiv_iterations_value = ass_actor.subdiv_iterations.get()
         node = utils.cmds.createNode("aiSetParameter", name=f"{self.get_asset().name()}_aiSetParameter")
         utils.cmds.setAttr(f"{node}.selection", "*", type="string")
-        utils.cmds.setAttr(f"{node}.assignment[0]", f"subdiv_type={subdiv_type_value}", type="string")
+        utils.cmds.setAttr(f"{node}.assignment[0]", f"subdiv_type='{subdiv_type_value}'", type="string")
         utils.cmds.setAttr(f"{node}.assignment[1]", f"subdiv_iterations={subdiv_iterations_value}", type="string")
         proxy_node = f"{self.asset.name()}_proxyShape"
         utils.cmds.connectAttr(f"{node}.out", f"{proxy_node}.operators[0]", force=True)
