@@ -136,13 +136,24 @@ class BakeJob(MayaLocalJob):
         else:
             maya_utils.switch_eval_mode("dg")
         errors = []
-
+        
+        # Store inputs namespaces
+        actor_inputs_namespaces = []
         for input in self._task.inputs.mapped_items():
+            # Load actor type contained in input
             if isinstance(input, AssetActorInput):
+                actor_inputs_namespaces.append(input.namespace.get())
                 try:
                     self._load_actor(input, worker)
                 except Exception as e:
                     worker.warning("Error when loading {}: {}".format(input.name(), e))
+        # Remove any MayaAnimBaked in outputs that has a namespace
+        # that is not contained in the actor_inputs_namespaces
+        for output in self._task.outputs.mapped_items():
+            if isinstance(output, MayaAnimBaked):
+                if not output.namespace.get() in actor_inputs_namespaces:
+                    print(f"Removing {output.name()}: Namespace '{output.namespace.get()}' is not contained in {actor_inputs_namespaces}")
+                    self._task.outputs.remove(output.name())
 
         source.get_context_node().on_maya_load()
         self.pre_configure_scene()
@@ -160,7 +171,7 @@ class BakeJob(MayaLocalJob):
                 ipt = self._task.inputs.get_mapped(namespace)
                 actor_type = ipt.actor.get_actor_type()
                 if actor_type is MayaSetActor:
-                    product = self.make_product_from_set(source, namespace)
+                    product = self.ensure_product_from_set(source, namespace)
                     products.append(product)
                     continue
 
@@ -170,11 +181,16 @@ class BakeJob(MayaLocalJob):
                         self._seq.files_prefix(),
                         namespace
                     )
+            product_already_exists = True
+            product_mapped_name = self._task.outputs.get_product_mapped_name(product_name, product_type)
+            if product_mapped_name not in [opt.name() for opt in self._task.outputs.mapped_items()]:
+                product_already_exists = False
 
             product = self.ensure_product(product_name, product_type, source, namespace)
-            if product_type is MayaActorAnimBaked:
-                value = self.root().project().settings.global_settings.force_copy_vertices.get()
-                product.force_copy_vertices.set(value)
+            if not product_already_exists:
+                if product_type is MayaActorAnimBaked:
+                    copy_vertex_value = self.root().project().settings.global_settings.force_copy_vertices.get()
+                    product.force_copy_vertices.set(copy_vertex_value)
 
             products.append(product)
 
@@ -223,8 +239,9 @@ class BakeJob(MayaLocalJob):
         maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
 
     def ensure_product(self, product_name, product_type, source, namespace):
-        if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
-            product = self._task.outputs.get_mapped(product_name)
+        product_mapped_name = self._task.outputs.get_product_mapped_name(product_name, product_type)
+        if product_mapped_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
+            product = self._task.outputs.get_mapped(product_mapped_name)
 
         else:
             product = self._task.outputs.add(product_name, object_type=product_type)
@@ -235,23 +252,28 @@ class BakeJob(MayaLocalJob):
 
         return product
 
-    def make_product_from_set(self, source, namespace):
+    def ensure_product_from_set(self, source, namespace):
         product_name = "{}_{}".format(
             self._seq.files_prefix(),
             namespace
         )
-        if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
-            product = self._task.outputs.get_mapped(product_name)
+        product_mapped_name = self._task.outputs.get_product_mapped_name(product_name, MayaActorSetBaked)
 
+        if product_mapped_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
+            product = self._task.outputs.get_mapped(product_mapped_name)
+            existing_products = product.set_alembics.mapped_names()
         else:
             product = self._task.outputs.add(product_name, object_type=MayaActorSetBaked)
-
+            existing_products = []
         product.main_source.set(source)
         product.namespace.set(namespace)
         product.pre_make_product()
         force_copy_vertices_value = self.root().project().settings.global_settings.force_copy_vertices.get()
+        # Set force copy vertices param from project param, only if product did not already exist
         for set_alembic in product.set_alembics.mapped_items():
             if type(set_alembic) is MayaSetActorAnimBaked:
+                if set_alembic.name() in existing_products:
+                    continue
                 set_alembic.force_copy_vertices.set(force_copy_vertices_value)
         return product
 
@@ -280,15 +302,6 @@ class SubmitBake(RunJobAction):
         if button == self.OK:
             job.to_bake.set(self.to_bake.get())
         if button == self.OK_ALL:
-            alembics = [i for i in self._task.outputs.mapped_items() if isinstance(i, MayaAnimBaked)]
-
-            for alembic in alembics:
-                self._task.outputs.remove(alembic.name())
-
-            sets = [s for s in self._task.outputs.mapped_items() if isinstance(s, MayaActorSetBaked)]
-            for set_baked in sets:
-                self._task.outputs.remove(set_baked.name())
-
             job.to_bake.set(self.to_bake.unfiltered_choices())
 
 
