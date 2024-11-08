@@ -14,6 +14,7 @@ from smks_studio.flow.burrow.project.settings import Settings
 from smks_studio.flow.burrow.project.settings import LightingRenderSettings
 from smks_studio.flow.burrow.project.settings import CompoRenderSettings
 from smks_studio.flow.burrow.project.shot.sequence import Sequences
+from smks_kabaret.values.choices import SmksMultiChoice
 from .edit import Edit
 
 
@@ -452,10 +453,17 @@ class ChangeFilmTypeAction(flow.Action):
                 sequence.shots.change_type(None, None)
 
 
+class MultiConfoRenderChoices(SmksMultiChoice):
+
+    def unfiltered_choices(self):
+        return self.root().project().films.mapped_names()
+
+
 class MultiConfoRenderInitAction(SmksAction):
-    DEFAULT_MESSAGE = ("Initialize all Confo Render works of all shots of the project\n"
+    DEFAULT_MESSAGE = ("Initialize all Confo Render works of all shots of chosen films\n"
                        "(also validate them)")
     ICON = "lighting"
+    films = flow.Param([], MultiConfoRenderChoices)
 
     def needs_dialog(self):
         return True
@@ -463,9 +471,11 @@ class MultiConfoRenderInitAction(SmksAction):
     def run(self, button):
         from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
 
-        for film in self.root().project().films.mapped_items():
+        for film_name in self.films.get():
+            film = self.root().project().films.get_mapped(film_name)
+
             for sequence in film.sequences.mapped_items():
-                for shot in enumerate(sequence.shots.mapped_items()):
+                for shot in sequence.shots.mapped_items():
                     confo_render_task = shot.get_task_of_type(MayaConfoRenderTask, create=True)
                     confo_render_work = confo_render_task.get_default_work(create=True)
                     init_job = confo_render_work.build_work_jobs.create_job(force=True)
