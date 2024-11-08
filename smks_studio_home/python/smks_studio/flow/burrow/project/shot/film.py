@@ -13,8 +13,9 @@ from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.burrow.project.settings import Settings
 from smks_studio.flow.burrow.project.settings import LightingRenderSettings
 from smks_studio.flow.burrow.project.settings import CompoRenderSettings
-
 from smks_studio.flow.burrow.project.shot.sequence import Sequences
+
+from smks_kabaret.values.choices import SmksMultiChoice
 from .edit import Edit
 
 
@@ -452,12 +453,45 @@ class ChangeFilmTypeAction(flow.Action):
                 sequence.shots.change_type(None, None)
 
 
+class FilmChoices(SmksMultiChoice):
+
+    def unfiltered_choices(self):
+        return self.root().project().films.mapped_names()
+
+
+class MultiExportAnimDataAction(SmksAction):
+    ICON = "anim"
+    DEFAULT_MESSAGE = "Export anim data for all anim tasks of all shots for selected films"
+    films = flow.Param([], FilmChoices)
+
+    def run(self, button):
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.project.shared.data_export import SubmitBake
+        if button == self.CANCEL:
+            return
+
+        for film_name in self.films.get():
+            film = self.root().project().films.get_mapped(film_name)
+            for sequence in film.sequences.mapped_items():
+                for shot in sequence.shots.mapped_items():
+                    anim_task = shot.get_task_of_type(AnimTask)
+                    if not anim_task:
+                        continue
+                    export_anim_data_job = anim_task.actors_to_bake.jobs.create_job(force=True)
+                    anim_task.actors_to_bake.submit._configure_job(export_anim_data_job, SubmitBake.OK_ALL)
+                    export_anim_data_job.submit()
+
+    def needs_dialog(self):
+        return True
+
+
 class Films(SmksMap, FolderMixin):
     ICON = 'sequence'
     FOLDER = 'FILMS'
     project = flow.Parent()
 
     create_film = flow.Child(CreateFilmAction)
+    export_anim_data_batch = flow.Child(MultiExportAnimDataAction)
     # change_film_type = flow.Child(ChangeFilmTypeAction)
 
     _sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
