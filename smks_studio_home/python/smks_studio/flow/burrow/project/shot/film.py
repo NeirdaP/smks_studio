@@ -465,15 +465,13 @@ class MultiConfoRenderInitAction(SmksAction):
 
         for film in self.root().project().films.mapped_items():
             for sequence in film.sequences.mapped_items():
-                for i, shot in enumerate(sequence.shots.mapped_items()):
+                for shot in enumerate(sequence.shots.mapped_items()):
                     confo_render_task = shot.get_task_of_type(MayaConfoRenderTask, create=True)
                     confo_render_work = confo_render_task.get_default_work(create=True)
                     init_job = confo_render_work.build_work_jobs.create_job(force=True)
                     init_job.do_publish.set(True)
                     init_job.do_validate.set(True)
                     init_job.submit()
-                    if i > 2:
-                        return
 
 
 class Films(SmksMap, FolderMixin):
