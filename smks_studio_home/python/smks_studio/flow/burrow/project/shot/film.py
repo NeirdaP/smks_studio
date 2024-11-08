@@ -453,7 +453,7 @@ class ChangeFilmTypeAction(flow.Action):
                 sequence.shots.change_type(None, None)
 
 
-class MultiConfoRenderChoices(SmksMultiChoice):
+class FilmChoices(SmksMultiChoice):
 
     def unfiltered_choices(self):
         return self.root().project().films.mapped_names()
@@ -463,7 +463,7 @@ class MultiConfoRenderInitAction(SmksAction):
     DEFAULT_MESSAGE = ("Initialize all Confo Render works of all shots of chosen films\n"
                        "(also validate them)")
     ICON = "lighting"
-    films = flow.Param([], MultiConfoRenderChoices)
+    films = flow.Param([], FilmChoices)
 
     def needs_dialog(self):
         return True
