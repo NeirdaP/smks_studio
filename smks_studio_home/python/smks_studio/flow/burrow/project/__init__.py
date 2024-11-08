@@ -20,7 +20,6 @@ from smks_studio.flow.burrow.project.set import Sets
 from smks_studio.flow.burrow.project.settings import Settings
 from smks_studio.flow.burrow.project.shot.film import Films
 from smks_studio.flow.burrow.project.shot.film import Films
-from smks_studio.flow.burrow.project.shot.film import MultiExportAnimDataJobs
 from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.jobs.batch import Batches
@@ -253,8 +252,6 @@ class BurrowProject(SmksProject):
     sanity_checks_results = flow.Child(TextFile)
     sanity_checks_batch_jobs = flow.Child(MultiSanityChecksJobs)
     sanity_checks_activation_settings = flow.DictParam().ui(hidden=True)
-    export_anim_data_batch_jobs = flow.Child(MultiExportAnimDataJobs)
-
 
     with flow.group('Admin'):
         sanity_checks_activation_dialog = flow.Child(ActivateSanityChecks).ui(label="Manage Sanity Check Activations")

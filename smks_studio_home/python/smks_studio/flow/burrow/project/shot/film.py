@@ -13,8 +13,6 @@ from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.burrow.project.settings import Settings
 from smks_studio.flow.burrow.project.settings import LightingRenderSettings
 from smks_studio.flow.burrow.project.settings import CompoRenderSettings
-from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob
-
 from smks_studio.flow.burrow.project.shot.sequence import Sequences
 from .edit import Edit
 
@@ -454,12 +452,37 @@ class ChangeFilmTypeAction(flow.Action):
                 sequence.shots.change_type(None, None)
 
 
+class MultiConfoRenderInitAction(SmksAction):
+    DEFAULT_MESSAGE = ("Initialize all Confo Render works of all shots of the project\n"
+                       "(also validate them)")
+    ICON = "lighting"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
+
+        for film in self.root().project().films.mapped_items():
+            for sequence in film.sequences.mapped_items():
+                for i, shot in enumerate(sequence.shots.mapped_items()):
+                    confo_render_task = shot.get_task_of_type(MayaConfoRenderTask, create=True)
+                    confo_render_work = confo_render_task.get_default_work(create=True)
+                    init_job = confo_render_work.build_work_jobs.create_job(force=True)
+                    init_job.do_publish.set(True)
+                    init_job.do_validate.set(True)
+                    init_job.submit()
+                    if i > 2:
+                        return
+
+
 class Films(SmksMap, FolderMixin):
     ICON = 'sequence'
     FOLDER = 'FILMS'
     project = flow.Parent()
 
     create_film = flow.Child(CreateFilmAction)
+    confo_render_batch = flow.Child(MultiConfoRenderInitAction)
     # change_film_type = flow.Child(ChangeFilmTypeAction)
 
     _sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
@@ -501,40 +524,3 @@ class Films(SmksMap, FolderMixin):
         # init new shot
         sequence = film.sequences.get_mapped("SEQ001")
         sequence.unit_test()
-
-class MultiExportAnimDataJobs(SingleRunningJobs):
-
-    @classmethod
-    def mapped_type(cls):
-        return MultiExportAnimDataJob
-
-class MultiExportAnimDataJob(MayaLocalJob):
-    project = flow.Parent(2)
-
-
-    def __init__(self, name, parent):
-        super().__init__(name, parent)
-        self.export_anim_data_results = {}
-
-    def run_job(self, worker):
-        pass
-
-
-    def final(self):
-        print("MultiExportAnimDataJob finished")
-
-class MultiExportAnimDataAction(SmksAction):
-
-    ICON = "report"
-    _asset = flow.Parent()
-
-    def needs_dialog(self):
-        return True
-
-    def run(self, button):
-
-        if button == self.CANCEL:
-            return
-
-        job = self._asset.create_job()
-        job.submit()
