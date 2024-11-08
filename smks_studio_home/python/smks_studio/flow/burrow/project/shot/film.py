@@ -13,9 +13,11 @@ from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.burrow.project.settings import Settings
 from smks_studio.flow.burrow.project.settings import LightingRenderSettings
 from smks_studio.flow.burrow.project.settings import CompoRenderSettings
+from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob
 
 from smks_studio.flow.burrow.project.shot.sequence import Sequences
 from .edit import Edit
+
 
 
 class GlobalSettings(SmksObject):
@@ -499,3 +501,40 @@ class Films(SmksMap, FolderMixin):
         # init new shot
         sequence = film.sequences.get_mapped("SEQ001")
         sequence.unit_test()
+
+class MultiExportAnimDataJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return MultiExportAnimDataJob
+
+class MultiExportAnimDataJob(MayaLocalJob):
+    project = flow.Parent(2)
+
+
+    def __init__(self, name, parent):
+        super().__init__(name, parent)
+        self.export_anim_data_results = {}
+
+    def run_job(self, worker):
+        pass
+
+
+    def final(self):
+        print("MultiExportAnimDataJob finished")
+
+class MultiExportAnimDataAction(SmksAction):
+
+    ICON = "report"
+    _asset = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+
+        if button == self.CANCEL:
+            return
+
+        job = self._asset.create_job()
+        job.submit()
