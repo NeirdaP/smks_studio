@@ -799,7 +799,7 @@ class BaseMayaAnimWork(MayaWork):
             enabled = maya_utils.cmds.referenceQuery(ref, isLoaded=True)
             asset_input.enabled.set(enabled)
 
-            self.update_actors_types_from_scene()
+        self.update_actors_types_from_scene()
 
     def update_is_available(self):
         return True
