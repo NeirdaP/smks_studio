@@ -509,6 +509,12 @@ class Deadline(Dispatcher):
             )
             img_basename = os.path.basename(output_folder.path())
 
+            # Dirty solution to shorten the path name (otherwise it exceeds the 260characters limits)
+            basename_first_part = '_'.join(img_basename.split('_')[:2])
+            basename_second_part = '_'.join(img_basename.split('_')[3:])
+            shortened_img_basename = '_'.join([basename_first_part, basename_second_part])
+            img_basename = shortened_img_basename
+
             comment = "Render of {}.{}\n{}".format(
                 script_object.path_basename(), valid_version, scene_version_entry[3]
             )
@@ -755,6 +761,12 @@ class Deadline(Dispatcher):
             )
             render_basename = os.path.basename(output_folder.path())
             render_basename = render_basename.replace(layer_name, "<RenderLayer>")  # trick to avoid sub_folder
+
+            # Dirty solution to shorten the path name (otherwise it exceeds the 260characters limits)
+            basename_first_part = '_'.join(render_basename.split('_')[:2])
+            basename_second_part = '_'.join(render_basename.split('_')[3:])
+            shortened_render_basename = '_'.join([basename_first_part, basename_second_part])
+            render_basename = shortened_render_basename
 
             comment = "Render of {}.{}\n{}".format(
                 scene_object.path_basename(), valid_version, scene_version_entry[3]

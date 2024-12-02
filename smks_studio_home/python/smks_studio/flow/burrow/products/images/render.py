@@ -159,9 +159,16 @@ class RenderFolder(_RenderFolder):
 
     def path_basename(self):
         _basename = self._basename.get()
+        
+        name = self.product.name()
         if _basename:
-            return _basename
-        return self.product.name()
+            name = _basename
+
+        name_first_part = "_".join(name.split("_")[:2])
+        name_second_part = "_".join(name.split("_")[3:])
+        shorter_name = "_".join([name_first_part, name_second_part])
+
+        return shorter_name
 
     def get_extension(self):
         settings = self.root().project().get_settings()
