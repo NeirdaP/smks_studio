@@ -155,6 +155,7 @@ class MayaAnimBaked(MayaAlembicBaked):
     TYPENAME = 'AnimBaked'
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
+    namespace = flow.Param("")
 
     def update_from_source(self, source, wait_timeout=0):
         pass
@@ -516,20 +517,19 @@ class MayaActorSetBaked(MayaActorAnimBaked):
         return MakeMayaProductJob
 
     def pre_make_product(self):
-        # Clear existing referenced actors
-        self.set_alembics.clear()
-
         # Add alembics from referenced actor of corresponding set input
         set_input = self._task.inputs.get_mapped(self.namespace.get())
         if not set_input:
+            # Clear existing referenced actors
+            self.set_alembics.clear()
             return
 
         for ref_actor in set_input.actors.mapped_items():
             if not ref_actor.enabled.get():
                 continue
-            self.add_set_alembic_from_set_input_ref_actor(ref_actor)
+            self.ensure_set_alembic_from_set_input_ref_actor(ref_actor)
 
-    def add_set_alembic_from_set_input_ref_actor(self, actor):
+    def ensure_set_alembic_from_set_input_ref_actor(self, actor):
         """
         Add an alembic in self.set_alembics depending on given actor
         :param SetActorInput actor: actor coming from set input
@@ -538,7 +538,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
 
         actor_type = actor.actor.get_actor_type()
         name = actor.namespace.get()
-        namespace = "{}:{}".format(self.namespace.get(), actor.namespace.get())
+        namespace = f"{self.namespace.get()}:{actor.namespace.get()}"
         if actor_type is MayaGPUActor:
             if self.set_alembics.has_mapped_name(MayaSetActorGPUBaked.TYPENAME):
                 product = self.set_alembics.get_mapped(MayaSetActorGPUBaked.TYPENAME)
@@ -548,7 +548,11 @@ class MayaActorSetBaked(MayaActorAnimBaked):
             product.assets.add_ref(actor.asset.get(), name, namespace)
             product.namespace.set(self.namespace.get())
         else:
-            product = self.set_alembics.add(name, MayaSetActorAnimBaked)
+            if self.set_alembics.has_mapped_name(name):
+                product = self.set_alembics.get_mapped(name)
+            else:
+                product = self.set_alembics.add(name, MayaSetActorAnimBaked)
+
             product.main_source.set(self.main_source.get())
             product.namespace.set(namespace)
             product.asset_from.set(actor.asset.get())

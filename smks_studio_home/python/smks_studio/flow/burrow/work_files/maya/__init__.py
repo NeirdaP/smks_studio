@@ -15,8 +15,6 @@ from smks_studio.flow.common.file.versioning import VersionHistoryEntry, Version
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
-from smks_studio.utils.file import file_modification_date
-
 
 def repath_broken_textures(job, messager=None):
     import tempfile
@@ -717,6 +715,11 @@ class MayaWork(Work):
 
         self.post_configure_scene(worker, is_update)
 
+        # Apply hooks at the end
+        worker.set_progress(90, 100, "Apply Init Hook")
+        self._apply_init_hooks(work=self)
+
+        worker.set_progress(95, 100, "Saving")
         maya_utils.save_scene(work_file, worker.message)
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')

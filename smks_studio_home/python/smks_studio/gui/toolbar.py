@@ -1,8 +1,6 @@
 import os
-import getpass
 
-from qtpy.QtGui import QCursor
-from qtpy.QtWidgets import QLabel, QPushButton, QApplication
+from qtpy.QtWidgets import QLabel, QApplication
 
 try:
     from importlib import reload
@@ -463,7 +461,7 @@ class SmksSessionToolBar(SessionToolBar):
     def open_launcher(self):
         from qtpy import QtWidgets
 
-        from smks_studio import launcher_dialog
+        from . import launcher_dialog
 
         if self.launcher_dialog:
             self.launcher_dialog.close()

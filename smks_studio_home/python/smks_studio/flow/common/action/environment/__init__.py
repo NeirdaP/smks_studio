@@ -687,7 +687,6 @@ class EditorEnvironments(flow.Object):
     NAMESPACE = ''
 
     environments = flow.Child(Environments).ui(expanded=True)
-    common_environment = VirtualChild(Environments.mapped_type()).ui(label='Common (not yet available)')
     _remove_env = flow.Child(RemoveEnvironmentsAction)
 
     def __init__(self, parent, name):
@@ -701,11 +700,6 @@ class EditorEnvironments(flow.Object):
 
     def get_default(self):
         default = self.environments.get_default()
-        if default:
-            try:
-                VirtualChild.override_child_type(self.common_environment, default.__class__)
-            except RuntimeError:
-                pass
         return default
 
     def set_default(self, env_name):

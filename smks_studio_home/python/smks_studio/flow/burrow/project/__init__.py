@@ -60,11 +60,13 @@ def register_products():
     Register default Product Types
     """
     from smks_studio.flow.common.task.product_task import ProductTask
-    from .asset.rig import MayaAnimActor
+    from .asset.rig import MayaAnimActor, MayaGPUActor, MayaGPUCacheActor
     from .asset.shading import MayaRenderActor
 
     ProductTask.register_product_file_class(MayaAnimActor)
     ProductTask.register_product_file_class(MayaRenderActor)
+    ProductTask.register_product_file_class(MayaGPUActor)
+    ProductTask.register_product_file_class(MayaGPUCacheActor)
 
 
 class ProductsReferences(SmksMap):
@@ -232,7 +234,7 @@ class ActivateSanityChecks(SmksAction):
 
 class BurrowProject(SmksProject):
     """
-    Burrow home page, like Organ, it is mainly a list of assets and films with some settings.
+    Burrow home page, it is mainly a list of assets and films with some settings.
 
     To initialize it, please refer to this page
     https://www.notion.so/supamonks/Burrow-2231f19a01604014bf07dca45588d433
