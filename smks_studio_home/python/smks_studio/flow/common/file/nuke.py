@@ -109,6 +109,12 @@ class NukeScript(File):
             )
             img_basename = os.path.basename(output_folder.path())
 
+            # Dirty solution to shorten the path name (otherwise it exceeds the 260characters limits)
+            img_basename_splitted_1 = '_'.join(img_basename.split('_')[:2])
+            img_basename_splitted_2 = '_'.join(img_basename.split('_')[3:])
+            joined_img_basename = '_'.join([img_basename_splitted_1, img_basename_splitted_2])
+            img_basename = joined_img_basename
+
             if version:
                 destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
             else:
