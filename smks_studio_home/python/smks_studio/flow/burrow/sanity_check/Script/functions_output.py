@@ -148,6 +148,34 @@ def no_joint_in_bake_output_fnc(set_list):
         return SanityCheckResult(State.ERROR, "No bake output found.", found_items=[])
 
 
+def compare_bake_output_to_shading(set_list):
+    from smks_studio.flow.burrow.project.asset.mod import ModTask
+    from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+    from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
+
+    # Get all tasks connected to current asset
+    all_asset_tasks = set_list.task._asset.tasks
+
+    # TODO only seek out the shading task once we switch to real data
+    mod_task = all_asset_tasks.get_task_of_type(ModTask)    # TODO more elegant way to deduce task type to pass?
+    shad_task = all_asset_tasks.get_task_of_type(MayaShadingTask)
+
+    # TODO use shading task instead
+    scene_description = mod_task.get_product_of_type(MayaSceneDescription)
+    scene_description_contents = scene_description.read_sd()
+
+    print("SD contents:")
+    print(scene_description_contents)
+
+    # Get bake output contents
+    bake_output_set = set_list.mandatory_sets
+    bake_output_content = filter_set_content(bake_output_set)
+
+    # TODO compare scene_description_contents to curren bake output set in some way
+
+    raise NotImplementedError
+
+
 def bake_output_content_fnc(set_list):
     """
     Checks that the bake output selection set contains all meshes coming from the mod reference
