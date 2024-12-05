@@ -11,7 +11,6 @@ from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import (
@@ -578,9 +577,7 @@ class ModTask(AssetDispatcherTask):
                 MayaModAlembicFacial,
                 MayaSmoothedModFBX,
                 MayaSubstanceFBX,
-                MayaPosingOutputAlembic,
-                MayaSceneDescription
-                ]
+                MayaPosingOutputAlembic]
 
     def get_default_product_type(self):
         return MayaModAlembic
@@ -592,4 +589,3 @@ class ModTask(AssetDispatcherTask):
             self.ensure_product_from_work(product, MayaModAlembic, strict=True)
             self.ensure_product_from_work(product, MayaSmoothedModFBX, strict=True)
             self.ensure_product_from_work(product, MayaPosingOutputAlembic, strict=True)
-            self.ensure_product_from_work(product, MayaSceneDescription, strict=True)

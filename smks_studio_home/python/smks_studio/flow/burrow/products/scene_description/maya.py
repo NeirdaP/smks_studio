@@ -22,9 +22,6 @@ class MayaSceneDescription(SceneDescriptionJson):
 
     def get_scene_info(self):
         from smks_studio.flow.common.dcc_scripts.maya.utils import get_range
-        from smks_studio.flow.common.dcc_scripts.maya.utils import assert_selection_set_exists
-        assert_selection_set_exists()
-        
         first, last = get_range()
         return {
             "frame_in": first,
