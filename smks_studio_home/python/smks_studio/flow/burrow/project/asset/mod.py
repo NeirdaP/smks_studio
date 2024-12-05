@@ -310,15 +310,17 @@ class MayaModAlembic(MayaAlembicBaked):
             if maya_utils.cmds.nodeType(node) == "mesh":
                 for attribute in self.get_attributes_to_export():
                     attr_exists = maya_utils.cmds.attributeQuery(attribute, node=node, exists=True)
-                    smooth_attr = maya_utils.cmds.getAttr("{}.smoothLevel".format(node))
-                    if not maya_utils.cmds.getAttr("{}.displaySmoothMesh".format(node)):
-                        smooth_attr = 0
+                    smooth_level_attribute = maya_utils.cmds.getAttr("{}.smoothLevel".format(node))
+                    smooth_mesh_preview_attribute = "{}.displaySmoothMesh".format(node)
+                    if not maya_utils.cmds.getAttr(smooth_mesh_preview_attribute): # Smooth Mesh Preview unchecked
+                        logger = logging.getLogger("kabaret.smks_studio.maya")
+                        logger.info(f"Attribute {smooth_mesh_preview_attribute} is equal to 0, Smooth Mesh Preview is unchecked")
 
                     if not attr_exists:
-                        maya_utils.cmds.addAttr(node, longName=attribute, defaultValue=smooth_attr)
+                        maya_utils.cmds.addAttr(node, longName=attribute, defaultValue=smooth_level_attribute)
                         maya_utils.cmds.setAttr("{}.{}".format(node, attribute), channelBox=True)
                     else:
-                        maya_utils.cmds.setAttr("{}.{}".format(node, attribute), smooth_attr, channelBox=True)
+                        maya_utils.cmds.setAttr("{}.{}".format(node, attribute), smooth_level_attribute, channelBox=True)
 
 
 class MayaSmoothedModFBX(MayaModAlembic):
