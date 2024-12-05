@@ -219,3 +219,10 @@ def subdivision_level_fnc(set_list):
 
     return make_log({"list of result": result, "valid log": valid_log,
                      "type of error": State.WARNING})
+
+def fix_subdivision_level_fnc(result):
+    """
+    Fix for 'subdivision_level_fnc'.
+    """
+    for shape in result.found_items:
+        cmds.setAttr("{}.smoothLevel".format(shape), 1)

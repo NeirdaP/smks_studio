@@ -428,7 +428,7 @@
       "priority": 0,
       "functions": {
         "default":  "smks_studio.flow.burrow.sanity_check.Script.functions_output.subdivision_level_fnc",
-        "fix":""
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_output.fix_subdivision_level_fnc"
         },
       "description": "Check that every mesh has a Preview Division Levels value of 1",
       "set_name": "",
