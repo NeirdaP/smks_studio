@@ -419,6 +419,22 @@
       "set_name": "",
       "mandatory": true,
       "initial_state": true
+    },
+    {
+      "name": "Smooth Preview Level at 1",
+      "tasks": ["Shading"],
+      "category": "Output",
+      "parent": "Sets Output",
+      "priority": 0,
+      "functions": {
+        "default":  "smks_studio.flow.burrow.sanity_check.Script.functions_output.subdivision_level_fnc",
+        "fix":""
+        },
+      "description": "Check that every mesh has a Preview Division Levels value of 1",
+      "set_name": "",
+      "input": "",
+      "mandatory": false,
+      "initial_state": true
     }
   ],
   "category": [

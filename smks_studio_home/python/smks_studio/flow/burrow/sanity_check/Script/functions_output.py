@@ -202,3 +202,20 @@ def meshes_suffix_fnc(set_list):
 
     return make_log({"list of result": result, "valid log": valid_log,
                      "type of error": State.WARNING})
+
+
+def subdivision_level_fnc(set_list):
+    """
+    Check for any mesh to have a preview subdivision level of 1
+    """
+    result = []
+    valid_log = "All mesh have a preview subdivision level of 1."
+    selected_shapes = content_list(selected_objects(set_list))
+
+    for shape in selected_shapes:
+        smooth_level_attribute = cmds.getAttr("{}.smoothLevel".format(shape))
+        if smooth_level_attribute != 1:
+            result.append(shape)
+
+    return make_log({"list of result": result, "valid log": valid_log,
+                     "type of error": State.WARNING})
