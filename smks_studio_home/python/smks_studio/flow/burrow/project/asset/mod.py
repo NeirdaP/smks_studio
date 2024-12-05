@@ -312,8 +312,8 @@ class MayaModAlembic(MayaAlembicBaked):
                 for attribute in self.get_attributes_to_export():
                     attr_exists = maya_utils.cmds.attributeQuery(attribute, node=node, exists=True)
                     smooth_attr = maya_utils.cmds.getAttr("{}.smoothLevel".format(node))
-                    if not maya_utils.cmds.getAttr("{}.displaySmoothMesh".format(node)):
-                        smooth_attr = 0
+                    if not maya_utils.cmds.getAttr("{}.displaySmoothMesh".format(node)): # Smooth Mesh Preview unchecked
+                        smooth_attr = 1
 
                     if not attr_exists:
                         maya_utils.cmds.addAttr(node, longName=attribute, defaultValue=smooth_attr)
