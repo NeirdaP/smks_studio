@@ -367,7 +367,8 @@ class SetList:
         :param work: Context used to get work information
         :param task: Context used to get task information
         """
-        self.task_name = work.get_task().name()
+        self.task =  work.get_task()
+        self.task_name = self.task.name()
         self.mandatory_sets = work.mandatory_sets()
         self.optional_sets = work.optional_sets()
         self.root_group = work.root_group()

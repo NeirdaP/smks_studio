@@ -23,6 +23,7 @@ from smks_studio.flow.burrow.project.asset.actors import MayaActor
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWork
 from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
+from smks_studio.flow.burrow.products.scene_description.maya import MayaShadingSceneDescription
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.burrow.project.asset.actors import MayaSmoothedUSD
 from smks_kabaret.flow import SmksAction
@@ -156,7 +157,9 @@ class MayaShadingTask(AssetDispatcherTask):
             MayaBifrostActor,
             MayaDisplayShader,
             MayaShadingRenderProduct,
-            MayaShadingUSD
+            MayaShadingUSD,
+            MayaShadingSceneDescription
+
         ]
 
     def on_validate(self, validated):

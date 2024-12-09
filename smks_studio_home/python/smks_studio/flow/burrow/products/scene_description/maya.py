@@ -113,3 +113,31 @@ class MayaSceneDescription(SceneDescriptionJson):
             assetRoot,
             *transform
         )
+
+
+class MayaShadingSceneDescription(MayaSceneDescription):
+
+    def get_scene_info(self):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import cmds
+
+        scene_info = super().get_scene_info()        
+        mesh_attributes = {}
+        asset_mesh_grps = cmds.listRelatives("shad_root_grp|msh_grp")   # TODO verify if this is always the correct structure...
+
+        for asset_mesh_grp in asset_mesh_grps:   # There should only be one, but just in case  
+            mesh_attributes[asset_mesh_grp] = {} 
+
+            # Query subdivision level from each mesh
+            meshes = cmds.listRelatives(asset_mesh_grp, allDescendents=True, type="mesh")
+            for mesh in meshes:
+                try:
+                    subdivision_level = cmds.getAttr("{}.subdivision_level".format(mesh))
+                except ValueError:
+                    print("Attribute doesn't exist on mesh shape {}, defaulting to 0".format(mesh))
+                    subdivision_level = 0
+                
+                mesh_transform = cmds.listRelatives(mesh, parent=True)[0]
+                mesh_attributes[asset_mesh_grp][mesh_transform] = subdivision_level
+
+        scene_info["mesh_attributes"] = mesh_attributes
+        return scene_info
