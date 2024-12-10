@@ -3,8 +3,6 @@ Module containing utils functions and classes for Qt
 """
 from qtpy import QtGui, QtCore, QtWidgets
 
-from smks_studio.utils import color as color_utils
-
 
 def draw_text(painter, option, text, background_color=None, text_margin=0):
     """
