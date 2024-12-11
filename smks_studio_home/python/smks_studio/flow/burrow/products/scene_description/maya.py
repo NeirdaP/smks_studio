@@ -122,7 +122,8 @@ class MayaShadingSceneDescription(MayaSceneDescription):
 
         scene_info = super().get_scene_info()        
         mesh_attributes = {}
-        asset_mesh_grps = cmds.listRelatives("shad_root_grp|msh_grp")   # TODO verify if this is always the correct structure...
+        # TODO error handling if hierarchy is incorrect
+        asset_mesh_grps = cmds.listRelatives("shad_root_grp|msh_grp")
 
         for asset_mesh_grp in asset_mesh_grps:   # There should only be one, but just in case  
             mesh_attributes[asset_mesh_grp] = {} 

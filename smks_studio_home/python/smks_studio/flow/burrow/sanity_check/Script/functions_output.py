@@ -108,50 +108,18 @@ def sets_output_content_fnc(set_list):
         return SanityCheckResult(State.ERROR, "No set output found.", [])
 
 
-def fix_bake_output_shading_subdivs(set_list):
-    print("FIXING the subdivs")
-    """
-    from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
-    from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
+def fix_bake_output_shading_subdivs(result):
+    for node, subdiv_value in result.found_items.items():
+        print(node)
+        print(subdiv_value)
 
-    bake_output_set = set_list.mandatory_sets
-    bake_output_content = filter_set_content(bake_output_set)
+        if subdiv_value != "n/a":
+            try:
+                cmds.setAttr("{}.subdivision_level".format(node), subdiv_value)
+            except Exception as e:
+                print("Hit exception when trying to set subdivision level on {}:".format(node))
+                print(e)
 
-    # Get all tasks connected to current asset
-    asset = set_list.task._asset
-    all_asset_tasks = asset.tasks
-    shad_task = all_asset_tasks.get_task_of_type(MayaShadingTask)
-    if not shad_task:
-        return
-
-    scene_description = shad_task.get_product_of_type(MayaSceneDescription)
-    if not scene_description:
-        return
-
-    scene_description_contents = scene_description.read_sd()
-    shading_scene_mesh_attributes = scene_description_contents.get("scene_info").get("mesh_attributes")
-    shading_scene_meshes = shading_scene_mesh_attributes.get("ModOutput:{}_grp".format(asset.name()))
-
-    if not shading_scene_meshes:
-        return
-
-    for mesh in shading_scene_meshes:
-        for node in bake_output_content:
-            if node.split("|")[-1] == mesh:
-                # Get non deformed shape node related to this node
-                related_shapes = cmds.listRelatives(node, shapes=True)
-                filtered_related_shapes = [shape for shape in related_shapes if "Deformed" not in shape]
-
-                for shape in filtered_related_shapes:
-                    try:
-                        subdivision_level = cmds.getAttr("{}.subdivision_level".format(shape))
-                    except ValueError:
-                        print("Subdivision level attribute missing from mesh: {}".format(node))
-                        continue
-
-                    if subdivision_level != shading_scene_meshes[mesh]:
-                        cmds.setAttr("{}.subdivision_level".format(shape), shading_scene_meshes[mesh])
-    """
 
 def get_shading_scene_description(asset):
     from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
@@ -195,7 +163,7 @@ def compare_bake_output_to_shading_subdivs(set_list):
             ) 
 
     # For each mesh in the scene descriptor, find the corresponding mesh in the bake output set and inspect its attributes
-    non_matching_subdiv_meshes = []
+    non_matching_subdiv_meshes = {}
     for mesh in shading_scene_meshes:
 
         for node in bake_output_content:
@@ -208,18 +176,21 @@ def compare_bake_output_to_shading_subdivs(set_list):
                     try:
                         subdivision_level = cmds.getAttr("{}.subdivision_level".format(shape))
                     except ValueError:
-                        print("Subdivision level attribute missing from mesh: {}".format(node))
-                        non_matching_subdiv_meshes.append(node)
+                        print("Subdivision level attribute missing from mesh: {}".format(shape))
+                        #non_matching_subdiv_meshes.append(node)
+                        non_matching_subdiv_meshes[shape] = "n/a"
                         continue
 
                     if subdivision_level != shading_scene_meshes[mesh]:
-                        non_matching_subdiv_meshes.append(node)
+                        #non_matching_subdiv_meshes.append(node)
+                        non_matching_subdiv_meshes[shape] = shading_scene_meshes[mesh]
 
     if non_matching_subdiv_meshes:
         return SanityCheckResult(
             State.BLOCKING,
             "Some meshes in the bake output set are missing subdivision level or have a different value from the shading scene",
-            list(non_matching_subdiv_meshes)
+            #list(non_matching_subdiv_meshes)
+            non_matching_subdiv_meshes
         )
 
     return SanityCheckResult(
