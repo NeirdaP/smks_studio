@@ -129,7 +129,6 @@ class MayaShadingSceneDescription(MayaSceneDescription):
             scene_info["mesh_attributes"] = mesh_attributes
             return scene_info
 
-        print("render actor contents:")
         for node in render_actor_contents:
             # Check if node has a shape/mesh node attached 
             child = cmds.listRelatives(node)
