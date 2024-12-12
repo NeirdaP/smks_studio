@@ -150,20 +150,11 @@ def compare_bake_output_to_shading_subdivs(set_list):
                 "No shading scene description could be found for given asset, verify and possibly re-validate shading task.",
                 []
             ) 
-    
     shading_scene_mesh_attributes = scene_description_contents.get("scene_info").get("mesh_attributes")
-    shading_scene_meshes = shading_scene_mesh_attributes.get("ModOutput:{}_grp".format(asset.name()))
-
-    if not shading_scene_meshes:
-        return SanityCheckResult(
-                State.WARNING,
-                "Asset meshes not found in scene descriptor, check for possible typos in asset name or incorrect hierarchies in shading scene",
-                []
-            ) 
 
     # For each mesh in the scene descriptor, find the corresponding mesh in the bake output set and inspect its attributes
     non_matching_subdiv_meshes = {}
-    for mesh in shading_scene_meshes:
+    for mesh in shading_scene_mesh_attributes:
 
         for node in bake_output_content:
             if node.split("|")[-1] == mesh:
@@ -179,8 +170,8 @@ def compare_bake_output_to_shading_subdivs(set_list):
                         non_matching_subdiv_meshes[shape] = "n/a"
                         continue
 
-                    if subdivision_level != shading_scene_meshes[mesh]:
-                        non_matching_subdiv_meshes[shape] = shading_scene_meshes[mesh]
+                    if subdivision_level != shading_scene_mesh_attributes[mesh]:
+                        non_matching_subdiv_meshes[shape] = shading_scene_mesh_attributes[mesh]
 
     if non_matching_subdiv_meshes:
         return SanityCheckResult(
@@ -202,10 +193,6 @@ def compare_bake_output_to_shading(set_list):
 
     # Get all tasks connected to current asset
     asset = set_list.task._asset
-
-    # TODO may need to use this for compound assets...
-    #casting = asset.get_casting_info()
-
     scene_description_contents = get_shading_scene_description(asset)
     if not scene_description_contents:
         return SanityCheckResult(
@@ -213,37 +200,29 @@ def compare_bake_output_to_shading(set_list):
                 "No shading scene description could be found for given asset, verify and possibly re-validate shading task.",
                 []
             )
-    
+
     shading_scene_mesh_attributes = scene_description_contents.get("scene_info").get("mesh_attributes")
-    shading_scene_meshes = shading_scene_mesh_attributes.get("ModOutput:{}_grp".format(asset.name()))
-
-    if not shading_scene_meshes:
-        return SanityCheckResult(
-                State.WARNING,
-                "Asset meshes not found in scene descriptor, check for possible typos in asset name or incorrect hierarchies in shading scene",
-                []
-            ) 
-
     bake_output_content_basenames = [mesh.split("|")[-1] for mesh in bake_output_content]
-    missing_meshes = set(shading_scene_meshes.keys()).difference(set(bake_output_content_basenames))
+
+    missing_meshes = set(shading_scene_mesh_attributes.keys()).difference(set(bake_output_content_basenames))
     if missing_meshes:
         return SanityCheckResult(
             State.BLOCKING,
-            "Some meshes from shading scene ModOutput are not in the rig bake output set",
+            "Some meshes from shading scene render actor set are not in the rig bake output set",
             list(missing_meshes)
         )
     
-    if len(bake_output_content) > len(shading_scene_meshes.keys()):
+    if len(bake_output_content) > len(shading_scene_mesh_attributes.keys()):
         return SanityCheckResult(
             State.BLOCKING,
-            "Bake output set contains additional meshes not included shading scene ModOutput",
-            set(bake_output_content_basenames).difference(set(shading_scene_meshes.keys()))
+            "Bake output set contains additional meshes not included shading scene render actor set",
+            set(bake_output_content_basenames).difference(set(shading_scene_mesh_attributes.keys()))
             
         )
     
     return SanityCheckResult(
         State.VALID,
-        "All meshes of shading ModOutput are in the bake output set",
+        "All meshes of shading render actor are in the bake output set",
         []
     )
 
