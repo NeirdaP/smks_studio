@@ -91,7 +91,8 @@ def __main__(*args):
     basename = basename.split(".", 1)[0].lower()
     try:
         rendered_frame_count = len([i for i in os.listdir(render_path) if i.lower().startswith(basename)])
-    except OSError:
+    except OSError as e:
+        print(f"Error happened when checking for rendered frames count: {e}")
         rendered_frame_count = 0
 
     print("OUTPUT:")

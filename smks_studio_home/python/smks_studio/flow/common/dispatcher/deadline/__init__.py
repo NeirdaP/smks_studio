@@ -666,9 +666,12 @@ class Deadline(Dispatcher):
 
     def get_job_status(self, job_id):
         from smks_studio.flow.common.dispatcher.deadline import deadline_command
+        logger = logging.getLogger("kabaret.smks_studio")
+
         script = os.path.join(os.path.dirname(__file__), "get_job_status.py")
         return_code, out = deadline_command.execute_script(self.client_path.get(), script, [job_id])
 
+        logger.debug(f"Output message of {script}: {out}")
         if "ERROR:" in out.rsplit('\n', 1)[-1]:
             return self.RENDER_STATUS.ERROR, out
         return self.RENDER_STATUS.TO_CHECK, out.split("OUTPUT:", 1)[-1]
