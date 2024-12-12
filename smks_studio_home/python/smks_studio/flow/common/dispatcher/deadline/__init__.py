@@ -671,7 +671,6 @@ class Deadline(Dispatcher):
         script = os.path.join(os.path.dirname(__file__), "get_job_status.py")
         return_code, out = deadline_command.execute_script(self.client_path.get(), script, [job_id])
 
-        logger.debug(f"Output message of {script}: {out}")
         if "ERROR:" in out.rsplit('\n', 1)[-1]:
             return self.RENDER_STATUS.ERROR, out
         return self.RENDER_STATUS.TO_CHECK, out.split("OUTPUT:", 1)[-1]

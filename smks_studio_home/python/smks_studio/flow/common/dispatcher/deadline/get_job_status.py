@@ -41,10 +41,7 @@ def __main__(*args):
     if not render_path:
         render_path = os.path.dirname(output_filename)
 
-    if output_filename:
-        basename = output_filename.split('.', 1)[0]
-    else:
-        basename = os.path.basename(render_path).split('.', 1)[0]
+    basename = os.path.basename(render_path).split('.', 1)[0]
 
     # Get job's process time and add it to message
     job_stats = JobUtils.CalculateJobStatistics(job, tasks)
@@ -91,13 +88,11 @@ def __main__(*args):
     basename = basename.split(".", 1)[0].lower()
     try:
         rendered_frame_count = len([i for i in os.listdir(render_path) if i.lower().startswith(basename)])
-    except OSError as e:
-        print(f"Error happened when checking for rendered frames count: {e}")
+    except OSError:
         rendered_frame_count = 0
 
     print("OUTPUT:")
     print(message)
-    print()
 
     # Adapt production tracker task status
     if rendered_frame_count == 0:
