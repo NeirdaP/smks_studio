@@ -110,9 +110,6 @@ def sets_output_content_fnc(set_list):
 
 def fix_bake_output_shading_subdivs(result):
     for node, subdiv_value in result.found_items.items():
-        print(node)
-        print(subdiv_value)
-
         if subdiv_value != "n/a":
             try:
                 cmds.setAttr("{}.subdivision_level".format(node), subdiv_value)
@@ -150,7 +147,8 @@ def compare_bake_output_to_shading_subdivs(set_list):
     if not scene_description_contents:
         return SanityCheckResult(
                 State.WARNING,
-                "No shading scene description could be found for given asset, verify and possibly re-validate shading task."
+                "No shading scene description could be found for given asset, verify and possibly re-validate shading task.",
+                []
             ) 
     
     shading_scene_mesh_attributes = scene_description_contents.get("scene_info").get("mesh_attributes")
@@ -159,7 +157,8 @@ def compare_bake_output_to_shading_subdivs(set_list):
     if not shading_scene_meshes:
         return SanityCheckResult(
                 State.WARNING,
-                "Asset meshes not found in shading scene descriptor, check for possible typos"
+                "Asset meshes not found in scene descriptor, check for possible typos in asset name or incorrect hierarchies in shading scene",
+                []
             ) 
 
     # For each mesh in the scene descriptor, find the corresponding mesh in the bake output set and inspect its attributes
@@ -177,19 +176,16 @@ def compare_bake_output_to_shading_subdivs(set_list):
                         subdivision_level = cmds.getAttr("{}.subdivision_level".format(shape))
                     except ValueError:
                         print("Subdivision level attribute missing from mesh: {}".format(shape))
-                        #non_matching_subdiv_meshes.append(node)
                         non_matching_subdiv_meshes[shape] = "n/a"
                         continue
 
                     if subdivision_level != shading_scene_meshes[mesh]:
-                        #non_matching_subdiv_meshes.append(node)
                         non_matching_subdiv_meshes[shape] = shading_scene_meshes[mesh]
 
     if non_matching_subdiv_meshes:
         return SanityCheckResult(
             State.BLOCKING,
             "Some meshes in the bake output set are missing subdivision level or have a different value from the shading scene",
-            #list(non_matching_subdiv_meshes)
             non_matching_subdiv_meshes
         )
 
@@ -206,11 +202,16 @@ def compare_bake_output_to_shading(set_list):
 
     # Get all tasks connected to current asset
     asset = set_list.task._asset
+
+    # TODO may need to use this for compound assets...
+    #casting = asset.get_casting_info()
+
     scene_description_contents = get_shading_scene_description(asset)
     if not scene_description_contents:
         return SanityCheckResult(
                 State.WARNING,
-                "No shading scene description could be found for given asset, verify and possibly re-validate shading task."
+                "No shading scene description could be found for given asset, verify and possibly re-validate shading task.",
+                []
             )
     
     shading_scene_mesh_attributes = scene_description_contents.get("scene_info").get("mesh_attributes")
@@ -219,21 +220,25 @@ def compare_bake_output_to_shading(set_list):
     if not shading_scene_meshes:
         return SanityCheckResult(
                 State.WARNING,
-                "Asset meshes not found in shading scene descriptor, check for possible typos"
+                "Asset meshes not found in scene descriptor, check for possible typos in asset name or incorrect hierarchies in shading scene",
+                []
             ) 
 
-    missing_meshes = set(shading_scene_meshes.keys()).difference(set([mesh.split("|")[-1] for mesh in bake_output_content]))
+    bake_output_content_basenames = [mesh.split("|")[-1] for mesh in bake_output_content]
+    missing_meshes = set(shading_scene_meshes.keys()).difference(set(bake_output_content_basenames))
     if missing_meshes:
         return SanityCheckResult(
             State.BLOCKING,
-            "Some meshes from shading scene ModOutput are not in the bake output set",
+            "Some meshes from shading scene ModOutput are not in the rig bake output set",
             list(missing_meshes)
         )
     
     if len(bake_output_content) > len(shading_scene_meshes.keys()):
         return SanityCheckResult(
             State.BLOCKING,
-            "Bake output set contains additional meshes not included shading scene ModOutput"
+            "Bake output set contains additional meshes not included shading scene ModOutput",
+            set(bake_output_content_basenames).difference(set(shading_scene_meshes.keys()))
+            
         )
     
     return SanityCheckResult(

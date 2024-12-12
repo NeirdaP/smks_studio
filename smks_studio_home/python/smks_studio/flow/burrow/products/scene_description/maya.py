@@ -125,6 +125,12 @@ class MayaShadingSceneDescription(MayaSceneDescription):
         # TODO error handling if hierarchy is incorrect
         asset_mesh_grps = cmds.listRelatives("shad_root_grp|msh_grp")
 
+        # TODO handle generics and/or other unexpected hierarchies
+        if not asset_mesh_grps:
+            print("Unable to find asset meshes under shad_root_grp|msh_grp, scene descriptor will be missing information")
+            scene_info["mesh_attributes"] = mesh_attributes
+            return scene_info
+
         for asset_mesh_grp in asset_mesh_grps:   # There should only be one, but just in case  
             mesh_attributes[asset_mesh_grp] = {} 
 
