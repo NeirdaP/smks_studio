@@ -394,7 +394,7 @@ class MayaShader(MayaProduct):
     Base class for MayaShaders
     Retrieves shader assignation based on the content of the render actor set
     Creates an extra attribute on shaders with meshes they are assigned on
-    If IGNORE_CASTING is True, will ignore shaders that meshes that have a namespace contained in the casting.
+    If IGNORE_CASTING is True, will ignore shaders assignation on meshes that have a namespace contained in the casting.
     """
     def get_environment_namespace(self):
         return "Lighting"
