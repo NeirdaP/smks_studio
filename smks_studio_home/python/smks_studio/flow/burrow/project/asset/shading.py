@@ -551,6 +551,9 @@ class MayaDisplayShader(MayaShader):
         rig = self._asset.get_task_of_type(RigTask, create=False)
 
         if not rig:
+            logging.getLogger("kabaret.smks_studio").debug(
+                f"Skipped update of rig actors when {__class__.__name__} was generated:"
+                f"{RigTask.__name__} is missing from {self.get_asset().name()}")
             return
 
         anim_actor_product = rig.get_product_of_type(MayaAnimActor, create=False)
