@@ -233,7 +233,7 @@ class BakeJob(MayaLocalJob):
             product.link_to_asset()
             if isinstance(product.asset_from.get(), CameraAsset):
                 continue
-            meshes.extend(product.get_meshes_to_bake())
+            meshes.extend(product.get_objects_to_export())
 
         shot_range = self._task.get_shot().get_range_with_preroll()
         maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
