@@ -400,6 +400,10 @@ class MayaShader(MayaProduct):
         return "Lighting"
 
     def get_shading_engines_assignations(self):
+        """
+        Retrieve assigned shaders and shader engines (excluding casting if IGNORE_CASTING is True)
+        and return the result in a list
+        """
         from third_party.smks_core.api.smks_studio import get_shading_engines_assignations
         from smks_studio.flow.common.dcc_scripts.maya import utils
         output_set = utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())
@@ -418,9 +422,7 @@ class MayaShader(MayaProduct):
 
     def set_shader_assignation_attributes(self):
         """
-        Retrieve assigned shaders and shader engines (excluding casting if IGNORE_CASTING is True)
-        and return the result in a list
-        Assignation is also saved in an Extra Attribute for each shader listing the objects for which the material
+        Saves in an Extra Attribute on each shader the objects for which the material
         is assigned.
         """
 
