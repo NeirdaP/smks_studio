@@ -32,7 +32,7 @@ from smks_studio.flow.common.task import SetCancelledAction, SetDoneAction, SetT
 from smks_studio.flow.common.task import TaskStatusValue
 from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 from smks_studio.flow.common.task.tasks import Tasks, AddTask, TaskTypes
-from smks_studio.flow.common.entity import EntityWithMontage
+from smks_studio.flow.common.entity import EntityWithCastingAndMontage
 from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
 
 from .anim import AnimTask
@@ -422,7 +422,7 @@ class ShotRemoveFromMapAction(GenericRemoveFromMapAction):
         super().run(button)
 
 
-class Shot(EntityWithMontage):
+class Shot(EntityWithCastingAndMontage):
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
 
     TASKS_ORDER = {

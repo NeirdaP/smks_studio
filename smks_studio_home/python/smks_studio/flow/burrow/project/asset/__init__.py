@@ -27,7 +27,7 @@ from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_D
 from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, CopyAssetsAction
-from smks_studio.flow.common.entity import Entity, EntityWithMontage
+from smks_studio.flow.common.entity import Entity, EntityWithCastingAndMontage
 from smks_studio.utils import color
 from smks_studio.utils.flow_utils import ActionMirror
 from .asset_task import AssetProductTask
@@ -40,7 +40,7 @@ from .rig import RigTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from .facial import FacialTask
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
-from ..casting import Casting
+from ..casting import Casting, CastInAssets, CastInSets, CastInShots, CastInSequences
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel, SanityCheckResult
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
@@ -476,7 +476,7 @@ class GenerateAssetAction(SmksAction):
             )
 
 
-class Asset(EntityWithMontage):
+class Asset(EntityWithCastingAndMontage):
     """
     Asset Object
 
@@ -527,6 +527,13 @@ class Asset(EntityWithMontage):
     sources = flow.Child(AssetSourcesFolder)
     montage = flow.Child(AssetMontage).ui(hidden=True)
     casting = flow.Child(Casting).ui(show_filter=True)
+
+    with flow.group("Related Assets, Sets, Shots and Sequences"):
+        cast_in_assets = flow.Child(CastInAssets).ui(show_filter=True, label="Assets")
+        cast_in_sets = flow.Child(CastInSets).ui(show_filter=True, label="Sets")
+        cast_in_shots = flow.Child(CastInShots).ui(show_filter=True, label="Shots")
+        cast_in_sequences = flow.Child(CastInSequences).ui(show_filter=True, label="Sequences")
+
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=100, expanded=True)  # type: AssetTasks
 
     sanity_check_batch_action = flow.Child(SanityChecksBatchAssetAction).ui(label="Sanity Check Batch")
