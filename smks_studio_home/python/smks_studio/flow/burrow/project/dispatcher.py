@@ -113,16 +113,6 @@ class DispatcherTaskMixin(object):
             paused=False
         )
 
-    def get_output_basename(self, job):
-        """
-        Implement this by returning the rendered frames base name as a string
-        You can retrieve the output file name from the job's parameters by getting the attribute you want:
-        e.g for muster:
-        >>> output_file = job.attributeGetString("BLENDEROUTPUTFILE")
-        :param job: dispatcher's job
-        """
-        raise NotImplementedError()
-
     def get_prod_tracker_render_id(self):
         """
         You can override this by returning the prod tracker task id you want to send the render to when job ends

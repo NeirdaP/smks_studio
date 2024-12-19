@@ -19,7 +19,6 @@ from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.settings.montage import Montage
-from smks_studio.utils.file import copy_folder
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.task import OpenProdTracker
@@ -32,15 +31,14 @@ from smks_studio.utils import color
 from smks_studio.utils.flow_utils import ActionMirror
 from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
-from .ingest import IngestTask
-from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor, MayaProxyActor
+from .shading import MayaShadingTask, MayaRenderActor, MayaProxyActor
 from .mod import ModTask
 from .role import AssetRoleValue
 from .rig import RigTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from .facial import FacialTask
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
-from ..casting import Casting, CastInAssets, CastInSets, CastInShots, CastInSequences
+from ..casting import Casting, CastInAssets, CastInSets, CastInShots, CastInSequences, UpdateCastInOutputs
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel, SanityCheckResult
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
@@ -63,6 +61,18 @@ class IngestAction(ActionMirror):
     def run(self, button):
         self._mirrored.source_folder.set(self.source_folder.get())
         return super(IngestAction, self).run(button)
+
+
+class AssetTasksChoices(SmksMultiChoice):
+    def unfiltered_choices(self):
+        return [
+            ModTask.TYPENAME,
+            RigTask.TYPENAME,
+            FacialTask.TYPENAME,
+            TexturingTask.TYPENAME,
+            GroomAssetTask.TYPENAME,
+            MayaShadingTask.TYPENAME
+        ]
 
 
 class AssetTasks(Tasks):
@@ -481,7 +491,6 @@ class Asset(EntityWithCastingAndMontage):
     Asset Object
 
     You create a task of these types:
-     * :py:class:`smks_studio.flow.burrow.project.asset.ingest.IngestTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.rig.RigTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.mod.ModTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.rig.FacialTask`
@@ -496,7 +505,6 @@ class Asset(EntityWithCastingAndMontage):
         FacialTask: 31,
         TexturingTask: 40,
         GroomAssetTask: 42,
-        BlenderShadingTask: 45,
         MayaShadingTask: 45,
     }
     TASK_TYPES_NAMES = [
@@ -625,7 +633,7 @@ class Asset(EntityWithCastingAndMontage):
         elif relation is Asset.open_rig:
             task = self.get_task_of_type(task_type=RigTask)
         elif relation is Asset.open_shading:
-            task = self.get_task_of_type(task_type=BlenderShadingTask)
+            task = self.get_task_of_type(task_type=MayaShadingTask)
 
         if not task:
             # Beware of returning Super if there are get_child_relative_oid in a parent

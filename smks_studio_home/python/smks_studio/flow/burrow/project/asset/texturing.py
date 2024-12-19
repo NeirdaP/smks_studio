@@ -8,7 +8,6 @@ from kabaret import flow
 
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.products.images import TexturesFolderProduct
-from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.substance import SubstanceWork
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
@@ -62,7 +61,7 @@ class TexturingTask(AssetProductTask):
         return TexturesFolderProduct
 
     def available_work_types(self):
-        return [SubstanceWork, BlenderWork]
+        return [SubstanceWork]
 
     def get_default_work_type(self, for_basename=''):
         return SubstanceWork

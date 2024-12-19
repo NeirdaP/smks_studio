@@ -5,7 +5,6 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksMap
 from smks_studio.flow.burrow.project.hook import HookScriptsMap
-from smks_studio.flow.common.file.blender import BlenderRenderSet, BlenderCommonResource
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.file.json_file import JsonFile, JsonCommonResource
 from smks_studio.flow.common.file.maya import MayaBinaryScene, MayaScene
@@ -232,8 +231,6 @@ class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
     with flow.group("Shading"):
-        shading_render_set = flow.Child(BlenderRenderSet).ui(hidden=True)
-        shading_render_set_character = flow.Child(BlenderRenderSet).ui(hidden=True)
         texturing_base_file = flow.Child(SubstanceCommonProject)
         substance_export_preset = flow.Child(SubstanceExportPreset)
 
@@ -254,10 +251,6 @@ class CommonResources(SmksObject, FolderMixin):
     def _injection_provider(self, slot_name, default_type):
         render_software = self.root().project().settings.rendering.render_software
         class_dict = {
-            render_software.BLENDER: {
-                "aov_library": BlenderCommonResource,
-                "render_settings": JsonCommonResource
-            },
             render_software.MAYA: {
                 "aov_library": MayaAovsMap,
                 "render_settings": MayaRenderSettingsMap
