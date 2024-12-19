@@ -21,7 +21,6 @@ from smks_studio.flow.burrow.project.settings import Settings
 from smks_studio.flow.burrow.project.shot.film import Films
 from smks_studio.flow.burrow.project.shot.film import Films
 from smks_studio.flow.common.action.video import ConversionPresets
-from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.jobs.batch import Batches
 from smks_studio.flow.common.project import SmksProject
 from .admin import Admin, ProdTrackerClientChoice
@@ -74,15 +73,6 @@ class ProductsReferences(SmksMap):
     @classmethod
     def mapped_type(cls):
         return SmksObject
-
-
-class ShadingRenderSet(BlenderScene):
-    """
-    Render Set which should be integrated to Shading Blender scenes
-    """
-
-    def path_dirname(self):
-        return os.path.join(super(ShadingRenderSet, self).path_dirname(), "shading")
 
 
 class ActivateSanityChecks(SmksAction):

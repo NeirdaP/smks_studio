@@ -418,7 +418,7 @@ class MayaConfoRenderWork(MayaWork):
                 else:
                     extension = os.path.splitext(object_path)[1]
                     if not extension == ".abc":
-                        logging.getLogger("kabaret.smks_studio.blender").info(
+                        logging.getLogger("kabaret.smks_studio.maya").info(
                             "{} object not imported because '{}' not supported".format(object_path, extension))
                         continue
                     self.get_task().inputs.add_input_from_file(object_path)

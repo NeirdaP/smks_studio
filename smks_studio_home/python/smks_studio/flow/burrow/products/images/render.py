@@ -207,8 +207,6 @@ class VersionedOpenWithAction(OpenWithAction):
             return self._mirrored._nuke_player.run('')
         if self.player.get() == PlayerProgramChoice.DJV:
             return self._mirrored._djview.run('')
-        if self.player.get() == PlayerProgramChoice.BLENDER:
-            return self._mirrored._blender.run('')
         if self.player.get() == PlayerProgramChoice.MR_VIEWER:
             return self._mirrored._mr_viewer.run('')
         if self.player.get() == PlayerProgramChoice.RV:
@@ -503,16 +501,6 @@ class SendShadingRenderToProdTracker(SendAssetToProdTracker):
     """
 
 
-class BlenderLightingRenderProduct(RenderProduct):
-    send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
-
-    def __init__(self, parent, name):
-        super(BlenderLightingRenderProduct, self).__init__(parent, name)
-
-    def get_main_exr_layer(self):
-        return "rgba"
-
-
 class MayaLightingRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
 
@@ -520,6 +508,3 @@ class MayaLightingRenderProduct(RenderProduct):
 class MayaSetLightingRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SetLightingToProdTracker)
 
-
-class BlenderShadingRenderProduct(BlenderLightingRenderProduct):
-    send_to_prod_tracker = flow.Child(SendShadingRenderToProdTracker)

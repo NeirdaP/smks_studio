@@ -8,19 +8,13 @@ from smks_studio.flow.burrow.project.asset.role import AssetSettingsByRole
 from smks_studio.flow.burrow.work_files.shading import MayaRenderSetChoice
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
-    ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
+    ImageSettings, ImageExtensionValue, RenderDeviceValue
 )
-
-
-class BlenderRenderingSettings(SmksObject):
-    engine = flow.Param(BlenderEngineValue.default_value(), BlenderEngineValue)
-    device = flow.Param(RenderDeviceValue.default_value(), RenderDeviceValue)
 
 
 class RenderSoftwareChoice(SmksChoiceValue):
     MAYA = "Maya"
-    BLENDER = "Blender"
-    CHOICES = [MAYA, BLENDER]
+    CHOICES = [MAYA]
 
 
 class RenderEngineChoice(SmksChoiceValue):
@@ -80,7 +74,6 @@ class ShadingSettings(SmksObject):
     ICON = "settings"
 
     maya_turn = flow.Param("", MayaDefaultRenderSet)
-    # BLENDER_TURN = flow.Param("", BlenderRenderSetChoices)
 
     def get_render_set_for(self, name, dcc=None, inherit_from_project=False):
         """
@@ -151,8 +144,8 @@ class NamingConventionChoices(flow.values.ChoiceValue):
 
 class MainDCCChoice(flow.values.ChoiceValue):
 
-    MAYA, BLENDER = "MAYA", "BLENDER"
-    CHOICES = [MAYA, BLENDER]
+    MAYA = "MAYA"
+    CHOICES = [MAYA]
     DEFAULT = CHOICES[0]
 
 
@@ -264,17 +257,9 @@ class Settings(BaseSettings):
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
 
     def get_lighting_task_type(self):
-        from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask, MayaLightingTask
-        render_software = self.rendering.render_software.get()
-        if render_software == self.rendering.render_software.MAYA:
-            return MayaLightingTask
-        else:
-            return BlenderLightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import MayaLightingTask
+        return MayaLightingTask
 
     def get_shading_task_type(self):
-        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask, MayaShadingTask
-        render_software = self.rendering.render_software.get()
-        if render_software == self.rendering.render_software.MAYA:
-            return MayaShadingTask
-        else:
-            return BlenderShadingTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        return MayaShadingTask

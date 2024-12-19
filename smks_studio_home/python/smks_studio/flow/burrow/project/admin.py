@@ -134,10 +134,6 @@ class ProdTrackerSettings(SmksObject):
     aquarium = flow.Child(AquariumClient)
     kitsu = flow.Child(KitsuClient)  # type: KitsuClient
 
-    auto_send_blender_blast_to_prod_tracker = flow.BoolParam(True).ui(tooltip="This option permit to automaticaly send "
-                                                                              "Blender blast to the production tracker"
-                                                                              "during its validation ")
-
     sequence_name = flow.Param("_SEQ")
     layout_task_name = flow.Param("Layout")
     fx_task_name = flow.Param("FX 3D")
@@ -192,21 +188,22 @@ class ProdTrackerSettings(SmksObject):
         from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
-        from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import MayaLightingTask
         from smks_studio.flow.burrow.project.shot.comp import CompTask
         from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
-        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
+
         from smks_studio.flow.burrow.project.asset.rig import RigTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
         from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
         from smks_studio.flow.burrow.project.asset.groom import GroomAssetTask
 
         task_dict = {
             self.layout_task_name.get(): LayoutTask.TYPENAME,
             self.fx_task_name.get(): FXTask.TYPENAME,
-            self.lighting_task_name.get(): BlenderLightingTask.TYPENAME,
-            self.lighting_set_task_name.get():BlenderLightingTask.TYPENAME,
-            self.lighting_render_task_name.get(): BlenderLightingTask.TYPENAME,
+            self.lighting_task_name.get(): MayaLightingTask.TYPENAME,
+            self.lighting_set_task_name.get():MayaLightingTask.TYPENAME,
+            self.lighting_render_task_name.get(): MayaLightingTask.TYPENAME,
             self.anim_polish_task_name.get(): AnimTask.TYPENAME,
             self.anim_spline_task_name.get(): AnimTask.TYPENAME,
             self.anim_polish_task_name.get(): AnimTask.TYPENAME,
@@ -214,7 +211,7 @@ class ProdTrackerSettings(SmksObject):
             self.anim_cam_task_name.get(): AnimTask.TYPENAME,
             self.compositing_task_name.get(): CompTask.TYPENAME,
             self.compositing_render_task_name.get(): CompTask.TYPENAME,
-            self.shading_task_name.get(): BlenderShadingTask.TYPENAME,
+            self.shading_task_name.get(): MayaShadingTask.TYPENAME,
             self.rig_task_name.get(): RigTask.TYPENAME,
             self.modeling_task_name.get(): ModTask.TYPENAME,
             self.texturing_task_name.get(): TexturingTask.TYPENAME,
