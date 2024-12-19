@@ -38,7 +38,7 @@ from .rig import RigTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from .facial import FacialTask
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
-from ..casting import Casting, CastInAssets, CastInSets, CastInShots, CastInSequences, UpdateCastInOutputs
+from ..casting import Casting, CastInAssets, CastInSets, CastInShots, CastInSequences
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel, SanityCheckResult
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 

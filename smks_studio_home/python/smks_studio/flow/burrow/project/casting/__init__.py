@@ -9,7 +9,7 @@ from six import string_types as basestring
 from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
 from smks_kabaret.flow import SmksMap
 from smks_kabaret.flow.user import UserType
-from smks_kabaret.values.choices import SmksMultiChoice
+
 
 class DuplicateCastingItemAction(SmksAction):
 
@@ -654,40 +654,11 @@ class CastInShotsItem(CastInItem):
     ICON = "shot"
 
 
-class CastInOutputsToUpdate(SmksMultiChoice):
-    _action = flow.Parent()
-
-    def unfiltered_choices(self):
-        return self._action.get_items_names()
-
-
-class UpdateCastInOutputs(SmksAction):
-    """
-    Updates all outputs of each item of the parent CastIn
-    """
-    _cast_in = flow.Parent()
-
-    DEFAULT_MESSAGE = "Updates all outputs"
-    items_to_update = flow.Param(SmksMultiChoice)
-    tasks_to_update = flow.Param()
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
-        for item in self._cast_in.mapped_items():
-            cast = item.cast.get()
-            print(cast)
-
-    def get_items_names(self):
-        return self._cast_in.mapped_names()
-
-
 class CastIn(SmksMap):
     ICON = "casting"
     _entity = flow.Parent()
     update = flow.Child(UpdateCastIn)
-    update_cast_in_outputs = flow.Child(UpdateCastInOutputs)
+
     def mapped_type(cls):
         return CastInItem
 
@@ -1140,8 +1111,3 @@ class Casting(SmksMap):
                     f"of entity {removed_cast_entity.name()} "
                     f"but failed as it did no exist"
                 )
-
-
-
-
-
