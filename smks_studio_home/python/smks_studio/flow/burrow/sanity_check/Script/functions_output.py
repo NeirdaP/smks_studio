@@ -110,6 +110,12 @@ def sets_output_content_fnc(set_list):
 
 def fix_bake_output_shading_subdivs(result):
     for node, subdiv_value in result.found_items.items():
+        # Check if the attribute exists, and if it doesn't then add it 
+        cmds.select(node)
+        if not cmds.attributeQuery('subdivision_level', node=node, exists=True):
+            cmds.addAttr(attributeType="float", longName="subdivision_level")
+
+        # Then, set the value to the value in the dict if it's not n/a
         if subdiv_value != "n/a":
             try:
                 cmds.setAttr("{}.subdivision_level".format(node), subdiv_value)
@@ -167,11 +173,14 @@ def compare_bake_output_to_shading_subdivs(set_list):
                         subdivision_level = cmds.getAttr("{}.subdivision_level".format(shape))
                     except ValueError:
                         print("Subdivision level attribute missing from mesh: {}".format(shape))
-                        non_matching_subdiv_meshes[shape] = "n/a"
+                        non_matching_subdiv_meshes[shape] = shading_scene_mesh_attributes[mesh]
                         continue
 
                     if subdivision_level != shading_scene_mesh_attributes[mesh]:
                         non_matching_subdiv_meshes[shape] = shading_scene_mesh_attributes[mesh]
+                    else:
+                        non_matching_subdiv_meshes.pop(shape, None)
+                        break
 
     if non_matching_subdiv_meshes:
         return SanityCheckResult(
