@@ -13,15 +13,13 @@ from smks_kabaret.flow import indexed_relation
 from smks_kabaret.flow import GenericRemoveFromMapAction
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.values.user_value import UserValue
-from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
-from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
-from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction, SendToProdTrackerValue
 from smks_studio.flow.burrow.project.casting import Casting, CastingItem
-from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
+from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct
 from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.action.video import ConversionPreset
+from smks_studio.flow.burrow.project.shot.fx import FXTask
+
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.settings.montage import Montage
@@ -37,10 +35,22 @@ from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
 
 from .anim import AnimTask
 from .comp import CompTask
-from .fx import FXTask
-from .lighting import BlenderLightingTask, MayaLightingTask, MayaConfoRenderTask
+from .lighting import MayaLightingTask, MayaConfoRenderTask
 from .polish import PolishTask
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
+
+
+class ShotTasksChoices(SmksMultiChoice):
+    def unfiltered_choices(self):
+        return [
+            LayoutTask.TYPENAME,
+            AnimTask.TYPENAME,
+            GroomShotTask.TYPENAME,
+            FXTask.TYPENAME,
+            MayaConfoRenderTask.TYPENAME,
+            MayaLightingTask.TYPENAME,
+            CompTask.TYPENAME
+        ]
 
 
 class ShotTasks(Tasks):
@@ -432,7 +442,6 @@ class Shot(EntityWithCastingAndMontage):
         GroomShotTask: 53,
         FXTask: 54,
         MayaConfoRenderTask: 55,
-        BlenderLightingTask: 60,
         MayaLightingTask: 60,
         CompTask: 70,
         PolishTask: 85,
@@ -760,8 +769,6 @@ class Shot(EntityWithCastingAndMontage):
         else:
             cameras = ["CM_{}:camShape".format(self._sequence.name()),  # for Maya
                        "CM_{}:cameraShape".format(self._sequence.name()),  # for Maya
-                       "CM_{}:cam".format(self._sequence.name()),  # for Blender
-                       "CM_{}:camera".format(self._sequence.name()),  # for Blender
                        "CM_{}_cameraShape".format(self._sequence.name())]  # for Houdini
 
         casting_camera = self.find_casting_camera()
@@ -772,8 +779,6 @@ class Shot(EntityWithCastingAndMontage):
             registered_cams = camera_task.scene_cameras.get()
             cameras += [
                "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
-            ] + [
-               "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
             ]
         return cameras
 
@@ -1149,111 +1154,6 @@ class ToggleSequenceAction(flow.Action):
         ui['icon'] = "show" if not self._tasks._show_sequences.get() else "hide"
 
 
-class UbiPrevizAlembicIngest(BlenderAlembicBaked):
-
-    def build(self, job, worker):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-        super(BlenderProduct, self).build(job, worker)
-        main_source = self.main_source.get()
-        source_path = main_source.get_direct_read_path()
-
-        job.set_progress(0, 100, "Open Scene")
-
-        bpy.ops.wm.open_mainfile(filepath=source_path)
-
-        for collection in bpy.data.collections:
-            collection.hide_render = False
-            collection.hide_select = False
-            collection.hide_viewport = False
-
-        job.set_progress(25, 100, "Export")
-        meshes = utils.list_meshes("*", get_hierarchy=True)
-        worker.message("Exporting %d meshes" % len(meshes))
-        utils.remove_all_modifiers(meshes)
-
-        utils.export_alembic(self.file.working_path(), meshes, scale=10)
-
-        job.set_progress(90, 100, "Publish")
-        if job.do_publish.get():
-            self.file.do_publish("Export Alembic from %s" % os.path.basename(source_path), job.do_validate.get())
-
-
-class UbiPrevizMayaBaked(MayaAlembicBaked):
-    TYPENAME = 'Bake Retimed'
-
-    def type_name(cls):
-        return "Bake Retimed"
-
-    def pre_make_product(self):
-        for product in self._task.outputs.mapped_items():
-            if isinstance(product, UbiPrevizAlembicIngest):
-                self.main_source.set(product)
-
-    def build(self, job, worker):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-        self.file.add_to_versioning()
-
-        main_source = self.main_source.get()
-        source_path = main_source.get_direct_read_path()
-        product_path = self.file.path()
-        shots_start_frame = self._task.get_settings().global_settings.shots_start_frame.get()
-
-        job.set_progress(0, 100, "Open Scene")
-
-        maya_utils.open_new_scene(product_path, self.get_maya_settings(), worker.message)
-        new_nodes = maya_utils.import_file(source_path)
-
-        job.set_progress(50, 100, "Configure")
-        for node in cmds.ls(new_nodes, type="AlembicNode"):
-            cmds.setAttr("%s.offset" % node, shots_start_frame - cmds.getAttr("%s.startFrame" % node))
-
-        job.set_progress(75, 100, "Publish")
-        # maya_utils.save_scene(product_path, messager=worker.message)
-        bake.export_alembic_cache(product_path, messager=worker.message)
-        if job.do_publish.get():
-            self.file.do_publish("Export Alembic from %s" % os.path.basename(source_path), job.do_validate.get())
-
-
-class UbiPrevizGPUIngest(MayaAlembicGPUCache):
-
-    def type_name(cls):
-        return "Ubi GPU Cache"
-
-    def build(self, job, worker):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya.bake import export_gpu_cache
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        self.file.add_to_versioning()
-        with open(self.file.path(), 'w'):
-            pass
-
-        source = self.main_source.get()
-        source.file.pull_to_local()
-        self.file.pull_empty()
-        product_file = self.file.working_path()
-
-        worker.set_progress(0.5, 2, 'Opening Scene.')
-        maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
-        maya_utils.import_file(source.file.working_path())
-        first, last = self._asset.montage.get_scene_range()
-
-        for node in maya_utils.ls(type="AlembicNode"):
-            cmds.setAttr("%s.offset" % node, first - cmds.getAttr("%s.startFrame" % node))
-
-        maya_utils.set_range(first, last, worker.message)
-
-        worker.set_progress(1, 2, 'Baking Scene.')
-        export_gpu_cache(product_file, messager=worker.message)
-
-        worker.set_progress(2, 2, 'Publishing Bake.')
-        if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
-
-
 class BABTaskChoice(flow.values.ChoiceValue):
     CHOICES = ['Animation', 'Lighting', 'Compositing']
 
@@ -1271,82 +1171,6 @@ class WhichBABsToSend(WhichToSend):
     BOTH = 'Both BAB'
     CHOICES = [WhichToSend.NONE, WhichToSend.BURNED,
                WhichToSend.RAW, BOTH]
-
-
-class MakeBABsAction(SmksAction):
-    _shots = flow.Parent()
-
-    ICON = 'sequence'
-
-    DEFAULT_MESSAGE = 'Make BABs for sequences:'
-    OK = 'Davy want it !'
-
-    task = flow.Param(BABTaskChoice.CHOICES[0], BABTaskChoice)
-    sequences = flow.Param([], SequencesChoices).ui(default_height=120)
-
-    burnin_options = flow.Param([], BurninOptions).watched()
-    make_raw_n_burned_bab = flow.BoolParam(False).ui(tooltip="If checked, two bab are made,"
-                                                             " one with burnin and one without").watched()
-    size_font = flow.Param(15)
-    logo_ratio = flow.Param(0.05)
-
-    conversion_preset = flow.Param("", ConversionPreset)
-
-    # add _ at the end because send_to_prod_tracker was a boolean
-    send_to_prod_tracker_ = flow.Param(WhichBABsToSend.NONE, WhichBABsToSend)
-    change_status = flow.BoolParam(False)
-
-    def run(self, button):
-        import threading
-        if button is self.CANCEL:
-            return
-        threading.Thread(target=self.process).start()
-
-    def child_value_changed(self, child_value):
-        if child_value in (self.burnin_options, self.make_raw_n_burned_bab):
-            self.send_to_prod_tracker_.touch()
-            return
-        return super(MakeBABsAction, self).child_value_changed(child_value)
-
-    def process(self):
-        task_name = self.task.get()
-        preset = self.conversion_preset.get_preset()
-        burn_in = self.burnin_options.get()
-        both_bab = self.make_raw_n_burned_bab.get()
-        send_to_prod_tracker = self.send_to_prod_tracker_.get()
-        change_status = self.change_status.get()
-        font, logo = self.size_font.get(), self.logo_ratio.get()
-
-        for sequence in self.sequences.get():
-            sequence = self._shots.get_mapped(sequence)
-            task = sequence.get_task(task_name)
-            if both_bab:
-                if not burn_in:
-                    burn_in = ['Range', 'Frame', 'Date', 'Version']
-                task.bab.build(burn_in_options=None, size_font=font, logo_ratio=logo, conversion_preset=preset)
-            task.bab.build(burn_in_options=burn_in, size_font=font, logo_ratio=logo, conversion_preset=preset)
-
-            if both_bab or not burn_in:
-                vs_system = self.root().project().versioning_system()
-                burned_version = [ver for ver in task.bab.burned.get_valid_versions() if ver != 'HEAD'][-1]
-                raw_version = [ver for ver in task.bab.get_valid_versions() if ver != 'HEAD'][-1]
-                vs_system.add_version_to_version(task.bab, "MATCHING_BURNED_%s" % burned_version, "HEAD")
-                vs_system.add_version_to_version(task.bab.burned, "MATCHING_RAW_%s" % raw_version, "HEAD")
-
-            if send_to_prod_tracker != WhichToSend.NONE:
-                if send_to_prod_tracker == WhichBABsToSend.BOTH:
-                    task.bab.send_to_prod_tracker(change_status=change_status,
-                                                  burned=False)
-                    if task_name == "Compositing":
-                        sequence.update_from_prod_tracker()
-                        other_task = sequence.get_task("Ubi Delivery")
-                    else:
-                        other_task = None
-                    task.bab.send_to_prod_tracker(change_status=change_status,
-                                                  burned=True, other_task=other_task)
-                else:
-                    task.bab.send_to_prod_tracker(change_status=change_status,
-                                                  burned=send_to_prod_tracker == WhichToSend.BURNED)
 
 
 class AddShot(AddTask):
@@ -1535,9 +1359,6 @@ class Shots(Tasks):
     _clone_shot = flow.Child(CloneShotConnectAction)
     add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
     add_multi_shots = flow.Child(AddMultiShots)
-
-    with flow.group("BAB"):
-        make_babs = flow.Child(MakeBABsAction)
 
     with flow.group("filter"):
         toggle_show_sequence = flow.Child(ToggleSequenceAction)

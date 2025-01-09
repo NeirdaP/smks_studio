@@ -116,7 +116,7 @@ class SceneDescriptionJson(Product):
                        messager=None):
         """
         TODO: you did shit with that Steeve, why didn't you use classmethod ?? (a message from Firegreen)
-        :param Type[BlenderSceneDescription, MayaSceneDescription, HoudiniSceneDescription] reader: SceneDescription
+        :param Type[MayaSceneDescription, HoudiniSceneDescription] reader: SceneDescription
         Reader implementing apply functions for a specific DCC
         :param asset_visitor: function called for each asset
         :param dict id_matching: dict of matching ids (id_in_scene_description -> real_id)

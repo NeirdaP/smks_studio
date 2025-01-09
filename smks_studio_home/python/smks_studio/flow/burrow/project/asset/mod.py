@@ -7,11 +7,9 @@ import threading
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksRelative
+from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
-from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import (
     AddToModOutputAction, RemoveFromModOutputAction,
@@ -21,12 +19,11 @@ from smks_studio.flow.common.action.maya_client_actions import (
 
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, \
     AddToPosingOutputAction, RemoveFromPosingOutputAction
-from smks_studio.flow.common.dispatcher.submit.maya_submit import SubmitMayaRenderAction, MayaRenderSubmitGroup
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-from .asset_task import AssetProductTask, AssetInputs, AssetDispatcherTask
+from .asset_task import AssetInputs, AssetDispatcherTask
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_kabaret.values.choices import SmksMultiChoice
 from .turn.turn import CreateTurnAction
@@ -117,42 +114,8 @@ class ForModInput(VersionableInput):
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
 
-class AddForModInput(SmksAction):
-    _inputs = flow.Parent()
-    _tasks = flow.Parent(3)
-
-    source = flow.Connection(Product)
-
-    DEFAULT_MESSAGE = "Add ForMod Input:"
-    OK = "Add"
-
-    def allow_context(self, context):
-        from .shading import BlenderShadingTask
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        shading = self._tasks.get_task_of_type(BlenderShadingTask)
-        if shading:
-            fbx = shading.get_product_of_type(BlenderModellingFBX)
-            if fbx:
-                self.source.set(fbx)
-        return super(AddForModInput, self).allow_context(context)
-
-    def run(self, button):
-        if button is self.CANCEL:
-            return
-        if not self.source.get():
-            self.set_error_message("Please set a valid source !")
-            return
-        input = self._inputs.add("ForMod", ForModInput)
-        input.source.set(self.source.get())
-        input.initialize(do_publish=True, do_validate=True)
-        self._inputs.touch()
-
-    def update_from_source(self, source, wait_timeout=0):
-        pass
-
-
 class ModInputs(AssetInputs):
-    add_for_mod_input = flow.Child(AddForModInput)
+    pass
 
 
 class MayaModAlembic(MayaAlembicBaked):
@@ -449,7 +412,7 @@ class ModTask(AssetDispatcherTask):
     def on_validate(self, product):
         super(ModTask, self).on_validate(product)
 
-        if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
+        if isinstance(product, MayaWork):
             self.ensure_product_from_work(product, MayaModAlembic, strict=True)
             self.ensure_product_from_work(product, MayaSmoothedModFBX, strict=True)
             self.ensure_product_from_work(product, MayaPosingOutputAlembic, strict=True)

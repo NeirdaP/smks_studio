@@ -8,9 +8,6 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.maya.attributes_json import (
-    CameraAttributesJsonProduct
-)
 from smks_studio.flow.burrow.products.maya.baked import (
     CameraBaked
 )
@@ -158,7 +155,7 @@ class CameraTask(BaseAnimTask):
         return output
 
     def available_product_types(self):
-        return [CameraMayaProduct, CameraAnimMayaProduct, CameraBaked, CameraAttributesJsonProduct]
+        return [CameraMayaProduct, CameraAnimMayaProduct, CameraBaked]
 
     def get_default_product_type(self):
         return CameraMayaProduct
@@ -168,7 +165,6 @@ class CameraTask(BaseAnimTask):
         return []
 
     def on_validate(self, product):
-        from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         if isinstance(product, MayaCamWork):
@@ -179,8 +175,7 @@ class CameraTask(BaseAnimTask):
             new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
-        if isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
-            for task_type in (BlenderLightingTask, FXTask):
-                task = self.get_shot().get_task_of_type(task_type, strict=True)
-                if task and not product.name() in task.inputs.mapped_items():
-                    task.inputs.add_input_from_product(product)
+        if isinstance(product, CameraBaked):
+            task = self.get_shot().get_task_of_type(FXTask, strict=True)
+            if task and not product.name() in task.inputs.mapped_items():
+                task.inputs.add_input_from_product(product)

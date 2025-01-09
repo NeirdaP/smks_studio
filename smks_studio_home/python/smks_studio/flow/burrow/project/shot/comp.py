@@ -126,9 +126,6 @@ class CompTask(ShotDispatcherTask):
             self.root().project().admin.task_statuses.rendering.get().upper()
         )
 
-    def get_output_basename(self, job):
-        basename = job.attributeGetString("NUKE_OUTPUT_BASENAME")
-        return basename
 
     def get_prod_tracker_render_task_name(self):
         return self.root().project().admin.production_tracker.compositing_render_task_name.get()

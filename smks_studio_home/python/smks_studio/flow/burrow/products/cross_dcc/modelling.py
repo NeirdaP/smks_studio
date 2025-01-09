@@ -4,7 +4,6 @@
 
 from kabaret import flow
 from smks_studio.flow.common.file.alembic import AlembicArchive
-from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
@@ -21,15 +20,12 @@ class ModAlembic(Product):
 
     def get_make_product_job_type(self, for_source):
         from ..maya import MakeMayaProductJob
-        from ..blender import MakeBlenderProductJob
 
         if not for_source:
             raise ValueError("Cannot determine process type without source input")
         source_path = for_source.file_path()
         if source_path.endswith('.ma'):
             return MakeMayaProductJob
-        elif source_path.endswith('.blend'):
-            return MakeBlenderProductJob
         raise ValueError("Cannot process file source {}".format(source_path))
 
     def get_maya_settings(self):
@@ -58,22 +54,6 @@ class ModAlembic(Product):
 
         generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
 
-    def build_from_blender(self, job, worker):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
-        main_source = self.main_source.get()
-        source_path = main_source.get_direct_read_path()
-
-        job.set_progress(0, 100, "Open Scene")
-
-        bpy.ops.wm.open_mainfile(filepath=source_path)
-        job.set_progress(25, 100, "Export")
-        meshes = utils.list_meshes("*", get_hierarchy=True)
-        worker.message("Exporting %d meshes" % len(meshes))
-        utils.remove_all_modifiers(meshes)
-        utils.export_alembic(self.file.working_path(), meshes)
-
     def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -91,8 +71,6 @@ class ModAlembic(Product):
 
         if isinstance(job, MayaLocalJob):
             self.build_from_maya(job, worker)
-        elif isinstance(job, BlenderJob):
-            self.build_from_blender(job, worker)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():

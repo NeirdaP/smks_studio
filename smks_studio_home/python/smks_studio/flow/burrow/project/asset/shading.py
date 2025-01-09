@@ -9,79 +9,16 @@ import tempfile
 from kabaret import flow
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
-from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
-from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-from smks_studio.flow.burrow.products.blender.texturing import BlenderFBXforSubstance
-from smks_studio.flow.burrow.products.images import SendShotToProdTracker, SendAssetToProdTracker
-from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct, RenderProduct
+from smks_studio.flow.burrow.products.images import SendAssetToProdTracker
+from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.scene_description.blender import (
-    BlenderSceneDescription,
-)
+
 from smks_studio.flow.burrow.project.asset.actors import MayaActor
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
-from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWork
 from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.common.file.maya import AssFile
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-
-
-class ShadingBlenderProduct(BlenderProduct):
-    TYPENAME = 'ShadingProduct'
-
-    def build(self, job, worker):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
-        super(BlenderProduct, self).build(job, worker)
-        self.file.pull_empty()
-        main_source = self.main_source.get()
-
-        job.set_progress(0, 100, "Initialize")
-        utils.remove_all()
-
-        if main_source:
-            imported = utils.append_blender_objects(
-                main_source.get_direct_read_path(),
-                collection_pattern="*%s*:MODEL*" % self._asset.name(),
-                messager=worker.message
-            )
-
-        vs_system = self.root().project().versioning_system()
-        version = vs_system.get_next_version(self.file)
-        default_namespace = self.default_namespace()
-
-        for object in bpy.data.objects:
-            if ("%s:ROOT" % self._asset.name()) in object.name:
-                object["Shading_Version"] = version
-                utils.set_maya_name_attribute([object])
-            if ":" not in object.name:
-                object.name = default_namespace + object.name
-            if '.' not in object.name:
-                object.name = object.name + '.001'
-
-        for collection in bpy.data.collections:
-            for object in collection.objects:
-                if not object.parent:
-                    continue
-                if collection not in object.parent.users_collection:
-                    print("Clean dirty parent {} -> {}".format(object.name, object.parent))
-                    object.parent = None
-
-        utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
-        job.set_progress(80, 100, "Publishing Product")
-        try:
-            message = job.publish_message.get()
-        except AttributeError:
-            message = ""
-        if not message:
-            message = "Initialize Product"
-
-        if job.do_publish.get():
-            self.file.do_publish(message, job.do_validate.get())
 
 
 class ShadingTaskTracker(TaskTracker):
@@ -150,80 +87,6 @@ class MayaShadingTask(AssetDispatcherTask):
 
         if isinstance(validated, MayaAssActor):
             self.ensure_product_from_work(validated, MayaProxyActor)
-
-
-class BlenderShadingTask(AssetDispatcherTask):
-    ICON = "shading"
-
-    _asset = flow.Parent(2)
-    task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
-
-    SHADING_INPUT = "ShadingSet"
-    TYPENAME = "Shading"
-    TASK_SHORT_TYPE = "SHD"
-
-    def __init__(self, parent, name):
-        super(BlenderShadingTask, self).__init__(parent, name)
-
-        if not len(self.works.mapped_names()):
-            self.works.add('', BlenderShadingWork)
-
-        if len(self.outputs.mapped_names()) < 2:
-            self.get_product_of_type(self.get_default_product_type(), create=True)
-
-    @classmethod
-    def enabled_casting_actor_types(cls):
-        from .actors import (
-            BlenderActorRenderHI,
-            BlenderActorRenderLO,
-            BlenderActorRenderMD,
-            BlenderActorRenderProxy,
-            BlenderActorRenderUHI,
-        )
-        return [
-            BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
-            BlenderActorRenderProxy, BlenderActorRenderUHI
-        ]
-
-    def available_work_types(self):
-        return [BlenderShadingWork]
-
-    def get_default_work_type(self, for_basename=''):
-        main_dcc = self.root().project().settings.global_settings.main_dcc.get()
-        return globals()["{}ShadingWork".format(main_dcc.capitalize())]
-
-    def get_default_product_type(self):
-        return ShadingBlenderProduct
-
-    def available_product_types(self):
-        return [BlenderFBXforSubstance, BlenderModellingFBX, BlenderShadingRenderProduct,
-                ShadingBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
-
-    def _create_shading_outputs(self, from_work):
-        self.ensure_product_from_work(from_work, ShadingBlenderProduct, wait_timeout=7)
-        self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
-
-    def on_validate(self, validated):
-        import threading
-
-        super(BlenderShadingTask, self).on_validate(validated)
-        if isinstance(validated, BlenderShadingWork):
-            thread = threading.Thread(target=self._create_shading_outputs, args=[validated])
-            thread.start()
-        elif isinstance(validated, ShadingBlenderProduct):
-            self.ensure_product_from_work(validated, BlenderAssetDescription)
-        """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
-        elif isinstance(validated, BlenderModellingFBX):
-            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-            actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
-        """
-        self.works.touch()
-
-    def get_output_basename(self, job):
-
-        output_file = job.attributeGetString("BLENDEROUTPUTFILE")
-        basename = os.path.splitext(output_file)[0]
-        return basename
 
 
 class SubdivTypeChoices(SmksChoiceValue):
