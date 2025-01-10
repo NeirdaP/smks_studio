@@ -123,7 +123,7 @@ def install_kabaret_client():
     import bpy
     import third_party
 
-    #third_party.activate_kabaret_blender_session()
+    third_party.activate_kabaret_blender_session()
     third_party.install_smks_core()
 
     from blender_session.session import BlenderEmbeddedSession
