@@ -9,7 +9,7 @@ from six import string_types as basestring
 from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
 from smks_kabaret.flow import SmksMap
 from smks_kabaret.flow.user import UserType
-import smks_studio
+
 
 class DuplicateCastingItemAction(SmksAction):
 
@@ -1111,4 +1111,3 @@ class Casting(SmksMap):
                     f"of entity {removed_cast_entity.name()} "
                     f"but failed as it did no exist"
                 )
-

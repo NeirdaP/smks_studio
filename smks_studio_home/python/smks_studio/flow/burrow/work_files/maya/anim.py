@@ -8,7 +8,6 @@ from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
-from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaWorkContext, \
@@ -169,56 +168,6 @@ class ImportStoryboardAction(flow.Action):
             maya_utils.tear_off_clean_camera(cam)
 
 
-class ImportPrevizAction(SmksAction):
-    _work = flow.Parent(2)
-    _shot = flow.Parent(6)
-
-    def allow_context(self, context):
-        return self._shot.is_sequence()
-
-    def run(self, button):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from .. import UbiPrevizMayaBaked
-
-        try:
-            previz_task = self._asset.get_task("Previz")
-        except flow.MappedNameError:
-            return
-
-        previz = previz_task.get_product_of_type(UbiPrevizMayaBaked)
-        if previz:
-            existing = cmds.ls("UBI_PREVIZ|Cache")
-            if existing:
-                cmds.delete(existing)
-                for reference in cmds.ls("UBI_CAM_*:*RN"):
-                    utils.remove_reference(reference)
-                try:
-                    cmds.delete("UBI_PREVIZ")
-                except Exception as e:
-                    print(e)
-
-            parent = cmds.ls("UBI_PREVIZ|Cache") or utils.make_transforms("UBI_PREVIZ|Cache")
-            node = bake.import_gpu_cache(previz.get_direct_read_path(), prefix='UbiPreviz')
-            cmds.parent(node, parent)
-            parent = cmds.ls("UBI_PREVIZ|Cameras") or utils.make_transforms("UBI_PREVIZ|Cameras")
-            shot_list = self._asset.get_sequence_shots()
-            for shot in shot_list:
-                if '_Sh' not in shot.name():
-                    continue
-                shot_camera_task = shot.get_task('Camera')
-                for input in shot_camera_task.inputs.mapped_items():
-                    input_path = input.get_direct_read_path()
-                    if not input_path.endswith('.ma') or not "Camera" in input_path:
-                        continue
-
-                    ns = 'UBI_CAM_{0}'.format(shot.name())
-                    cmds.namespace(set=':')
-                    utils.import_file(input_path, namespace=ns,
-                                      parent=parent[0] if isinstance(parent, list) else parent)
-
-
 class SynchronizeCasting(flow.Action):
     ICON = 'update_casting'
 
@@ -351,11 +300,6 @@ class BaseMayaContextTools(MayaWorkContext):
 
     with flow.group("Inputs"):
         actors_manager = flow.Child(ShowActorsManager)
-    # update_cameras = flow.Child(UpdateCamerasAction)
-    # update_sounds = flow.Child(UpdateSoundsAction)
-    # fix_refs_path = flow.Child(FixRefPathsAction)
-    # import_board = flow.Child(ImportStoryboardAction)
-    # import_previz = flow.Child(ImportPrevizAction)
 
     with flow.group("Pipe"):
         edit_shot = flow.Child(ShowMayaEditShotAction)
@@ -539,14 +483,9 @@ class BaseMayaAnimWork(MayaWork):
                     pass
                 if kwargs.get("only_missing"):
                     if isinstance(ipt, AssetActorInput):
-                        if not isinstance(ipt.actor.get_actor(), SceneDescriptionActor):
-                            if len(maya_utils.list_objects_in_namespace(ipt.namespace.get())):
-                                continue
-
-                if not kwargs.get("apply_set_dress", True):
-                    if isinstance(ipt, AssetActorInput):
-                        if isinstance(ipt.actor.get_actor(), SceneDescriptionActor):
+                        if len(maya_utils.list_objects_in_namespace(ipt.namespace.get())):
                             continue
+
                 self._ingest_input(worker, source_path, ipt, True)
             trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
             for namespace in existing:

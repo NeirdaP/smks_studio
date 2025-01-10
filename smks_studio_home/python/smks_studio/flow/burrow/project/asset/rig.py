@@ -140,7 +140,6 @@ class AddForRigInput(SmksAction):
 
     def run(self, button):
         from ...products.cross_dcc.modelling import ModAlembic
-        from ...products.blender.modelling import BlenderModellingFBX
 
         if button is self.CANCEL:
             return
@@ -149,7 +148,7 @@ class AddForRigInput(SmksAction):
         source_task = self.source_task.get_task()
 
         for product in source_task.products.mapped_items():
-            if isinstance(product, (MayaAlembicBaked, BlenderModellingFBX)):
+            if isinstance(product, MayaAlembicBaked):
                 input.source.set(product)
                 break
         input.initialize(do_publish=True, do_validate=True)

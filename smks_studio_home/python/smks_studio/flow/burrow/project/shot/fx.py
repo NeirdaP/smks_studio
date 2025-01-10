@@ -9,9 +9,9 @@ from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.asset import MayaLayoutActor, MayaAnimActor
 from smks_studio.flow.burrow.project.asset.rig import MayaGPUCacheActor
-from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
 from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
 
 
 class InitRenderAction(flow.Action):
@@ -43,7 +43,7 @@ class FxTaskTracker(TaskTracker):
         return [fx]
 
 
-class FXTask(BlenderLightingTask):
+class FXTask(BaseLightingTask):
     TYPENAME = "FX"
     TASK_SHORT_TYPE = "FXS"
     ICON = "fxs"

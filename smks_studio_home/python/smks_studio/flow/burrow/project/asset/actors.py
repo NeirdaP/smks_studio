@@ -8,11 +8,7 @@ from collections import OrderedDict
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, indexed_relation
-from smks_kabaret.utils import copy_child
-from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
-from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-from smks_studio.flow.burrow.products.blender import BlenderProduct
+from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.products.images import TexturesFolder
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
@@ -24,300 +20,6 @@ from smks_studio.flow.common.jobs.local_job import (
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .asset_task import AssetProductTask
-
-REPATH_REGEX = None
-
-
-def repair_texture_path(path, low=False, environ=None):
-    from smks_studio.utils.file import compute_smart_path
-
-    import re
-    global REPATH_REGEX
-
-    if not REPATH_REGEX:
-        REPATH_REGEX = re.compile(r'.VALID/(\w\w)/?')
-
-    path = path.replace('\\', '/')
-
-    if '/OUTPUTS/' not in path:
-        return path
-
-    texture_basename = os.path.basename(path)
-    new_path = compute_smart_path(path, environ=environ).replace('.WORK/', '.VALID/')
-    if '.VALID/' not in new_path:
-        texture_root, texture_path = new_path.rsplit('/OUTPUTS/', 1)
-        textures_outputs = os.path.join(texture_root, 'OUTPUTS')
-        if os.path.isdir(textures_outputs):
-            for texture_folder in os.listdir(textures_outputs):
-                texture_folder = 'VERSIONS/%s.VALID/%s' % (
-                texture_folder, TexturesFolder.LOW_DIR if low else TexturesFolder.HIGH_DIR)
-                texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
-                if os.path.isfile(os.path.join(texture_folder, texture_basename)):
-                    new_path = os.path.join(texture_folder, texture_basename)
-                    break
-
-    new_path = new_path.replace('\\', '/')
-    if not REPATH_REGEX.findall(new_path):
-        if low:
-            new_path = new_path.replace('.VALID/', '.VALID/{}/'.format(TexturesFolder.LOW_DIR))
-        else:
-            new_path = new_path.replace('.VALID/', '.VALID/{}/'.format(TexturesFolder.HIGH_DIR))
-    else:
-        if low:
-            if '/{}/'.format(TexturesFolder.LOW_DIR) not in new_path:
-                new_path = REPATH_REGEX.sub('.VALID/{}/'.format(TexturesFolder.LOW_DIR), new_path)
-        elif '/{}/'.format(TexturesFolder.HIGH_DIR) not in new_path:
-            new_path = REPATH_REGEX.sub('.VALID/{}/'.format(TexturesFolder.HIGH_DIR), new_path)
-    return new_path
-
-
-class BlenderActor(BlenderProduct):
-    """
-    A blender Actor take the shading product and add some stuff to make it renderable
-    especially it takes AOV library to define custom render pass ()
-    """
-
-    MATERIALS_OUTPUT_NAMES = [TexturesFolder.HIGH_DIR]
-    TEXTURES_MAP_QUALITY = TexturesFolder.HIGH_DIR
-
-    def _update_main_source(self):
-        pass
-
-    def pre_make_product(self):
-        """
-        Add Shading product into the input and set it as the main source of the actor
-        """
-        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
-        product = self._asset.get_task_of_type(BlenderShadingTask, create=True).default_product()
-        if product:
-            input = self._task.inputs.add_input_from_product(product)
-            if not self.main_source.get():
-                self.main_source.set(input)
-
-    def switch_material_quality(self, worker):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import shading
-
-        for material in bpy.data.materials:
-            for output_name in self.MATERIALS_OUTPUT_NAMES:
-                try:
-                    shading.set_active_output_node(material, output_name)
-                except RuntimeError:
-                    pass
-                else:
-                    break
-
-        images_dict = dict()
-
-        for image in bpy.data.images:
-            # Check for UDIMs
-            images_dict[image.filepath] = glob.glob(image.filepath.replace("<UDIM>", "*"))
-
-        for image in bpy.data.images:
-
-            if not image.filepath or image.is_library_indirect:
-                # Render Result and Viewer Node stock some images without filepath
-                # And imported turn images must not be repath
-                continue
-
-            for image_path in images_dict[image.filepath]:
-                if not os.path.exists(image_path):
-                    if TexturesFolder.HIGH_DIR in image_path:
-                        # Here we don't allow the generation of the actor if it's a texture inside a resolution folder
-                        raise RuntimeError("Used resolution texture {} that doesn't exists".format(image_path))
-                    else:
-                        # There are a node using an un-existing texture but it can be intentional
-                        worker.warning("Used texture {} doesn't exists".format(image_path))
-                        continue
-
-            new_path = image.filepath.replace('\\', '/')
-            if '/hi/' not in new_path:
-                new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR),
-                                            "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
-                    .replace("/{}/".format(TexturesFolder.LOW_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY))
-            else:  # Condition for old asset with older texture folder name
-                new_path = new_path.replace("/hi/", "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
-                    .replace("/lo/", "/{}/".format(self.TEXTURES_MAP_QUALITY))
-
-            # Check for UDIMs
-            new_paths = glob.glob(new_path.replace("<UDIM>", "*"))
-
-            if not new_paths:
-                raise RuntimeError("There is no image into {} folder resolution texture for {}.<br/>"
-                                   "Please validate your texture folder to generate other "
-                                   "resolutions".format(self.TEXTURES_MAP_QUALITY, new_path))
-
-            image.filepath = new_path
-
-    def ensure_objects_are_freezed(self, worker):
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-        from smks_studio.utils.math_utils import transform_is_identity
-
-        for root in utils.find_objects("*:ROOT.*"):
-            transforms = utils.get_asset_transforms(root)
-            if not transform_is_identity((transforms["translation"], transforms["rotation"],
-                                          transforms["scale"])):
-                worker.warning("Please freeze Blender ROOT %s" % root.name)
-                utils.freeze_transforms([root])
-
-    def configure_actor(self, worker):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-        from smks_studio.flow.common.dcc_scripts.blender import lighting
-        from smks_studio.flow.common.dcc_scripts.blender import shading
-
-        vs_system = self.root().project().versioning_system()
-        version = vs_system.get_next_version(self.file)
-        for object in bpy.data.objects:
-            utils.set_maya_name_attribute([object])
-            if ("%s:ROOT" % self._asset.name()) in object.name:
-                object["Actor_Version"] = version
-
-        # ADD CUSTOMS AOV
-        project = self.root().project()
-        lib_aov = self._task.inputs.add_input_from_file(project.common_resources.aov_library)
-
-        for aov in ("normal_camera", "position_world"):
-            lighting.assign_aov(aov, aov_library_file=lib_aov.path())
-
-        shading.clean_materials()
-        self.ensure_objects_are_freezed(worker)
-
-        # HIDE COLLECTIONS
-        for col in bpy.data.collections:
-            if "HIDE" in col.name:
-                utils.remove_all_in_collection(col)
-
-    def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
-        super(BlenderProduct, self).build(job, worker)
-        main_source = self.main_source.get()
-
-        if not main_source:
-            try:
-                main_source = self._asset.get_task_of_type(BlenderShadingTask).default_product()
-            except flow.MappedNameError:
-                raise RuntimeError("Cannot make Actor: there is no Shading work possible as main source !")
-            else:
-                self.main_source.set(main_source)
-
-        job.set_progress(0, 100, "Initialize")
-        utils.remove_all()
-
-        utils.append_blender_objects(main_source.get_direct_read_path(),
-                                     collection_pattern="*%s*:MODEL*" % self._asset.name())
-        self.switch_material_quality(worker)
-        self.configure_actor(worker)
-
-        utils.save_scene(self.file.working_path())
-        if job.do_publish.get():
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product From %s:%s" % (main_source, main_source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
-
-
-class BlenderActorRenderUHI(BlenderActor):
-    TYPENAME = 'ActorRenderUHI'
-
-    @classmethod
-    def type_name(cls):
-        return "Actor Render UHI"
-
-
-class BlenderActorRenderHI(BlenderActor):
-    TYPENAME = 'ActorRender{}'.format(TexturesFolder.HIGH_DIR)
-
-    @classmethod
-    def type_name(cls):
-        return "Actor Render {}".format(TexturesFolder.HIGH_DIR)
-
-
-class BlenderActorRenderMD(BlenderActor):
-    TYPENAME = 'ActorRender{}'.format(TexturesFolder.MIDDLE_DIR)
-    MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_DIR, TexturesFolder.LOW_DIR]
-    TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_DIR
-
-    @classmethod
-    def type_name(cls):
-        return "Actor Render {}".format(TexturesFolder.MIDDLE_DIR)
-
-
-class BlenderActorRenderMDLO(BlenderActor):
-    TYPENAME = 'ActorRender{}'.format(TexturesFolder.MIDDLE_LOW_DIR)
-    MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_LOW_DIR, TexturesFolder.LOW_DIR]
-    TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_LOW_DIR
-
-    @classmethod
-    def type_name(cls):
-        return "Actor Render {}".format(TexturesFolder.MIDDLE_LOW_DIR)
-
-
-class BlenderActorRenderMDHI(BlenderActor):
-    TYPENAME = "ActorRender{}".format(TexturesFolder.MIDDLE_HIGH_DIR)
-    MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_HIGH_DIR, TexturesFolder.MIDDLE_DIR]
-    TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_HIGH_DIR
-
-    @classmethod
-    def type_name(cls):
-        return "Actor Render {}".format(TexturesFolder.MIDDLE_HIGH_DIR)
-
-
-class BlenderActorRenderLO(BlenderActor):
-    TYPENAME = "ActorRender{}".format(TexturesFolder.LOW_DIR)
-    MATERIALS_OUTPUT_NAMES = [TexturesFolder.LOW_DIR, TexturesFolder.MIDDLE_DIR]
-    TEXTURES_MAP_QUALITY = TexturesFolder.LOW_DIR
-
-    @classmethod
-    def type_name(cls):
-        return "Actor Render {}".format(TexturesFolder.LOW_DIR)
-
-    def configure_actor(self, worker):
-        import bpy
-        super(BlenderActorRenderLO, self).configure_actor(worker)
-
-        for object in bpy.data.objects:
-            if object.type == "MESH":
-                for modifier in object.modifiers:
-                    if "SMOOTH" in modifier.type or modifier.type == "SUBSURF":
-                        modifier.levels -= 1
-                        if modifier.levels <= 0:
-                            object.modifiers.remove(modifier)
-                            break
-                        modifier.render_levels -= 1
-
-
-class BlenderActorRenderProxy(BlenderActor):
-    TYPENAME = 'ActorRenderProxy'
-    MATERIALS_OUTPUT_NAMES = [TexturesFolder.LOW_DIR, TexturesFolder.MIDDLE_DIR]
-    TEXTURES_MAP_QUALITY = TexturesFolder.LOW_DIR
-
-    @classmethod
-    def type_name(cls):
-        return "Actor Render Proxy"
-
-    def configure_actor(self, worker):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
-        super(BlenderActorRenderProxy, self).configure_actor(worker)
-
-        for object in bpy.data.objects:
-            if object.type == "MESH":
-                for modifier in object.modifiers:
-                    if "SMOOTH" in modifier.type or modifier.type == "SUBSURF":
-                        modifier.show_viewport = False
-                        modifier.show_render = False
-                modifier = object.modifiers.new("Decimate", "DECIMATE")
-                modifier.ratio = 0.15
-                utils.set_object_as_current(object)
-                if bpy.context.object is object:
-                    bpy.ops.object.modifier_apply(modifier=modifier.name)
 
 
 class MayaActor(MayaProduct):
@@ -693,57 +395,6 @@ class MayaAssemblyActor(MayaActor):
         self.save_and_publish(worker, job)
 
 
-class SceneDescriptionActor(SceneDescriptionJson):
-
-    @classmethod
-    def type_name(cls):
-        return "Scene Description Actor"
-
-    def get_make_product_job_type(self, for_source):
-        from smks_studio.flow.supa_nexus.dpa.file.product import MakeProductJob
-        return MakeProductJob
-
-    def pre_make_product(self):
-        from smks_studio.utils.file import file_modification_date
-        from .rig import RigTask
-        from .shading import BlenderShadingTask
-
-        shading_task = self._asset.get_task_of_type(BlenderShadingTask)
-        product_l = shading_task.get_product_of_type(SceneDescriptionJson) if shading_task else None
-        rig_task = self._asset.get_task_of_type(RigTask)
-        product_s = rig_task.get_product_of_type(SceneDescriptionJson) if rig_task else None
-
-        product = None
-        file_date = 0
-        if product_l:
-            file_date = file_modification_date(product_l.get_direct_read_path())
-            product = product_l
-        if product_s and file_modification_date(product_s.get_direct_read_path()) > file_date:
-            product = product_s
-        if product:
-            self.main_source.set(product)
-
-    def build(self, job, worker):
-        import shutil
-
-        main_source = self.main_source.get()
-        if not main_source:
-            return
-
-        Product.build(self, job, worker)
-        shutil.copyfile(main_source.get_direct_read_path(), self.file.path())
-
-        if job.do_publish.get():
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product From %s:%s" % (main_source, main_source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
-            self.touch()
-
-
 class ActorsChoices(flow.values.MultiChoiceValue):
 
     def __init__(self, parent, name):
@@ -752,7 +403,6 @@ class ActorsChoices(flow.values.MultiChoiceValue):
 
         super(ActorsChoices, self).__init__(parent, name)
         self.choices_dict = OrderedDict([
-            (SceneDescriptionActor.type_name(), SceneDescriptionActor),
             (MayaAnimActor.type_name(), MayaAnimActor),
             (MayaLayoutActor.type_name(), MayaLayoutActor),
             (MayaGPUCacheActor.type_name(), MayaGPUCacheActor),
@@ -762,22 +412,7 @@ class ActorsChoices(flow.values.MultiChoiceValue):
 
         render_settings = self.root().project().settings.rendering
 
-        if render_settings.render_software.get() == render_settings.render_software.MAYA:
-            self.choices_dict.update({MayaRenderActor.type_name(): MayaRenderActor})
-
-        else:
-            self.choices_dict.update(
-                {
-                    BlenderActorRenderUHI: BlenderActorRenderUHI,
-                    BlenderActorRenderHI: BlenderActorRenderHI,
-                    BlenderActorRenderMDHI: BlenderActorRenderMDHI,
-                    BlenderActorRenderMD: BlenderActorRenderMD,
-                    BlenderActorRenderMDLO: BlenderActorRenderMDLO,
-                    BlenderActorRenderLO: BlenderActorRenderLO,
-                    BlenderActorRenderProxy: BlenderActorRenderProxy,
-                    SceneDescriptionActor: SceneDescriptionActor
-                }
-            )
+        self.choices_dict.update({MayaRenderActor.type_name(): MayaRenderActor})
 
     def choices(self):
 
@@ -834,7 +469,7 @@ class ExistingActorsChoices(flow.values.MultiChoiceValue):
 
     def get_actors(self):
         """
-        :rtype: list[BlenderActor|MayaActor]
+        :rtype: list[MayaActor]
         """
         return [self._task.outputs.get_mapped(name) for name in self.get()]
 

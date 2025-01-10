@@ -14,7 +14,6 @@ class Launchers(SmksObject):
     rumba = flow.Child(OpenEmptyRumbaAction).ui(group="3D")
     z_brush = flow.Child(OpenZbrushAction).ui(group="3D", hidden=OpenZbrushAction.get_default_executable("") is None)
     substance = flow.Child(OpenSubstanceAction).ui(group="3D", hidden=OpenSubstanceAction.get_default_executable("") is None)
-    blender = flow.Child(OpenBlenderAction).ui(group="3D", hidden=OpenBlenderAction.get_default_executable("") is None)
     mush3d = flow.Child(OpenMush3DAction).ui(group="3D")
     houdini = flow.Child(OpenEmptyHoudiniAction).ui(group="3D", hidden=OpenEmptyHoudiniAction.get_default_executable("") is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group="3D", hidden=OpenHoudiniCoreAction.get_default_executable("") is None)
