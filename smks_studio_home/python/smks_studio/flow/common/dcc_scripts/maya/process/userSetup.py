@@ -1,6 +1,6 @@
 '''
 
-    SupamonkS Maya Pipe userSetup.py
+    Supamonks Maya Pipe userSetup.py
     
     Cross Production core initialization for all Maya versions.
 
