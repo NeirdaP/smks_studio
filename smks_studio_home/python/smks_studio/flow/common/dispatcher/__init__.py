@@ -1,6 +1,6 @@
 """
 Dispatchers package, contains abstract class to implement dispatcher utils
-Used for Muster and Deadline
+Used for Deadline
 """
 import os
 import sys
@@ -19,10 +19,6 @@ class Dispatcher(SmksObject):
         SUCCESS = 0
         TO_CHECK = 1
         ERROR = 2
-
-    # Muster interpret '=', so we replace it to keep an actual '='
-    # historical value, keep "MUSTER" for compatibility
-    EQ_TOKEN = '__MUSTERENV_EQUAL__'
 
     _pools = flow.Param(['SUPA_ALL', 'SUPAFARM', 'NUKE'])
 
@@ -430,7 +426,7 @@ class Dispatcher(SmksObject):
 class Dispatcher_MIXIN(object):
     """
     Mixin for classes related to Dispatcher, it give a method to retrieve the dispatcher object
-    (Muster, Deadline, ...) and add an icon according to this dispatcher
+    (Deadline, ...) and add an icon according to this dispatcher
     """
 
     def __init__(self, *args, **kwargs):
@@ -444,7 +440,7 @@ class Dispatcher_MIXIN(object):
             try:
                 self._dispatcher = project.dispatcher()
             except (AttributeError, TypeError):
-                self._dispatcher = project.muster
+                self._dispatcher = project.deadline
         return self._dispatcher
 
     def _fill_ui(self, ui):

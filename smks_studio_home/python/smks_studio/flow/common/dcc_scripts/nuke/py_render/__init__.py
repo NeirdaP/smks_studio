@@ -93,7 +93,6 @@ def prepare_write_node(write_node):
             extension = extension.strip()
 
     if out_sequence:
-        out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
         if out_sequence is None:
             raise Exception(
                 "Could not configure the write node %r to render, no sequence path found in env :/".format(

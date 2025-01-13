@@ -342,11 +342,7 @@ class BurrowProject(SmksProject):
         return the object which manage the interaction with the dispatcher
         :rtype: smks_studio.flow.common.dispatcher.Dispatcher
         """
-        dispatcher = self.admin.dispatcher.system
-        if dispatcher.get() == dispatcher.MUSTER:
-            client = self.admin.dispatcher.muster
-        else:
-            client = self.admin.dispatcher.deadline
+        client = self.admin.dispatcher.deadline
         return client
 
     def initialize_project(self, progress_visitor=None):

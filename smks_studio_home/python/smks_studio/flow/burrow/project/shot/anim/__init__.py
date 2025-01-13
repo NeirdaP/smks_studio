@@ -118,7 +118,6 @@ class AnimTask(BaseAnimTask):
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportData)
-        # muster_bake_anim_data = flow.Child(AnimBakeDispatcherGroup) # TODO: Deadline bake?
         actors_to_bake = flow.Child(BakeGroup)
         export_anim_data_jobs = flow.Child(ExportDataJobs)
 

@@ -459,7 +459,6 @@ class Deadline(Dispatcher):
         project_name = str(self.root().project().name())
         vs_system = self.root().project().versioning_system()
 
-        # Muster API is no unicode compatible :/
         dept = str(dept)
         # in deadline, we manage "pool" as "group"
         # and pool is used to separate projects
@@ -548,7 +547,7 @@ class Deadline(Dispatcher):
             output_folder_oid = ""
             for render_node_name, image_info in render_images.items():
                 render_env_var = 'SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)
-                job_env[render_env_var] = image_info["path"].replace('=', self.EQ_TOKEN)
+                job_env[render_env_var] = image_info["path"]
                 output_folder_oid = image_info["oid"]
 
             job = self.make_job_files(
@@ -573,7 +572,7 @@ class Deadline(Dispatcher):
 
                 job_env = global_job_env.copy()
                 render_env_var = 'SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)
-                job_env[render_env_var] = image_info["path"].replace('=', self.EQ_TOKEN)
+                job_env[render_env_var] = image_info["path"]
 
                 job_name = self.compute_job_name(
                     project_name, script_basename, image_info["version"], '', render_node_name,
@@ -618,7 +617,6 @@ class Deadline(Dispatcher):
         logger = logging.getLogger('kabaret.smks_studio.dispatcher')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
-        # Muster API is no unicode compatible :/
         dept = str(dept)
         group = str(pools)
 

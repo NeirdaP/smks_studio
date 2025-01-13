@@ -1,5 +1,5 @@
 """
-Render Module, contains rendering folder and Muster submit actions
+Render Module, contains rendering folder and dispatcher submit actions
 """
 
 import os

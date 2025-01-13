@@ -57,32 +57,6 @@ class NukeEnvironments(EditorEnvironments):
         return NukeEnvironment
 
 
-class LicenceServer(flow.Object):
-    computer_pattern = flow.Param("*OMAR*")
-    license_server = flow.Param("4101@supa-muster")
-    server = flow.Param().ui(hidden=True)
-    neat_license_server = flow.Param("4101@supa-muster")
-    rsmb_license_server = flow.Param('supa-muster')
-
-
-class CustomLicenceServers(SmksMap):
-
-    def __init__(self, parent, name):
-        super(CustomLicenceServers, self).__init__(parent, name)
-        # there was a trick to dispatch licenses into different server
-        # originally asked by Zwib then Thomas and Yannick ask to remove it
-        try:
-            self.remove("OMAR")
-        except flow.MappedNameError:
-            pass
-
-    def mapped_type(cls):
-        return LicenceServer
-
-    def allow_default_add_action(self):
-        return True
-
-
 class NukeEnvironment(Environment):
     DEFAULT_VERSION = "13.1v3"
     LICENCE_FOLDERS = [
@@ -101,7 +75,6 @@ class NukeEnvironment(Environment):
     license_server = flow.Param("4101@win-srv01")
     neat_license_server = flow.Param("25053@win-srv01")
     rsmb_license_server = flow.Param("win-srv01")
-    customs_servers = flow.Child(CustomLicenceServers)
     project_tools_path = OverridableComputed()
     user_away_path = OverridableComputed()
 
