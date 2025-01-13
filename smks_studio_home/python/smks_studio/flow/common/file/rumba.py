@@ -9,7 +9,6 @@ import kabaret.flow as flow
 
 # kabaret.flow.objects imports
 
-# smks_studio.flow.organ imports
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.file.file import File
 

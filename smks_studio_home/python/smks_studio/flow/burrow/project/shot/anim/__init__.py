@@ -68,10 +68,6 @@ class BaseAnimTask(ShotProductTask):
     def get_default_product_type(self):
         return MayaAnimBaked
 
-    def allow_bab(self):
-        return True
-
-
 class AnimTaskTracker(TaskTracker):
 
     def tracked_task_names(self):
@@ -170,9 +166,6 @@ class AnimTask(BaseAnimTask):
         Process run when task is validate
         :param  product: object on which you process validation (work or product)
         """
-        from smks_studio.flow.burrow.project.shot.shot_task import BABGroup
-        if isinstance(product, BABGroup):
-            return
 
         if isinstance(product, BaseMayaAnimWork):
             self.ensure_product_from_work(product, AdditionalAnimOutput)

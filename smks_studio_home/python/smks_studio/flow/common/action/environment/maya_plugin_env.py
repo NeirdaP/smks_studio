@@ -1033,7 +1033,7 @@ class YetiEnvironment(PluginEnvironment):
         def get_yeti_path(filename):
             path = os.path.join(root, filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger("kabaret.smks_studio.maya").debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 

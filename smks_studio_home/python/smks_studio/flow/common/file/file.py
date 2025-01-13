@@ -501,7 +501,7 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
         return LocalDependecyItem
 
     def set(self, dependencies):
-        logging.getLogger('kabaret.organ').debug("WARNING! LocalDependencyBrowser.set() should not be used")
+        logging.getLogger('kabaret.smks_studio').debug("WARNING! LocalDependencyBrowser.set() should not be used")
         return
 
     def mapped_names(self, page_num=0, page_size=None):

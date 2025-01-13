@@ -113,9 +113,6 @@ class CompTask(ShotDispatcherTask):
             return ""
         return info["color_space"]
 
-    def allow_bab(self):
-        return True
-
     def on_render_start(self, job_id):
         """
         Function called when dispatcher starts rendering

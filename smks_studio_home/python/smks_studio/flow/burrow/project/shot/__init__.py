@@ -37,7 +37,7 @@ from .anim import AnimTask
 from .comp import CompTask
 from .lighting import MayaLightingTask, MayaConfoRenderTask
 from .polish import PolishTask
-from .shot_task import ShotProductTask, WhichToSend, BurninOptions
+from .shot_task import ShotProductTask
 
 
 class ShotTasksChoices(SmksMultiChoice):
@@ -1154,23 +1154,11 @@ class ToggleSequenceAction(flow.Action):
         ui['icon'] = "show" if not self._tasks._show_sequences.get() else "hide"
 
 
-class BABTaskChoice(flow.values.ChoiceValue):
-    CHOICES = ['Animation', 'Lighting', 'Compositing']
-
-
 class SequencesChoices(SmksMultiChoice):
     _shots = flow.Parent(2)
 
     def unfiltered_choices(self):
         return [shot for shot in self._shots.mapped_names() if 'Sh' not in shot]
-
-
-class WhichBABsToSend(WhichToSend):
-    _make_bab = flow.Parent()
-
-    BOTH = 'Both BAB'
-    CHOICES = [WhichToSend.NONE, WhichToSend.BURNED,
-               WhichToSend.RAW, BOTH]
 
 
 class AddShot(AddTask):

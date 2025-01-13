@@ -8,9 +8,8 @@ import os
 
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
 from smks_studio.flow.common.file.common_resources_file import InitializeCommonResourceAction
-from smks_studio.flow.common.action.blender import BlenderEdit, BABBlenderEdit
+from smks_studio.flow.common.action.blender import BlenderEdit
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.common.file.file import File
 
@@ -101,8 +100,4 @@ class BlenderCommonResource(BlenderScene):
 
 class BlenderRenderSet(BlenderCommonResource):
     pass
-
-
-class BlenderBAB(BlenderScene):
-    blender_edit = flow.Child(BABBlenderEdit).ui(label='Open in Blender').ui(hidden=True)
 

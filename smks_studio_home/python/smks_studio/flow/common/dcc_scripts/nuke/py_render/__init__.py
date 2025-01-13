@@ -20,7 +20,7 @@ def check_cache_path(cache_path):
     '''
     Ensure the cache path exists.
     '''
-    logger = logging.getLogger('kabaret.organ.nuke')
+    logger = logging.getLogger("kabaret.smks_studio.nuke")
     if not os.path.exists(cache_path):
         drive, path = os.path.splitdrive(cache_path)
         if os.path.exists(drive):
@@ -70,13 +70,13 @@ def print_nuke(*args):
 
 
 def prepare_write_node(write_node):
-    # TODO: SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE should be obsolete
+    # TODO: SMKS_STUDIO_NUKE_RENDER_OUT_SEQUENCE should be obsolete
     import nuke  # @UnresolvedImport
     from .out_config import OutConfig
     from ..utils import set_enum_value
 
     out_config_name = os.environ.get("SMKS_RENDER_OUT_CONFIG_NAME") or \
-                      os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME')
+                      os.environ.get('SMKS_STUDIO_NUKE_RENDER_OUT_CONFIG_NAME')
     print_nuke("Render config name", out_config_name)
     print_nuke('Preparing Write Node', write_node.name())
 
@@ -111,14 +111,14 @@ def prepare_write_node(write_node):
         if extension and not out_sequence.endswith(extension):
             out_sequence += "." + extension
 
-        print_nuke('Organ setting output path:', out_sequence)
+        print_nuke('Smks studio setting output path:', out_sequence)
         write_node['file'].fromUserText(out_sequence)
     else:
         print("Write Disabled", write_node)
         write_node["disable"].setValue(1)
 
-    width = os.environ.get("SMKS_RENDER_OUT_WIDTH") or os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH')
-    height = os.environ.get("SMKS_RENDER_OUT_HEIGHT") or os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT')
+    width = os.environ.get("SMKS_RENDER_OUT_WIDTH") or os.environ.get('SMKS_STUDIO_NUKE_RENDER_OUT_WIDTH')
+    height = os.environ.get("SMKS_RENDER_OUT_HEIGHT") or os.environ.get('SMKS_STUDIO_NUKE_RENDER_OUT_HEIGHT')
     if width and height:
         set_resolution(write_node, width, height)
 

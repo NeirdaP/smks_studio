@@ -1538,7 +1538,7 @@ class ExportToAssetMod(flow.Action):
             if cmds.ls(object):
                 to_select.append(object)
             else:
-                logging.getLogger('kabaret.organ.maya').debug(" Cannot find %r !" % object)
+                logging.getLogger("kabaret.smks_studio.maya").debug(" Cannot find %r !" % object)
         cmds.select(to_select)
         maya_module.add_selection_to_set(asset.asset_config.bksn_set_name.get(), lambda x: None)
 

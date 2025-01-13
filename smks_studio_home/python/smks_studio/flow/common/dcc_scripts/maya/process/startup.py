@@ -1,5 +1,5 @@
 '''
-    smks_studio.organ Maya Startup Stuff
+smks_studio Maya Startup Stuff
 '''
 
 import getpass

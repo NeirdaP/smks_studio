@@ -5,7 +5,6 @@
 import os
 
 import kabaret.flow as flow
-# smks_studio.flow.organ imports
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
 

@@ -109,6 +109,3 @@ class PolishTask(ShotProductTask):
             else:
                 raise KeyError("There is no folder with name %r" % basename)
         return render.folder
-
-    def allow_bab(self):
-        return True

@@ -184,7 +184,6 @@ class OpenMusterConsoleAction(flow.Action):
 
 
 class Muster(Dispatcher):
-    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/muster"
     ICON = 'muster'
 
     # From the doc https://www.vvertex.com/wiki/doku.php?id=muster:8.0:classes_reference
@@ -453,8 +452,8 @@ class Muster(Dispatcher):
 
         jobs = []
         job_env = dict()
-        job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
-        job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
+        job_env['SMKS_STUDIO_NUKE_RENDER_OUT_WIDTH'] = str(width)
+        job_env['SMKS_STUDIO_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         job_env['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
         job_env['SMKS_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
 

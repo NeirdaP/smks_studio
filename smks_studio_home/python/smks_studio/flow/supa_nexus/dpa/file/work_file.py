@@ -957,6 +957,9 @@ class Works(SmksMap, FolderMixin):
 
         return filtered
 
+    def get_task(self):
+        return self._task
+
 
 class FolderWork(Work):
     """

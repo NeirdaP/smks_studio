@@ -88,8 +88,6 @@ class ClassDoc(Doc):
         return "%s/.%s.rst" % (self._class.__module__.replace('.', '/'), self.name)
 
     def make(self, root_path):
-        if "organ" in root_path:
-            return
         path = os.path.join(root_path, self.rst_path())
 
         header = make_header(self.name, self.manual_path(path))
@@ -159,8 +157,6 @@ class ModuleDoc(Doc):
         return member
 
     def make(self, root_path):
-        if "organ" in root_path:
-            return
         path = os.path.join(root_path, self.rst_path())
         print("Generating RST for %s (%s)" % (self.name, path))
 

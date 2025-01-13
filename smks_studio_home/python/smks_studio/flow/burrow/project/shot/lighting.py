@@ -100,9 +100,6 @@ class BaseLightingTask(ShotDispatcherTask):
     maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
     maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
 
-    def allow_bab(self):
-        return True
-
     def available_product_types(self):
         return [MayaLightingRenderProduct]
 

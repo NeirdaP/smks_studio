@@ -1,6 +1,4 @@
 """
-smks_studio.organ blender Startup Stuff
-
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
 

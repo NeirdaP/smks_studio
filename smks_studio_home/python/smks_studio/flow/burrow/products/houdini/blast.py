@@ -48,10 +48,6 @@ class HoudiniFxBlastProduct(HoudiniProduct):
 
     def update_products(self):
         self.folder.update_products_list()
-        try:
-            self.get_shot().sequence.update_bab()
-        except AttributeError:
-            pass
 
     def update_from_source(self, source, wait_timeout=0):
         return

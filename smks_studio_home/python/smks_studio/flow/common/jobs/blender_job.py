@@ -87,19 +87,3 @@ class BlenderJob(LocalJob):
                                        blender_worker.__file__.replace(".pyc", ".py"), "--",  self.oid()]
         return self._create_process(command_args)
 
-
-class BlenderBABJob(BlenderJob):
-
-    def initialize_blender_template(self):
-        import smks_studio.flow.common.dcc_scripts.blender.bab as bab_template
-        import shutil
-
-        blender_exe, blender_dir = self.get_blender()
-
-        template_directory = os.path.join(blender_dir, "scripts", "blender_scripts",
-                                          "bl_app_templates_system", "SMKS_BAB")
-        if os.path.isdir(template_directory):
-            shutil.rmtree(template_directory)
-
-        shutil.copytree(os.path.dirname(bab_template.__file__), template_directory)
-        return "SMKS_BAB"
