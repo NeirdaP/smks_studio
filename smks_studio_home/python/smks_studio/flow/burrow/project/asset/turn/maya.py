@@ -3,7 +3,6 @@ import os.path
 from kabaret import flow
 from smks_kabaret.flow import SmksRelative
 from smks_kabaret.utils import copy_child
-from smks_studio.flow.burrow.products.maya.render import RibProduct
 from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.dispatcher.submit import DispatcherSettingsGroup, FileFormatValue, \

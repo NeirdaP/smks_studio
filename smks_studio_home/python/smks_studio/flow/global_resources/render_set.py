@@ -5,7 +5,6 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksMap, GenericRemoveFromMapAction
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, AddToSelectionSetAction
-from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.maya import MayaScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.utils.python.string import titlelized
@@ -115,16 +114,7 @@ class RenderSet(flow.Object):
             super(RenderSet, self).compute_child_value(child_value)
 
 
-class BlenderRenderSet(BlenderScene, RenderSet):
-    pass
-
-
-class BlenderRenderSetMap(RenderSetMap):
-    SET_TYPE = BlenderRenderSet
-    ICON = "blender"
-
-
-class AddtoScaleSet(AddToSelectionSetAction):
+class AddToScaleSet(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
         return SCALE_SELECTION_SET
@@ -132,7 +122,7 @@ class AddtoScaleSet(AddToSelectionSetAction):
 
 class MayaRenderContext(MayaContext):
     _render_set = flow.Parent()
-    flag_scale_controller = flow.Child(AddtoScaleSet)
+    flag_scale_controller = flow.Child(AddToScaleSet)
 
     def on_maya_load(self):
         super(MayaRenderContext, self).on_maya_load()

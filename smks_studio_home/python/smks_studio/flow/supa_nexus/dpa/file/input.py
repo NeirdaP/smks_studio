@@ -64,7 +64,6 @@ class BaseInput(SmksObject):
         ".tiff": "image",
         ".psd": "photoshop",
         ".abc": "alembic",
-        ".blend": "blender"
     })
 
     INGEST_PRIORITY = 150

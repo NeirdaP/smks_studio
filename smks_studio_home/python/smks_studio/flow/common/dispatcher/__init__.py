@@ -261,84 +261,6 @@ class Dispatcher(SmksObject):
         """
         raise NotImplementedError()
 
-    def submit_blender_render_job(
-            self, dept,
-            scene_object, render_folders, render_basename, version, engine, cam_name,
-            frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
-            environment, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_prefix='', job_name_suffix='',
-            job_start_callback_oid="", job_end_callback_oid=""
-    ):
-        """
-        Submit Blender rendering job
-        :param dept:
-        :param scene_object:
-        :param render_folders:
-        :param render_basename:
-        :param version:
-        :param engine:
-        :param cam_name:
-        :param frames:
-        :param fps:
-        :param image_width:
-        :param image_height:
-        :param format:
-        :param use_scene_settings:
-        :param settings_override:
-        :param environment:
-        :param layers:
-        :param pools:
-        :param priority:
-        :param packet_size:
-        :param paused:
-        :param job_folder_path:
-        :param job_name_prefix:
-        :param job_name_suffix:
-        :param job_end_callback_oid:
-        :param job_start_callback_oid:
-        :return: list of jobs ids
-        """
-        raise NotImplementedError()
-
-    def submit_renderman_render_job(
-            self, dept,
-            scene_object, render_folders, render_basename, version, engine, cam_name,
-            frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
-            environment, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_prefix='', job_name_suffix='',
-            job_start_callback_oid="", job_end_callback_oid=""
-    ):
-        """
-        Submit Renderman standalone rendering job
-        :param dept:
-        :param scene_object:
-        :param render_folders:
-        :param render_basename:
-        :param version:
-        :param engine:
-        :param cam_name:
-        :param frames:
-        :param fps:
-        :param image_width:
-        :param image_height:
-        :param format:
-        :param use_scene_settings:
-        :param settings_override:
-        :param environment:
-        :param layers:
-        :param pools:
-        :param priority:
-        :param packet_size:
-        :param paused:
-        :param job_folder_path:
-        :param job_name_prefix:
-        :param job_name_suffix:
-        :param job_end_callback_oid:
-        :param job_start_callback_oid:
-        :return: list of jobs ids
-        """
-        raise NotImplementedError()
-
     def submit_maya_render_job(
         self, renderer, dept, scene_object, render_folders, render_basename,
         version, cam_name, layers, frames, frame_rate, image_width, image_height,
@@ -348,7 +270,7 @@ class Dispatcher(SmksObject):
     ):
         """
         Submit Maya generic rendering job
-        :param renderer: renderer name: "Arnold", "Renderman", "YoloRender", ...
+        :param renderer: renderer name: "Arnold", "YoloRender", ...
         :param dept:
         :param scene_object:
         :param render_folders:

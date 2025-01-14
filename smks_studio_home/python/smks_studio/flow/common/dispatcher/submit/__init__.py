@@ -912,7 +912,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         It must use settings_dict content which is provided by
         DispatcherSettingsGroup.as_dict (settings group returned by get_settings())
         Also, implemented dispatchers should have a submit method corresponding to
-        the job type, e.g. `dispatcher.submit_blender_render_job(...)`
+        the job type, e.g. `dispatcher.submit_maya_render_job(...)`
 
         :param smks_studio.flow.common.dispatcher.Dispatcher dispatcher: configured dispatcher
         :param project_name:

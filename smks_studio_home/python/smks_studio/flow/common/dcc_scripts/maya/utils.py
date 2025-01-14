@@ -245,18 +245,18 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
     :param list objects: Imported objects on which the scale will be apply
     :param str ext: Extension of the import (can be .abc, .fbx)
-    :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
+    :param str export_origin: Origin of the export (can be "Maya", "Houdini"
     :param scale_info: Scale that has already been applied
     :return: Tuple of the scale and the list of objects
     :rtype: (float,list)
     """
     if ext == ".abc":
-        if export_origin == ("Blender", "Houdini"):
+        if export_origin == "Houdini":
             scale = 10.0 * (1.0 / scale_info)
         else:
             scale = 1.0 / scale_info
     elif ext == ".fbx":
-        if export_origin == ("Blender", "Houdini"):
+        if export_origin == "Houdini":
             scale = 0.1 * (1.0 / scale_info)
         else:
             scale = 1.0 / scale_info

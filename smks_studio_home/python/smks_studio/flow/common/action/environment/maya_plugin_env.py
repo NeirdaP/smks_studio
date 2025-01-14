@@ -557,126 +557,6 @@ class BifrostEnvironment(PluginEnvironment):
         self.custom_plugins_path.set(other_env.custom_plugins_path.get())
 
 
-class RenderManEnvironment(PluginEnvironment):
-    """
-    Plugin to load Pixar render engine RenderMan
-
-    RenderMan should be installed into two folders, one including core files
-    "RenderManProServer" and another including maya plugin files "RenderManForMaya"
-    It configure env variables to make the plugin available into Maya and make
-    RenderMan renderer work
-    """
-
-    renderman_version = CustomizableParam('24.4')  # type: CustomizableValue
-    license_path = CustomizableParam(r"")
-
-    def get_renderman_dir(self, maya_version):
-        from smks_studio.utils.file import find_program_folder
-        sub_folder = "Pixar/RenderManProServer-{}".format(self.renderman_version.get())
-        return find_program_folder(sub_folder)
-
-    def get_renderman_for_maya_dir(self, maya_version):
-        from smks_studio.utils.file import find_program_folder
-        sub_folder = "Pixar/RenderManForMaya-{}".format(self.renderman_version.get())
-        return find_program_folder(sub_folder)
-
-    def _check_override(self):
-        try:
-            import maya.utils
-            if self.renderman_version.has_been_overridden():
-                logger = logging.getLogger('kabaret.smks_studio.maya')
-                logger.warning("/!\\ You overrode Renderman Environment/!\\ ")
-
-                maya.utils.executeDeferred(
-                    "import maya.cmds as cmds\n"
-                    "cmds.confirmDialog(title='Confirm', icon='warning',"
-                    "message='/!\\\\ You overrode RenderMan Environment/!\\\\')"
-                )
-        except ImportError:
-            pass
-
-    def _configure_python_libs(self, render_man_dir):
-        logger = logging.getLogger('kabaret.smks_studio.maya')
-
-        rman_python_dir = "lib/{}/Lib/site-packages"
-        if sys.version[0] == "3":
-            if sys.version[2] == "7":
-                rman_python_dir = rman_python_dir.format("Python3.7")
-            else:
-                rman_python_dir = rman_python_dir.format("Python3.9")
-        else:
-            rman_python_dir = rman_python_dir.format("Python2.7")
-        rman_python_dir = os.path.join(render_man_dir, rman_python_dir)
-
-        if not os.path.exists(rman_python_dir):
-            logger.debug("/!\\ The path %r does not exist /!\\ " % rman_python_dir)
-
-        site.addsitedir(rman_python_dir)
-
-    @classmethod
-    def _check_path(cls, root_folder, rman_filename):
-        """
-        Check a RenderMan path, return empty string if not exists and the
-        path otherwise
-        """
-        path = os.path.join(root_folder, rman_filename)
-        if not os.path.exists(path):
-            logging.getLogger('kabaret.smks_studio.maya').debug(
-                "/!\\ The path %r does not exist /!\\ " % path
-            )
-            return ''
-        return str(path)
-
-    def _install_plugin(self, maya_version):
-        self._check_override()
-
-        render_man_dir = self.get_renderman_dir(maya_version)
-        render_man_maya_dir = self.get_renderman_for_maya_dir(maya_version)
-
-        os.environ["RMANTREE"] = self._check_path(render_man_dir, "")
-        os.environ["RFMTREE"] = self._check_path(render_man_maya_dir, "")
-
-        self._configure_python_libs(render_man_dir)
-
-        self.add_environment_path(
-            "PATH",
-            self._check_path(render_man_dir, "bin") + ';'
-            + self._check_path(render_man_dir, "lib") + ';'
-            + self._check_path(render_man_maya_dir, "lib/{}".format(maya_version))
-        )
-        self.add_environment_path("MAYA_PLUG_IN_PATH", self._check_path(render_man_maya_dir, "plug-ins"))
-        self.add_environment_path("MAYA_SCRIPT_PATH", self._check_path(render_man_maya_dir, "scripts"))
-        self.add_environment_path("XBMLANGPATH", self._check_path(render_man_maya_dir, "icons"))
-        self.add_environment_path("PYTHONPATH", self._check_path(render_man_maya_dir, "scripts"))
-        self.add_environment_path("MAYA_MODULE_PATH", self._check_path(render_man_maya_dir, "modules"))
-        self.add_environment_path("PIXAR_LICENSE_FILE", self.license_path.get())
-
-        sys.path.append(self._check_path(render_man_maya_dir, "scripts"))
-
-    def _load_plugin(self, maya_version):
-        self.load_plugin("RenderMan_for_Maya")
-
-    def status(self, editor_version):
-        rman_version = self.renderman_version.get()
-        rman_dir = self.get_renderman_dir(editor_version)
-        maya_dir = self.get_renderman_for_maya_dir(editor_version)
-
-        if not rman_dir or not os.path.exists(rman_dir):
-            return False, "Cannot find {}".format(rman_dir)
-        if not maya_dir or not os.path.exists(maya_dir):
-            return False, "Cannot find {}".format(maya_dir)
-
-        lib_file = os.path.join(maya_dir, "lib", str(editor_version), "rfm.mll")
-        if not os.path.isfile(lib_file):
-            return False, "Cannot find {}".format(lib_file)
-
-        return True, "Ready (Directory: {})".format(maya_dir)
-
-    def copy(self, other_env):
-        super(RenderManEnvironment, self).copy(other_env)
-        self.renderman_version.set(other_env.renderman_version.get())
-
-
 class BCSEnvironment(PluginEnvironment):
     bcs_root = flow.Param('M:/fabLibrary/TD/Maya/PLUGINS/DPK_BCS')
     bcs_version = CustomizableParam('1.3.3')
@@ -821,7 +701,6 @@ class PluginChoices(flow.values.ChoiceValue):
         "Arnold": ArnoldEnvironment,
         "MGear": MGearEnvironment,
         "Bifrost": BifrostEnvironment,
-        "RenderMan": RenderManEnvironment,
         "BCS": BCSEnvironment,
         "SOuP": SOuPEnvironment,
         "Stickerface": StickerFaceEnvironment,
