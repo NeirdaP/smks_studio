@@ -6,9 +6,6 @@ import os
 from . import utils
 from .utils import cmds
 
-VRAY_SELECTION_SET_PREFIX = "vray_sel_"
-
-
 def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=None):
     messager = messager or utils.print_message
 
