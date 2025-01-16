@@ -47,25 +47,6 @@ class GenerateMultiResolutions(SmksAction):
         time.sleep(3)
 
 
-class PublishTextureWorkAction(PublishWorkAction):
-    versionable_texture = flow.Parent()  # type: TexturesFolder
-
-    optimize_validate_images = flow.BoolParam(False).ui(tooltip="This option will optimize images during the "
-                                                                "validation\n"
-                                                                "of the folder. It will replace solid color image "
-                                                                "by an\n image with 1 pixels of the color and remove "
-                                                                "useless \n channels for grayscaled images.")
-
-
-class ValidateTextureLastVersionAction(ValidateLastVersionAction):
-    _versionable_texture = flow.Parent()  # type: TexturesFolder
-    optimize_validate_images = SmksRelative()
-
-    def get_child_relative_oid(self, relation):
-        if relation is ValidateTextureLastVersionAction.optimize_validate_images:
-            return self._versionable_texture.publish.optimize_validate_images.oid()
-
-
 class TexturesFolder(ReviewableFolder):
     """
     This ReviewableFolder duplicates textures when publishing to get a Work version which keeps
@@ -78,15 +59,6 @@ class TexturesFolder(ReviewableFolder):
     MIDDLE_HIGH_DIR = "3072"
     HIGH_DIR = "4096"
 
-    is_validated_images_optimized = flow.BoolParam(False).ui(editable=False)
-    optimize_validate_images = SmksRelative().ui(hidden=True)
-    publish = flow.Child(PublishTextureWorkAction).ui(hidden=True)  # type: PublishTextureWorkAction
-    validate_last_version = flow.Child(ValidateTextureLastVersionAction)
-
-    def get_child_relative_oid(self, relation):
-        if relation is TexturesFolder.optimize_validate_images:
-            return self.publish.optimize_validate_images.oid()
-
     def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
         """
         Create new version and copy previous textures in the new version
@@ -95,29 +67,18 @@ class TexturesFolder(ReviewableFolder):
 
         vs_system = self.root().project().versioning_system()
         logger = logging.getLogger("kabaret.smks_studio.dev")
-        old_work_version = ''
 
-        # if inherit_previous_version is True, super().create_new_version will already copy previous valid textures,
-        # skip copy if this parameters is set to True
+        version = self.compute_new_version()
+        vs_system.publish(self, message or "New Version", also_validate, version)
+
         if inherit_previous_version:
-            old_work_version = vs_system.get_path(self, version="WORK", in_repo=True)
-            old_work_version = old_work_version if os.path.isdir(old_work_version) else ""
-
-        # make a new work
-        super(TexturesFolder, self).create_new_version(version, also_validate,
-                                                       in_repo, inherit_previous_version, message)
-        # publish it, is it necessary ?
-        vs_system.publish(self, message or "New Version", also_validate)
-
-        # otherwise force copy to keep textures
-        if old_work_version:
-            new_work_path = vs_system.get_path(self, version="WORK", in_repo=True)
-
-            # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
-            copy_folder(old_work_version, new_work_path,
+            # otherwise force copy to keep textures
+            old_version_folder = vs_system.get_path(self, version=version, in_repo=True)
+            copy_folder(old_version_folder, self.path(),
                         logger=logging.getLogger("kabaret.smks_studio.files").info,
                         if_exists_behavior=REPLACE_IF_EXISTS)
-            logger.debug('Copied folder : {} to {}'.format(old_work_version, new_work_path))
+
+            logger.debug('Copied folder : {} to {}'.format(old_version_folder, self.path()))
 
     def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
         """
@@ -153,65 +114,8 @@ class TexturesFolder(ReviewableFolder):
             return self.trigger_on_validate()
         return dict()
 
-    def generate_multi_resolutions(self, asynchronous=False, optimize_images=False):
-        """
-        Generates multi resolutions by using all TextureFolders resolution.
-        :param asynchronous: If True then runs the function as a thread
-        """
-        from smks_studio.utils.image import resize_images_from_folder
-
-        if asynchronous:
-            threading.Thread(target=self.generate_multi_resolutions, args=[False, optimize_images]).start()
-            return
-
-        if optimize_images:
-            self.optimize_images()
-
-        logger = logging.getLogger("kabaret.smks_studio.image")
-        src_path = self.get_version_path("VALID")
-        if not src_path or not os.path.isdir(src_path):
-            logger.warning("There are no source path for generate resolutions")
-            return
-
-        sources_path = os.path.join(self.get_version_path("WORK"), self.HIGH_DIR)  # Todo: Change it later
-
-        resize_images_from_folder(sources_path,
-                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
-                                  new_resolution=int(self.MIDDLE_LOW_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 25)))
-        resize_images_from_folder(sources_path,
-                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_HIGH_DIR),
-                                  new_resolution=int(self.MIDDLE_HIGH_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 25)))
-        resize_images_from_folder(sources_path,
-                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_DIR),
-                                  new_resolution=int(self.MIDDLE_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 25)))
-        resize_images_from_folder(sources_path,
-                                  destination_folder_path=os.path.join(src_path, self.LOW_DIR),
-                                  new_resolution=int(self.LOW_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 25)))
-        logger.info("Multi resolution textures created\nprogress:100")
-
-    def ensure_hi_resolution_folder(self):
-        """
-        Ensure the folder HIGH DIR (the original one) have all the image, if not, it will move
-        all images of the source root into it
-        """
-        import shutil
-        from smks_studio.utils.file import is_image
-
-        src_path = self.get_version_path("VALID")
-        sources_path = os.path.join(src_path, TexturesFolder.HIGH_DIR)
-        if not os.path.exists(sources_path):
-            os.makedirs(sources_path)
-            for image in os.listdir(src_path):
-                if is_image(image):
-                    shutil.move(os.path.join(src_path, image), os.path.join(sources_path, image))
+    def validate_folder(self):
+        self.create_new_version(self.compute_new_version(), also_validate=True, inherit_previous_version=True)
 
     @staticmethod
     def is_image_solid_color(image_path):
@@ -343,10 +247,8 @@ class TexturesFolder(ReviewableFolder):
 
 class TexturesFolderProduct(FolderProduct):
     TYPENAME = 'Textures'
-
-    generate_action = flow.Child(flow.Action).ui(hidden=True)
-    generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")
     files_list = flow.HashParam().ui(hidden=True)
+    open = flow.Param().ui(hidden=True)
 
     def _injection_provider(self, slot_name, default_type):
         """
@@ -356,71 +258,17 @@ class TexturesFolderProduct(FolderProduct):
             return TexturesFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
-    def get_direct_read_path(
-            self, revision_path=False, in_repo=False, ensure_version=False,
-            folder=TexturesFolder.HIGH_DIR, version=""
-    ):
-        """
-        return path to use when using the product for reading (usage only and no writing).
-        It returns the "VALID" version
-
-        it asks an additional parameter to get a specific folder within the product,
-        especially used to get a specific resolution of the textures
-
-        :param revision_path: return the actual physical path rather than a named alias
-        :param in_repo: this parameter is actually relevant only for Reversion system which
-        has a mirrored folder which is connected to the actual repo (it is faster to read from the
-        actual repo)
-        :param ensure_version: In current supa systems, read version is named "VALID", if ensure_version
-        is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
-        returns the last available version
-
-        :rtype: str
-        """
-        if not folder:
-            return super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo, version=version)
-        return os.path.join(
-            super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo, version=version), folder
-        )
-
-    def get_direct_write_path(self, folder=TexturesFolder.HIGH_DIR):
-        if not folder:
-            return self.file.get_direct_write_path()
-        return os.path.join(self.file.get_direct_write_path(), folder)
-
-    def add_texture(self, texture_basename, quality_dir=TexturesFolder.HIGH_DIR):
-        originals_dir = os.path.join(self.file.path(), quality_dir)
-        if not os.path.isdir(originals_dir):
-            os.makedirs(originals_dir)
-
-        texture_path = os.path.join(originals_dir, texture_basename)
-        if not os.path.exists(texture_path):
-            with open(texture_path, 'w'):
-                pass
-        return texture_path
-
     def update_from_source(self, source, wait_timeout=0):
         return
+
+    def generate(self, force=False, **kwargs):
+        self.file.add_to_versioning()
 
     def on_validate(self, file):
         super(TexturesFolderProduct, self).on_validate(file)
 
-        # Fix old texture folder name "hi" Todo: Remove this temporary stuff
-        if "hi" in os.listdir(file.working_path()):
-            old_folder_name = os.path.join(file.working_path(), "hi")
-            new_folder_name = os.path.join(file.working_path(), "4096")
-            os.rename(old_folder_name, new_folder_name)
-        if "hi" in os.listdir(file.get_direct_read_path()):
-            old_folder_name = os.path.join(file.get_direct_read_path(), "hi")
-            new_folder_name = os.path.join(file.get_direct_read_path(), "4096")
-            if os.path.exists(new_folder_name):
-                os.rmdir(new_folder_name)
-            os.rename(old_folder_name, new_folder_name)
-
         if os.path.isdir(self.folder.get_direct_read_path()):
-            file.ensure_hi_resolution_folder()
-            file.generate_multi_resolutions(asynchronous=True, optimize_images=file.optimize_validate_images.get())
-            file.is_validated_images_optimized.set(file.optimize_validate_images.get())
+            file.validate_folder()
 
 
 class AnimChoiceOption(flow.values.ChoiceValue):
@@ -510,7 +358,7 @@ class SendToProdTracker(ProdTrackerAction):
     def get_duration(self):
         task = self._product.get_task()
         try:
-            return task.get_montage().nb_frames.get()
+            return int(task.get_montage().nb_frames.get())
         except (AttributeError, NotImplementedError) as e:
             self.logger.debug(str(e))
             return None
@@ -538,7 +386,7 @@ class SendToProdTracker(ProdTrackerAction):
         """
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
-        fps = project.get_settings().image.frame_rate.get()
+        fps = self.get_frame_rate()
         duration = self.get_duration()
         movie_path = self.create_preview_movie(
             preset, fps, supa_burnin=True, render_version=render_version, duration=duration
@@ -552,6 +400,9 @@ class SendToProdTracker(ProdTrackerAction):
 
         prod_tracker.add_preview(prod_tracker_task_id, movie_path,
                                  task_status=task_status, comment=comment)
+
+    def get_frame_rate(self):
+        return int(self.root().project().get_settings().image.frame_rate.get())
 
     @classmethod
     def generate_supa_burnin_command(
@@ -710,7 +561,7 @@ class SendToProdTracker(ProdTrackerAction):
             )
             parameters["supa_burnin"] = burnin
             resolution = parameters["resolution"]
-            parameters["resolution"] = (resolution[0]+extra_w, resolution[1]+extra_h)
+            parameters["resolution"] = (int(resolution[0])+int(extra_w), int(resolution[1])+int(extra_h))
 
         parameters["duration"] = duration
         parameters["input_color"] = input_color

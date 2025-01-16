@@ -4,8 +4,10 @@ import glob
 import os
 import shutil
 import logging
+import re
 
 import kabaret.flow as flow
+from smks_studio.utils.file import get_image_sequences_from_dir
 
 # smks_studio.flow.neopipe imports
 from smks_studio.flow.common.action.edit_action import EditAction, ExploreEditAction, \
@@ -330,12 +332,12 @@ class VersionChoice(flow.values.ChoiceValue):
         return v
 
 
-class PDPlayerVersions(PDPlayer):
+class RVPlayerVersions(RVPlayer):
     '''
     NB: This will only work with png images :/
     '''
 
-    EDITOR_NAME = 'PDPlayer Versions'
+    EDITOR_NAME = 'RVPlayer Versions'
 
     version = flow.Param('', VersionChoice)
 
@@ -359,6 +361,29 @@ class PDPlayerVersions(PDPlayer):
         if self.version.get_default_value() and self.version.get():
             return folder.get_version_path(version=self.version.get(), in_repo=True)
         return ''
+
+    def _get_command_args(self, button):
+        '''
+        Override command args to get image sequences in 
+        '''
+        filename = os.path.normpath(self._get_edited_path(button))
+        if os.path.isdir(filename):
+            filenames = [re.sub("\.([0-9]+)\.", ".#.", frame) for frame in get_image_sequences_from_dir(filename)]
+        else:
+            filenames = [filename]
+
+        executable = self._get_executable(button)
+        if not executable:
+            raise RuntimeError("Cannot find executable for %s" % self.name())        
+        if not os.path.exists(filename):
+            raise RuntimeError("The file/folder %r does not exist!"
+                               % filename)
+        if not filenames:
+            raise RuntimeError("Could not find any image sequences in the following folder: %r. \
+                               Check output products" % filename)
+        command_args = [executable]
+        command_args.extend(filenames)
+        return command_args
 
 
 class MrViewer(EditAction):

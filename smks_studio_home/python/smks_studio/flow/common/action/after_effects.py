@@ -9,7 +9,6 @@ import logging
 
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
 
@@ -27,7 +26,7 @@ class AfterEffectsEnv(object):
         return self._env
     
     def setup(self):
-        logging.getLogger('kabaret.smks_studio.organ').debug('Setting Up %s Environment...' % self.__class__.__name__)
+        logging.getLogger('kabaret.smks_studio').debug('Setting Up %s Environment...' % self.__class__.__name__)
 
 
 class AfterEffectsEdit(EditAction):

@@ -5,7 +5,6 @@ from collections import namedtuple
 
 
 def get_process_hwnds(pid=None):
-    # https://github.com/techartorg/bqt/blob/e23b0dd83a56d3b693a5fdfaa225d8470b8bb820/bqt/blender_applications/win32_blender_application.py#L22
     # https://stackoverflow.com/questions/37501191/how-to-get-windows-window-names-with-ctypes-in-python
     user32 = ctypes.WinDLL('user32', use_last_error=True)
 

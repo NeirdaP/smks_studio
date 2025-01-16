@@ -27,7 +27,7 @@ class CustomPluginEnvironment(PluginEnvironment):
     def get_path(self, filename):
         path = os.path.join(self._plugin_root, filename)
         if not os.path.exists(path):
-            logger = logging.getLogger('kabaret.organ.maya')
+            logger = logging.getLogger('kabaret.studio.maya')
             logger.debug("/!\\ The path %r does not exist /!\\ " % path)
             return ''
         return path.replace('\\', '/')
@@ -58,7 +58,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         sys.path.append(self.get_path("scripts"))
 
         for path in self._get_mll_paths(maya_version):
-            logging.getLogger('kabaret.organ.maya').info("Plugin found: %r" % path)
+            logging.getLogger('kabaret.smks_studio.maya').info("Plugin found: %r" % path)
             self.add_environment_path("MAYA_MODULE_PATH", os.path.dirname(path))
             self.add_environment_path("MAYA_PLUG_IN_PATH", os.path.dirname(path))
 
@@ -72,7 +72,7 @@ class CustomPluginEnvironment(PluginEnvironment):
 
             userSetup = os.path.join(plugin_root, 'scripts/userSetup.py')
             if userSetup and os.path.isfile(userSetup):
-                logging.getLogger('kabaret.organ.maya').debug("Execute %r" % userSetup)
+                logging.getLogger('kabaret.smks_studio.maya').debug("Execute %r" % userSetup)
 
                 try:
                     exec(open(userSetup).read(), locals(), globals())
@@ -118,7 +118,7 @@ class VrayEnvironment(PluginEnvironment):
         import maya.utils
 
         if self.vray_version.has_been_overridden():
-            logging.getLogger('kabaret.organ.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
+            logging.getLogger('kabaret.smks_studio.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
 
             maya.utils.executeDeferred(
                 "import maya.cmds as cmds\n"
@@ -135,7 +135,7 @@ class VrayEnvironment(PluginEnvironment):
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return str(path)
 
@@ -310,6 +310,102 @@ class MayaUSDEnvironment(PluginEnvironment):
         return True, "Ready (Directory: {})".format(maya_usd_version_path)
 
 
+class MGearEnvironment(PluginEnvironment):
+    mgear_root = flow.Param(r"C:\software\mgear")
+    mgear_version = flow.Param("4.2.2")
+
+    def _install_plugin(self, maya_version):
+        self.add_environment_path("PYTHONPATH", self.get_scripts_path())
+        self.add_environment_path("MAYA_PLUG_IN_PATH", self.get_plugins_path(maya_version))
+        self.add_environment_path("XBMLANGPATH", self.get_icons_path())
+        self.add_environment_path("MAYA_SCRIPT_PATH", self.get_scripts_path())
+        self.add_environment_path("MGEAR_MODULE_PATH", self.get_plugin_root_path())
+        self.add_environment_path("MAYA_MODULE_PATH", self.get_plugin_root_path())
+
+    def get_plugin_root_path(self):
+        return "{}/{}/{}".format(self.mgear_root.get(), self.mgear_version.get(), "release")
+
+    def get_plugins_path(self, maya_version):
+        return "{}/platforms/{}/windows/x64/plug-ins".format(self.get_plugin_root_path(), maya_version)
+
+    def get_icons_path(self):
+        return "{}/icons".format(self.get_plugin_root_path())
+
+    def get_scripts_path(self):
+        return "{}/scripts".format(self.get_plugin_root_path())
+
+    def _load_plugin(self, maya_version):
+        self.load_plugin("mgear_solvers")
+        self.load_plugin("weightDriver")
+        self.execute_plugin_user_setup()
+
+    def execute_plugin_user_setup(self):
+        import maya
+        user_setup_file = self.get_user_setup_path()
+        with open(user_setup_file, 'r') as file:
+            maya.utils.executeDeferred(file.read())
+
+    def get_user_setup_path(self):
+        return "{}/userSetup.py".format(self.get_scripts_path())
+
+
+class BiomesPlugin(PluginEnvironment):
+    _plugins = flow.Parent()
+    biomes_root = flow.Param(r"C:\software\biomes")
+    biomes_version = flow.Param("1.0.0")
+
+    def _install_plugin(self, maya_version):
+        self.add_environment_path("PYTHONPATH", self.get_scripts_path())
+        self.add_environment_path("MAYA_PLUG_IN_PATH", self.get_plugins_path(maya_version))
+        self.add_environment_path("XBMLANGPATH", self.get_icons_path())
+        self.add_environment_path("MAYA_SCRIPT_PATH", self.get_scripts_path())
+        self.add_environment_path("MAYA_MODULE_PATH", self.get_plugin_root_path())
+        self.add_environment_path("BIFROST_LIB_CONFIG_FILES", self.get_lib_config_path())
+
+    def get_lib_config_path(self):
+        biomes_bifrost_version = self.get_biomes_bifrost_version_from_kabaret_bifrost_version()
+        return "{}/biomes/files/bifrost/{}/plugin_config.json".format(
+            self.get_plugin_root_path(),
+            biomes_bifrost_version
+        )
+
+    def get_biomes_bifrost_version_from_kabaret_bifrost_version(self):
+        kabaret_bifrost_version = None
+        biomes_bifrost_version = "2.3.1"
+        kabaret_plugins = self._plugins.mapped_items()
+        for plugin in kabaret_plugins:
+            if isinstance(plugin, BifrostEnvironment):
+                kabaret_bifrost_version = plugin.bifrost_version.get()
+        if kabaret_bifrost_version:
+            if int(kabaret_bifrost_version.replace(".", "")) > int(biomes_bifrost_version.replace(".", "")):
+                biomes_bifrost_version = "2.7.1"
+        return biomes_bifrost_version
+
+    def _load_plugin(self, maya_version):
+        self.load_plugin("biomes")
+
+    def execute_plugin_user_setup(self):
+        import maya
+        user_setup_file = self.get_user_setup_path()
+        with open(user_setup_file, 'r') as file:
+            maya.utils.executeDeferred(file.read())
+
+    def get_plugin_root_path(self):
+        return "{}/{}".format(self.biomes_root.get(), self.biomes_version.get())
+
+    def get_scripts_path(self):
+        return self.get_plugin_root_path()
+
+    def get_plugins_path(self, maya_version):
+        return "{}/biomes/plugins/maya/plug-ins".format(self.get_plugin_root_path())
+
+    def get_icons_path(self):
+        return "{}/biomes/plugins/maya/icons".format(self.get_plugin_root_path())
+
+    def get_user_setup_path(self):
+        return "{}/plugins/maya/scripts/userSetup.py".format(self.get_scripts_path())
+
+
 class ArnoldEnvironment(PluginEnvironment):
     arnold_root = flow.Param(r'C:\software\Autodesk')  # type: flow.values.Value
     local_arnold_root = flow.Param(r'C:\software\Autodesk')  # type: flow.values.Value
@@ -355,7 +451,7 @@ class ArnoldEnvironment(PluginEnvironment):
         def get_arnold_path(arnold_filename):
             path = os.path.join(arnold_dir, arnold_filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return str(path)
 
@@ -366,16 +462,16 @@ class ArnoldEnvironment(PluginEnvironment):
             if 'arnold' in value.lower():
                 if ';' in value:
                     new_value = []
-                    for v in value.split(';'):
-                        if 'arnold' in v.lower() and os.path.isdir(v):
-                            arnold_path = v
+                    for path in value.split(';'):
+                        if 'arnold' in path.lower() and "bifrost" not in path.lower() and os.path.isdir(path):
+                            arnold_path = path
                         else:
-                            new_value.append(v)
+                            new_value.append(path)
                     os.environ[key] = ';'.join(new_value)
                 else:
                     del os.environ[key]
 
-        sys.path = [p for p in sys.path if 'arnold' not in p.lower()]
+        sys.path = [p for p in sys.path if 'arnold' not in p.lower() and "bifrost" not in p.lower()]
 
         if arnold_path:
             self.old_path.set(arnold_path + ".old")
@@ -392,9 +488,10 @@ class ArnoldEnvironment(PluginEnvironment):
         self.add_environment_path("MAYA_PXR_PLUGINPATH_NAME", get_arnold_path("usd"))
         self.add_environment_path("MAYA_PRESET_PATH", get_arnold_path("preset"))
         self.add_environment_path("MAYA_PLUG_IN_RESOURCE_PATH", get_arnold_path("resources"))
+        self.add_environment_path("ARNOLD_PLUGIN_PATH", get_arnold_path("shaders"))
+        self.add_environment_path("ARNOLD_PLUGIN_PATH", get_arnold_path("procedurals"))
 
         os.environ["MAYA_CUSTOM_TEMPLATE_PATH"] = get_arnold_path("scripts/mtoa/ui/templates")
-        os.environ["ARNOLD_PLUGIN_PATH"] = get_arnold_path("shaders") + ';' + get_arnold_path("procedurals")
         os.environ["MTOA_PATH"] = get_arnold_path("")
 
         sys.path.append(get_arnold_path("scripts"))
@@ -470,7 +567,8 @@ class BifrostEnvironment(PluginEnvironment):
                 if ";" in value:
                     new_value = []
                     for v in value.split(";"):
-                        if "bifrost" not in v.lower():
+                        # Keep non bifrost related paths, and also keep any biomes path
+                        if "bifrost" not in v.lower() or "biomes" in v.lower():
                             new_value.append(v)
                     os.environ[key] = ";".join(new_value)
                 else:
@@ -679,7 +777,7 @@ class VrayNextEnvironment(VrayEnvironment):
         import maya.utils
 
         if self.vray_version.has_been_overridden():
-            logging.getLogger('kabaret.organ.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
+            logging.getLogger('kabaret.smks_studio.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
 
             maya.utils.executeDeferred(
                 "import maya.cmds as cmds\n"
@@ -692,7 +790,7 @@ class VrayNextEnvironment(VrayEnvironment):
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.skms_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -755,7 +853,7 @@ class BCSEnvironment(PluginEnvironment):
         def get_bcs_path(filename):
             path = os.path.join(bcs_root, filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -995,6 +1093,7 @@ class PluginChoices(flow.values.ChoiceValue):
     CHOICES = {
         "Vray": VrayEnvironment,
         "Arnold": ArnoldEnvironment,
+        "MGear": MGearEnvironment,
         "Bifrost": BifrostEnvironment,
         'Vray Next': VrayNextEnvironment,
         "RenderMan": RenderManEnvironment,
@@ -1004,6 +1103,7 @@ class PluginChoices(flow.values.ChoiceValue):
         "SOuP": SOuPEnvironment,
         "Stickerface": StickerFaceEnvironment,
         "MayaUSD": MayaUSDEnvironment,
+        "Biomes": BiomesPlugin,
         "Custom": CustomPluginEnvironment
     }
 

@@ -126,7 +126,6 @@ class JobManagerWindow(QtWidgets.QDialog):
         size = QtCore.QSize(0, 0)
 
         self.setMinimumSize(200, 100)
-        self.setMaximumSize(desktop_geometry.width()/2, desktop_geometry.height()/2)
         margins = self.main_layout.contentsMargins()
 
         for key, layout in self.sections.items():

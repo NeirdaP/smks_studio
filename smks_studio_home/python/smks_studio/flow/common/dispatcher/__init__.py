@@ -201,55 +201,15 @@ class Dispatcher(SmksObject):
         )
         return destination_folder, actual_version
 
-    def submit_vray_job(
-            self,
-            template_id, dept, project_tools_path,
-            scene_object, render_folders, version, maya_project_path,
-            render_eids, cam_names, vrak_render_layer,
-            first, last, step, image_extension, image_width, image_height, environment,
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
-    ):
-        """
-        Submit Maya Vray Rendering job
-        :param template_id:
-        :param dept:
-        :param project_tools_path:
-        :param scene_object:
-        :param vrak_object:
-        :param render_folders:
-        :param version:
-        :param maya_project_path:
-        :param render_eids:
-        :param cam_names:
-        :param vrak_render_layer:
-        :param first:
-        :param last:
-        :param step:
-        :param image_extension:
-        :param image_width:
-        :param image_height:
-        :param environment:
-        :param pools:
-        :param priority:
-        :param packet_size:
-        :param paused:
-        :param inherit_previous_render:
-        :param job_start_callback_oid:
-        :param job_end_callback_oid:
-        :return: list of jobs ids
-        """
-        raise NotImplementedError()
-
     def submit_nuke_job(
             self, template_id,
             dept, project_tools_path,
             script_object, render_folders, version, render_node_names,
             first, last, step, image_extension,
-            environment, width, height, color_space="",
+            environment, width, height, override_job_error_limit, job_error_limit, color_space="",
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
             job_folder_path=None, job_name_prefix="", job_name_suffix="",
-            job_start_callback_oid="", job_end_callback_oid=""
+            job_start_callback_oid="", job_end_callback_oid="",
     ):
         """
         Submit Nuke job
@@ -278,6 +238,8 @@ class Dispatcher(SmksObject):
         :param job_path_method:
         :param job_end_callback_oid:
         :param job_start_callback_oid:
+        :param override_job_error_limit:
+        :param job_error_limit:
         :return: list of jobs ids
         """
         raise NotImplementedError()
@@ -384,7 +346,7 @@ class Dispatcher(SmksObject):
     def submit_maya_render_job(
         self, renderer, dept, scene_object, render_folders, render_basename,
         version, cam_name, layers, frames, frame_rate, image_width, image_height,
-        file_format, environment, pools, priority, packet_size, paused,
+        file_format, environment, pools, priority, packet_size, paused, override_job_error_limit, job_error_limit,
         job_folder_path=None, job_name_prefix="", job_name_suffix="",
         inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
     ):
@@ -411,6 +373,8 @@ class Dispatcher(SmksObject):
         will be stored
         :param packet_size:
         :param paused:
+        :param override_job_error_limit:
+        :param job_error_limit:
         :param job_name_prefix:
         :param job_name_suffix:
         :param bool inherit_previous_render: if True, the submit must copy previous

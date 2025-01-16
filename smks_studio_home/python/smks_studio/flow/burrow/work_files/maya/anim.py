@@ -8,7 +8,6 @@ from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
-from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaWorkContext, \
@@ -169,56 +168,6 @@ class ImportStoryboardAction(flow.Action):
             maya_utils.tear_off_clean_camera(cam)
 
 
-class ImportPrevizAction(SmksAction):
-    _work = flow.Parent(2)
-    _shot = flow.Parent(6)
-
-    def allow_context(self, context):
-        return self._shot.is_sequence()
-
-    def run(self, button):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from .. import UbiPrevizMayaBaked
-
-        try:
-            previz_task = self._asset.get_task("Previz")
-        except flow.MappedNameError:
-            return
-
-        previz = previz_task.get_product_of_type(UbiPrevizMayaBaked)
-        if previz:
-            existing = cmds.ls("UBI_PREVIZ|Cache")
-            if existing:
-                cmds.delete(existing)
-                for reference in cmds.ls("UBI_CAM_*:*RN"):
-                    utils.remove_reference(reference)
-                try:
-                    cmds.delete("UBI_PREVIZ")
-                except Exception as e:
-                    print(e)
-
-            parent = cmds.ls("UBI_PREVIZ|Cache") or utils.make_transforms("UBI_PREVIZ|Cache")
-            node = bake.import_gpu_cache(previz.get_direct_read_path(), namespace='UbiPreviz')
-            cmds.parent(node, parent)
-            parent = cmds.ls("UBI_PREVIZ|Cameras") or utils.make_transforms("UBI_PREVIZ|Cameras")
-            shot_list = self._asset.get_sequence_shots()
-            for shot in shot_list:
-                if '_Sh' not in shot.name():
-                    continue
-                shot_camera_task = shot.get_task('Camera')
-                for input in shot_camera_task.inputs.mapped_items():
-                    input_path = input.get_direct_read_path()
-                    if not input_path.endswith('.ma') or not "Camera" in input_path:
-                        continue
-
-                    ns = 'UBI_CAM_{0}'.format(shot.name())
-                    cmds.namespace(set=':')
-                    utils.import_file(input_path, namespace=ns,
-                                      parent=parent[0] if isinstance(parent, list) else parent)
-
-
 class SynchronizeCasting(flow.Action):
     ICON = 'update_casting'
 
@@ -351,11 +300,6 @@ class BaseMayaContextTools(MayaWorkContext):
 
     with flow.group("Inputs"):
         actors_manager = flow.Child(ShowActorsManager)
-    # update_cameras = flow.Child(UpdateCamerasAction)
-    # update_sounds = flow.Child(UpdateSoundsAction)
-    # fix_refs_path = flow.Child(FixRefPathsAction)
-    # import_board = flow.Child(ImportStoryboardAction)
-    # import_previz = flow.Child(ImportPrevizAction)
 
     with flow.group("Pipe"):
         edit_shot = flow.Child(ShowMayaEditShotAction)
@@ -368,24 +312,32 @@ class BaseMayaContextTools(MayaWorkContext):
         reload_all_gpu = flow.Child(ReloadAllGPUCacheAction)
 
     def on_maya_load(self):
+        try:
+            self._parent.on_maya_load()
+        except AttributeError as e:
+            pass
+
+        super(BaseMayaContextTools, self).on_maya_load()
+
+
+class BaseMayaAnimWork(MayaWork):
+    _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
+    _maya_context = flow.Child(BaseMayaContextTools)
+
+    def on_maya_load(self):
         """
         Here we make sure the type of actors are correctly set,
         as reference of reference replacement can't be saved by maya,
         so we switch manually to the stored type in inputs on scene startup
         """
-        try:
-            self._parent.on_maya_load()
-        except AttributeError:
-            pass
-
-        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
 
-        super(BaseMayaContextTools, self).on_maya_load()
         set_inputs = [i for i in self.get_task().inputs.mapped_items() if isinstance(i, SetActorInput)]
         actors_manager = AnimAssemblyController(self.get_task(), self.get_task().get_default_work())
 
         for set_input in set_inputs:
+            set_input.update_actors_casting()
             set_namespace = set_input.namespace.get()
             for actor in set_input.actors.mapped_items():
                 actor_namespace = "{}:{}".format(set_namespace, actor.namespace.get())
@@ -400,17 +352,28 @@ class BaseMayaContextTools(MayaWorkContext):
                         utils.load_reference(ref_node)
                     except Exception as e:
                         self.logger.warning("\tError when loading {}: {}".format(ref_node, e))
+        for ref in utils.cmds.ls(rf=True):
+            asset_input = self.get_input_from_ref(ref)
+            if not asset_input:
+                utils.unload_reference(ref)
+            else:
+                enabled = asset_input.enabled.get()
+                if not enabled:
+                    utils.unload_reference(ref)
 
+        utils.set_range(*self.get_scene_range())
 
-class BaseMayaAnimWork(MayaWork):
-    _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
-    _maya_context = flow.Child(BaseMayaContextTools)
-    
     def initialize(self, force=False, **kwargs):
+        """
+        Override of initialize to check if there is a camera in Casting,
+        and warn user about it before initializing
+        If there is no camera in casting, a confirm dialog shows up
+
+        """
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from qt_utils.message_box import show_confirm_dialogue
         from qtpy import QtWidgets
-        
+
         camera_in_casting = False
         for item in self._shot.casting.mapped_items():
             if isinstance(item.casted.get(), CameraAsset):
@@ -427,17 +390,50 @@ class BaseMayaAnimWork(MayaWork):
                 return
         super().initialize(force, **kwargs)
 
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        for casted in self.get_casting().mapped_items():
-            namespace = casted.namespace.get()
-            if len(utils.cmds.ls("{}:*".format(namespace), transforms=True))>2:
-                continue
+    def get_input_from_ref(self, ref):
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+        logger = logging.getLogger("kabaret.smks_studio")
+        namespace = ref
+        if namespace.endswith("RN"):
+            namespace = namespace[:-2]
+
+        # Check if the namespace contains ":", which would mean it's a set
+        if ":" in namespace:
             try:
-                utils.load_reference(casted.namespace.get())
-            except Exception as e:
-                print(casted.name(), e)
-        utils.set_range(*self.get_scene_range())
+                set_namespace, asset_namespace = namespace.split(":")
+            except ValueError:
+                # For now sets cannot have more than one namespace,
+                # so if there are more than one ":", something is wrong
+                logger.debug("Namespace {} not handled by the pipe, skipping".format(namespace))
+                return
+
+            else:
+                try:
+                    set_input = self._task.inputs.get_mapped(set_namespace)
+                except flow.MappedNameError:
+                    logger.debug("No set input found for set '{}', skipping".format(namespace))
+                    return
+                else:
+                    if not isinstance(set_input, SetActorInput):
+                        return
+                    try:
+                        asset_input = set_input.actors.get_mapped(asset_namespace)
+                        return asset_input
+                    except flow.MappedNameError:
+                        logger.debug(
+                            "No asset input found for namespace "
+                            "'{}' in set input '{}', skipping".format(namespace, set_input.name())
+                        )
+                        return
+
+        else:
+            try:
+                asset_input = self._task.inputs.get_mapped(namespace)
+            except flow.MappedNameError:
+                logger.debug("No asset input found for namespace '{}', skipping".format(namespace))
+                return
+            else:
+                return asset_input
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
@@ -478,27 +474,19 @@ class BaseMayaAnimWork(MayaWork):
             self.file.dependencies.clear()
             existing = [namespace for namespace in cmds.namespaceInfo(listOnlyNamespaces=True) if '_id' in namespace]
 
-            max = 10 + float(len(self._task.inputs))
-
-            # logger.info('Updating Scene\nprogress:0')
-            for i, input in enumerate(self._task.inputs.mapped_items()):
-                if isinstance(input, ProductRefInput):
+            for i, ipt in enumerate(self._task.inputs.mapped_items()):
+                if isinstance(ipt, ProductRefInput):
                     continue
-                # logger.info('Ingesting input %s\nprogress:%f' % (input.name(), 100*float(i)/max))
                 try:
-                    existing.remove(input.namespace.get())
+                    existing.remove(ipt.namespace.get())
                 except ValueError:
                     pass
                 if kwargs.get("only_missing"):
-                    if isinstance(input, AssetActorInput):
-                        if not isinstance(input.actor.get_actor(), SceneDescriptionActor):
-                            if len(maya_utils.list_objects_in_namespace(input.namespace.get())):
-                                continue
-                if not kwargs.get("apply_set_dress", True):
-                    if isinstance(input, AssetActorInput):
-                        if isinstance(input.actor.get_actor(), SceneDescriptionActor):
+                    if isinstance(ipt, AssetActorInput):
+                        if len(maya_utils.list_objects_in_namespace(ipt.namespace.get())):
                             continue
-                self._ingest_input(worker, source_path, input, True)
+
+                self._ingest_input(worker, source_path, ipt, True)
             trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
             for namespace in existing:
                 for root in maya_utils.list_root_in_namespaces(namespace):
@@ -524,15 +512,6 @@ class BaseMayaAnimWork(MayaWork):
 
     def get_context_node(self):
         return self._maya_context
-
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        for casted in self.get_casting().mapped_items():
-            try:
-                utils.load_reference(casted.namespace.get())
-            except Exception as e:
-                print(casted.name(), e)
-        utils.set_range(*self.get_scene_range())
 
     def get_montage(self):
         return self._shot.montage
@@ -750,6 +729,17 @@ class BaseMayaAnimWork(MayaWork):
         for selection_set in maya_utils.cmds.ls(type="objectSet"):
             maya_utils.cmds.setAttr("{}.hiddenInOutliner".format(selection_set), True)
 
+        # Update actors types in inputs from actor types in scene
+        for ref in maya_utils.cmds.ls(rf=True):
+            asset_input = self.get_input_from_ref(ref)
+            if not asset_input:
+                continue
+
+            enabled = maya_utils.cmds.referenceQuery(ref, isLoaded=True)
+            asset_input.enabled.set(enabled)
+
+        self.update_actors_types_from_scene()
+
     def update_is_available(self):
         return True
 
@@ -768,11 +758,6 @@ class MayaAnimContext(BaseMayaContextTools):
     with flow.group("Outputs"):
         add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
         remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
-
-    def on_maya_save(self):
-        super(MayaAnimContext, self).on_maya_save()
-        self.get_work().update_sets_inputs_casting_from_scene()
-        self.get_work().update_actors_types_from_scene()
 
 
 class AnimTaskTypeChoice(SmksChoiceValue):

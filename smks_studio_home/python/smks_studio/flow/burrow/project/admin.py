@@ -2,23 +2,16 @@
 Admin module
 """
 
-# lib imports
-import logging
 import os
 
-# kabaret.flow imports
-
-import kabaret.flow as flow
 from kabaret import flow
 from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
 
 from smks_kabaret.flow import SmksObject, SmksAction
 
-# smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.flow.common.file.file import File
 
-from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
 
 from smks_studio.flow.common.dispatcher.muster import Muster
@@ -27,34 +20,6 @@ from smks_studio.flow.common.dispatcher.deadline import Deadline
 from smks_studio.flow.common.prod_trackers.aquarium import AquariumClient
 from smks_studio.flow.common.prod_trackers.kitsu import KitsuClient
 from smks_studio.flow.common.task.status import SupaTaskStatuses
-
-
-class ProjectMonkeyPatch(File):
-
-    _admin = flow.Parent()
-
-    edit = flow.Child(TextEditorsAction)
-
-    def path_extension(self):
-        return 'py'
-
-    def path_dirname(self):
-        return self._admin.project.get_tools_path()
-
-    def apply(self):
-        script_filename = self.filename.get()
-        if not os.path.isfile(script_filename):
-            return
-
-        namespace = dict(
-            __file__=script_filename,
-            project=self._admin.project
-        )
-        try:
-            exec(open(script_filename).read(), namespace, namespace)
-        except:
-            import traceback
-            traceback.print_exc()
 
 
 class ChooseImageAction(flow.Action):
@@ -154,7 +119,6 @@ class VersioningSettings(SmksObject):
     ICON = "history"
 
     system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
-    reversion_system = flow.Child(ReversionSystem)
     versa_system = flow.Child(VersaSystem)  # type: VersaSystem
 
 
@@ -170,15 +134,13 @@ class ProdTrackerSettings(SmksObject):
     aquarium = flow.Child(AquariumClient)
     kitsu = flow.Child(KitsuClient)  # type: KitsuClient
 
-    auto_send_blender_blast_to_prod_tracker = flow.BoolParam(True).ui(tooltip="This option permit to automaticaly send "
-                                                                              "Blender blast to the production tracker"
-                                                                              "during its validation ")
-
     sequence_name = flow.Param("_SEQ")
     layout_task_name = flow.Param("Layout")
     fx_task_name = flow.Param("FX 3D")
     lighting_task_name = flow.Param("Lighting")
     lighting_render_task_name = flow.Param("Render Lighting")
+    lighting_set_task_name = flow.Param("Set Lighting")
+    lighting_render_set_task_name = flow.Param("Set Render Lighting")
     anim_blocking_task_name = flow.Param("Blocking")
     anim_spline_task_name = flow.Param("Spline")
     anim_polish_task_name = flow.Param("Polish anim")
@@ -226,20 +188,22 @@ class ProdTrackerSettings(SmksObject):
         from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
-        from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import MayaLightingTask
         from smks_studio.flow.burrow.project.shot.comp import CompTask
         from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
-        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
+
         from smks_studio.flow.burrow.project.asset.rig import RigTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
         from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
         from smks_studio.flow.burrow.project.asset.groom import GroomAssetTask
 
         task_dict = {
             self.layout_task_name.get(): LayoutTask.TYPENAME,
             self.fx_task_name.get(): FXTask.TYPENAME,
-            self.lighting_task_name.get(): BlenderLightingTask.TYPENAME,
-            self.lighting_render_task_name.get(): BlenderLightingTask.TYPENAME,
+            self.lighting_task_name.get(): MayaLightingTask.TYPENAME,
+            self.lighting_set_task_name.get():MayaLightingTask.TYPENAME,
+            self.lighting_render_task_name.get(): MayaLightingTask.TYPENAME,
             self.anim_polish_task_name.get(): AnimTask.TYPENAME,
             self.anim_spline_task_name.get(): AnimTask.TYPENAME,
             self.anim_polish_task_name.get(): AnimTask.TYPENAME,
@@ -247,7 +211,7 @@ class ProdTrackerSettings(SmksObject):
             self.anim_cam_task_name.get(): AnimTask.TYPENAME,
             self.compositing_task_name.get(): CompTask.TYPENAME,
             self.compositing_render_task_name.get(): CompTask.TYPENAME,
-            self.shading_task_name.get(): BlenderShadingTask.TYPENAME,
+            self.shading_task_name.get(): MayaShadingTask.TYPENAME,
             self.rig_task_name.get(): RigTask.TYPENAME,
             self.modeling_task_name.get(): ModTask.TYPENAME,
             self.texturing_task_name.get(): TexturingTask.TYPENAME,
@@ -291,7 +255,6 @@ class AssetTypes(SmksObject):
 
     camera = flow.Param("Camera")
     character = flow.Param("Characters")
-    library = flow.Param("Library")
     matte_painting = flow.Param("Matte Painting")
     prop = flow.Param("Props_set")
     set = flow.Param("Set")

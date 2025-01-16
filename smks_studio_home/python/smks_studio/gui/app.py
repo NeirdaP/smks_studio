@@ -51,15 +51,6 @@ except ImportError:
 else:
     script_view = ScriptView
 
-
-try:
-    from browser_view.view import BrowserView
-except ImportError:
-    browser_view = None
-else:
-    browser_view = BrowserView
-
-
 try:
     from kabaret.ingrid.ingrid_view import InGridView
 except ImportError:
@@ -83,7 +74,7 @@ class StreamRedirection(object):
         self._orig = original_stream
         self._cache = []
         self.cache_limit = (10, 20)
-        self.log_file = os.path.join(self.LOG_PATH, "%s_%s_%s_.log" % (name, getpass.getuser(), int(time.time())))
+        self.log_file = os.path.join(self.LOG_PATH, "%s_%s_%s_.log" % (name, getpass.getuser().lower(), int(time.time())))
 
         try:
             os.makedirs(self.LOG_PATH)
@@ -228,7 +219,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             k_logger.addHandler(handler)
             handler.setFormatter(time_formatter)
 
-            log_name = "%s_%s_.log" % (getpass.getuser(), int(time.time()))
+            log_name = "%s_%s_.log" % (self.cmds.Flow.current_user()["account_name"], int(time.time()))
             log_path = os.path.join(self.LOG_PATH, log_name)
             handler = logging.StreamHandler(
                 open(log_path, 'w')
@@ -375,7 +366,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
                 sortby = SortKey.CUMULATIVE
                 ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
                 ps.print_stats()
-                profile_file = os.path.join("./.profiling", "%s_%s_.log" % (getpass.getuser(), int(time.time())))
+                profile_file = os.path.join("./.profiling", "%s_%s_.log" % (
+                    self.cmds.Flow.current_user()["account_name"],
+                    int(time.time())))
                 with open(profile_file, 'w') as fd:
                     fd.write(s.getvalue())
         self.close()
@@ -465,10 +458,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         if script_view:
             type_name = self.register_view_type(script_view)
-            self.add_view(type_name, hidden=True)
-
-        if browser_view:
-            type_name = self.register_view_type(browser_view)
             self.add_view(type_name, hidden=True)
 
         if ingrid_view:

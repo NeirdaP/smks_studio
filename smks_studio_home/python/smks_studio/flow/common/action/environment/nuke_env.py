@@ -13,6 +13,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksMap
 from smks_kabaret.values.user_value import CustomizableParam
 from smks_studio.flow.common.action.environment import EditorEnvironments, Environment
+from smks_kabaret.values.overridable import OverridableComputed
 
 
 class AddNukeEnvironment(flow.Action):
@@ -97,12 +98,12 @@ class NukeEnvironment(Environment):
                 "Look at the notion documentation : https://www.notion.so/supamonks/Optimize-nuke-tools-loading-50fb2766a2a64ea0baf132398a8081d8#88ad92472b5844a097a1d0414320962b")
     td_tools_script_path = CustomizableParam()
     additionnal_python_path = CustomizableParam([])
-    project_tools_path = flow.Computed()
     license_server = flow.Param("4101@win-srv01")
     neat_license_server = flow.Param("25053@win-srv01")
     rsmb_license_server = flow.Param("win-srv01")
     customs_servers = flow.Child(CustomLicenceServers)
-    user_away_path = flow.Computed()
+    project_tools_path = OverridableComputed()
+    user_away_path = OverridableComputed()
 
     def __init__(self, parent, name):
         super(NukeEnvironment, self).__init__(parent, name)
@@ -112,7 +113,7 @@ class NukeEnvironment(Environment):
     def compute_child_value(self, child_value):
         if child_value is self.project_tools_path:
             project = self.root().project()
-            self.project_tools_path.set(project.get_tools_path().replace('\\', '/'))
+            self.project_tools_path.set(os.path.join(project.get_tools_path(), "NUKE").replace('\\', '/'))
         elif child_value is self.user_away_path:
             project = self.root().project()
             self.user_away_path.set(project.get_user_away_path().replace('\\', '/'))

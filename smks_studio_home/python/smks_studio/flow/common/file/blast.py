@@ -20,7 +20,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
-from smks_studio.flow.common.action.images import MrViewerBABs, PDPlayerVersions
+from smks_studio.flow.common.action.images import MrViewerBABs, RVPlayerVersions
 from smks_studio.flow.common.browsing.browser import FolderBrowser
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
@@ -560,7 +560,7 @@ class BlastFolder(ReviewableFolder):
     blast = flow.Parent()
 
     def path_basename(self):
-        film, seq, shot, dept = self.blast._task.get_film_seq_shot_dept()
+        film, seq, shot, dept = self.blast._work.get_film_seq_shot_dept()
         if shot is None:
             return film + '_' + seq + '-' + dept + '-Blast'
         else:
@@ -744,7 +744,7 @@ class ShotBABAction(MrViewerBABs):
         return reels
 
 
-class BlastPlayAction(PDPlayerVersions):
+class BlastPlayAction(RVPlayerVersions):
     _blast_group = flow.Parent()
 
     def _get_shot(self):

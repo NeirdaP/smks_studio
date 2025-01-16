@@ -3,9 +3,7 @@ Module containing utils functions and classes for Qt
 """
 from qtpy import QtGui, QtCore, QtWidgets
 
-from smks_studio.utils import color as color_utils
 DEFAULT_TEXT_COLOR = QtCore.Qt.white
-
 
 def draw_text(painter, option, text, text_color=None, background_color=None, text_margin=0):
     """

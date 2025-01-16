@@ -8,23 +8,19 @@ import logging
 from kabaret import flow
 from smks_kabaret.utils import copy_param, copy_child
 
-# smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import EditAction
 from smks_studio.flow.common.action.maya import MayaEdit
 from smks_studio.flow.common.action.houdini import HoudiniEdit
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
-from smks_studio.flow.common.action.max import MaxEdit
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.action.krita import KritaEdit
 from smks_studio.flow.common.action.blender import BlenderEdit
 from smks_studio.flow.common.action.resolve import ResolveEdit
 from smks_studio.flow.common.action.after_effects import AfterEffectsEdit
-from smks_studio.flow.common.action.vrak import VrakEdit
 from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, RVPlayer, MrViewer
 from smks_studio.flow.common.action.video import ConvertVideoAction
-from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction, ConvertImageAction
 from smks_studio.utils.file import is_image
 
 
@@ -349,6 +345,22 @@ class OpenSubstanceAction(EditAction):
     def _get_edited_object(self):
         return None
 
+    def run(self, button):
+        from smks_studio.utils import file
+
+        preset_path = r"Documents\Adobe\Adobe Substance 3D Painter\assets\presets\materials"
+        source_path = self.root().project().common_resources.substance_export_preset.filename.get()
+
+        if os.path.exists(source_path):
+            file_name = "{}_export_preset.spexp".format(self.root().project().name())
+            file.copy_file(
+                source_path,
+                os.path.join(file.get_user_folder(), preset_path, file_name),
+                if_exists_behavior=file.UPDATE_IF_EXISTS,
+            )
+
+        super().run(button)
+
     @classmethod
     def get_default_executable(cls, button):
         return r''
@@ -409,22 +421,6 @@ class OpenKabaretAction(EditAction):
         if len(argv) > 1:
             return [executable, "-m", "smks_studio.gui.configurable_gui"] + argv
         return [executable, "-m", "smks_studio.gui.app"] + argv
-
-
-class OpenEmptyVrakAction(VrakEdit):
-
-    def _get_command_args(self, button):
-        args = [
-            '-c', (
-                'import sys, os; '
-                'import slop.gui.standalone as GUI; '
-                'GUI.main("Vrak", "")'
-            )
-        ]
-        return [self._get_executable(button)] + args
-
-    def _get_edited_object(self):
-        return None
 
 
 class OpenVideoConverter(ConvertVideoAction):

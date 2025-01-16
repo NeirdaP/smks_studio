@@ -3,7 +3,6 @@
 # """
 
 import os
-import getpass
 import logging
 import functools
 
@@ -32,6 +31,7 @@ from .versioning import (
 from ..action.edit_action import ExploreEditAction, EditAction
 from ..jobs.local_job import RunJobAction, SingleRunningJobs, PythonLocalJob
 from ..browsing.browser import BrowserItem
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
 
 
 class UpdateFilesThread(Thread):
@@ -1088,7 +1088,7 @@ class InjectFileAction(SmksAction):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return True
-        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.ARTIST)
 
     def needs_dialog(self):
         return True
@@ -1438,11 +1438,10 @@ class File(Versionable, FileMixin):
             self.local_pulled_dependencies.touch()
             progress_visitor(100, "Updated.")
 
-    @classmethod
-    def session_uid(cls):
+    def session_uid(self):
         import platform
         return '%s@%s' % (
-            getpass.getuser(),
+            self.root().session().cmds.Flow.current_user()["account_name"],
             platform.node()
         )
 
@@ -1728,6 +1727,14 @@ class File(Versionable, FileMixin):
 
     def set_thumbnail(self, thumbnail_file):
         self._thumbnail_path.set(thumbnail_file)
+
+
+class TextFile(File):
+    ICON = "text_file"
+    edit = flow.Child(TextEditorsAction)
+
+    def path_extension(self):
+        return "txt"
 
 
 class CreateFolderAction(SmksAction):

@@ -36,7 +36,6 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
         from . import Asset
         from ..casting import CastingItem
 
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
         from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
@@ -45,7 +44,7 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
             if isinstance(asset, CastingItem):
                 cast_id = asset.cast_id.get()
                 asset = asset.asset.get()
-            if isinstance(asset, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+            if isinstance(asset, (MayaModAlembic, ModAlembic)):
                 self._inputs.add_mesh_export_input(asset)
             if not isinstance(asset, Asset):
                 continue
@@ -81,7 +80,7 @@ class TaskChoice(flow.values.ChoiceValue):
 
 class GeometryOutputChoice(flow.values.ChoiceValue):
     """
-    Choice Value of all Geometry Outputs of type MayaModAlembic, ModAlembic, BlenderModellingFBX
+    Choice Value of all Geometry Outputs of type MayaModAlembic, ModAlembic
     of the selected source task in ``AddGeometryInput``
     """
     CHOICES = []
@@ -95,14 +94,13 @@ class GeometryOutputChoice(flow.values.ChoiceValue):
         return self.add_geometry_input.source_task.get_task()
 
     def _compute_ouputs(self):
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
         from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         self._outputs_dict = dict()
         task = self.source_task()
         for output in task.outputs.mapped_items():
-            if isinstance(output, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+            if isinstance(output, (MayaModAlembic, ModAlembic)):
                 self._outputs_dict[output.name()] = output
 
     def choices(self):
@@ -148,7 +146,6 @@ class AddGeometryInput(SmksAction):
             self.namespace.set("{}{:03d}".format(task_name, id_number))
 
     def run(self, button):
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
         from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
@@ -156,7 +153,7 @@ class AddGeometryInput(SmksAction):
             return
 
         replace = self.replace_current_input.get()
-        mod_types = (MayaModAlembic, ModAlembic, BlenderModellingFBX)
+        mod_types = (MayaModAlembic, ModAlembic)
 
         # Check if the input already exists
         for object_input in self._inputs.mapped_items():
@@ -179,16 +176,15 @@ class AddGeometryInput(SmksAction):
 
 class AddAssetProductConnectAction(AddProductConnectAction):
     """
-    Override of the Inputs connection action for MayaModAlembic, ModAlembic, BlenderModellingFBX.
+    Override of the Inputs connection action for MayaModAlembic, ModAlembic.
     """
 
     def run(self, drag_n_drop_objects, urls):
         from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 
         for product in drag_n_drop_objects:
-            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+            if isinstance(product, (MayaModAlembic, ModAlembic)):
 
                 # Auto namespace increment : Very weak because it only search the name of the task in namespaces
                 id_number = 1
@@ -303,10 +299,8 @@ class AssetProductTask(ProductTask):
         :param render_name:
         """
         if not render_name or render_name == "All" or "default" in render_name:
-            # default layer for blender, to get retro compatibility, we
-            # get the original render folder name
-            return "{}-Rendered".format(self._asset.name())
-        return "{}-Rendered_{}".format(self._asset.name(), render_name)
+            return "{}-Rendered".format(scene_basename)
+        return "{}-Rendered_{}".format(scene_basename, render_name)
 
     def get_default_work_type(self, for_basename=''):
         from smks_studio.flow.burrow.work_files.maya import MayaWork, MayaBinaryWork

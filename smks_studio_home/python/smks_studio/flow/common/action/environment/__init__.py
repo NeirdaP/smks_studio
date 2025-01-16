@@ -245,9 +245,9 @@ class Environment(SmksObject):
             environ[key] = value
 
     def get_user_overrides(self):
-        import getpass
-        if self._users_override.has_key(getpass.getuser()):
-            return self._users_override.get_key(getpass.getuser())
+        current_user = self.root().session().cmds.Flow.current_user()["account_name"]
+        if self._users_override.has_key(current_user):
+            return self._users_override.get_key(current_user)
         return dict()
 
     def compute_child_value(self, child_value):
@@ -257,8 +257,6 @@ class Environment(SmksObject):
             super(Environment, self).compute_child_value(child_value)
 
     def child_value_changed(self, child_value):
-        import getpass
-
         if child_value is self.user_override:
             current_user_override = self.get_user_overrides()
             changed = False
@@ -267,7 +265,10 @@ class Environment(SmksObject):
                     current_user_override[key] = value
                     changed = True
             if changed:
-                self._users_override.set_key(getpass.getuser(), current_user_override)
+                self._users_override.set_key(
+                    self.root().session().cmds.Flow.current_user()["account_name"],
+                    current_user_override
+                )
                 self.touch()
 
     def get_value(self, param):
@@ -686,7 +687,6 @@ class EditorEnvironments(flow.Object):
     NAMESPACE = ''
 
     environments = flow.Child(Environments).ui(expanded=True)
-    common_environment = VirtualChild(Environments.mapped_type()).ui(label='Common (not yet available)')
     _remove_env = flow.Child(RemoveEnvironmentsAction)
 
     def __init__(self, parent, name):
@@ -700,11 +700,6 @@ class EditorEnvironments(flow.Object):
 
     def get_default(self):
         default = self.environments.get_default()
-        if default:
-            try:
-                VirtualChild.override_child_type(self.common_environment, default.__class__)
-            except RuntimeError:
-                pass
         return default
 
     def set_default(self, env_name):

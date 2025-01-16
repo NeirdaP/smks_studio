@@ -10,10 +10,11 @@ from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor
+from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor, MayaRenderShader, \
+    import_and_assign_render_shader
 
 
-class PreLightingAssemblyController(controller.KabaretAssemblyController):
+class ConfoRenderAssemblyController(controller.KabaretAssemblyController):
     ACTORS = {
         MayaRenderActor.type_name(): MayaRenderActor,
         MayaProxyActor.type_name(): MayaProxyActor
@@ -104,7 +105,7 @@ class PreLightingAssemblyController(controller.KabaretAssemblyController):
         return render_actor_input
 
 
-class LightingAssemblyController(PreLightingAssemblyController):
+class LightingAssemblyController(ConfoRenderAssemblyController):
     _entity = flow.Parent(4)
 
     def get_input_from_namespace(self, namespace):
@@ -112,19 +113,19 @@ class LightingAssemblyController(PreLightingAssemblyController):
         Actor switching is only meant for Gpu alembics,
         so we raise an error here if the given namespace does not correspond to a Gpu
         """
-        from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
         if namespace.startswith(":"):
             namespace = namespace[1:]
         if namespace.endswith(":"):
             namespace = namespace[:-1]
 
         tasks = self._task._mng.parent._mng.parent
-        task = tasks.get_task_of_type(MayaPreLightingTask, create=True)
+        task = tasks.get_task_of_type(MayaConfoRenderTask, create=True)
 
-        if not namespace.startswith(MayaPreLightingTask.TASK_SHORT_TYPE):
-            raise RuntimeError("Namespace {} does not come from Prelighting and is not handled by the pipe".format(namespace))
+        if not namespace.startswith(MayaConfoRenderTask.TASK_SHORT_TYPE):
+            raise RuntimeError("Namespace {} does not come from ConfoRender and is not handled by the pipe".format(namespace))
 
-        namespace = namespace[len(MayaPreLightingTask.TASK_SHORT_TYPE) + 1:]
+        namespace = namespace[len(MayaConfoRenderTask.TASK_SHORT_TYPE) + 1:]
         if ":" in namespace:
             # It's a set
             try:
@@ -141,7 +142,7 @@ class LightingAssemblyController(PreLightingAssemblyController):
         return self.get_actor_from_gpu_render_input(gpu_render_input, namespace)
 
 
-class ShowPreLightingActorsManager(SmksAction):
+class ShowConfoRenderActorsManager(SmksAction):
     ICON = "actor"
 
     _asset = flow.Parent(6)
@@ -150,7 +151,7 @@ class ShowPreLightingActorsManager(SmksAction):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import launcher
-        launcher.run(PreLightingAssemblyController(self._task, self._work))
+        launcher.run(ConfoRenderAssemblyController(self._task, self._work))
 
 
 class ShowLightingActorsManager(SmksAction):
@@ -196,16 +197,16 @@ class ImportBifrostAction(SmksAction):
         return False
 
 
-class MayaPreLightingContext(MayaRenderContext):
+class MayaConfoRenderContext(MayaRenderContext):
 
     import_bifrost = flow.Child(ImportBifrostAction)
-    actors_manager = flow.Child(ShowPreLightingActorsManager)
+    actors_manager = flow.Child(ShowConfoRenderActorsManager)
 
     def on_maya_load(self):
         """
         Here we make sure the type of actors are correctly set,
         as reference of reference replacement can't be saved by maya,
-        so we switch manually to the stored type in the Prelighting inputs on scene startup
+        so we switch manually to the stored type in the ConfoRender inputs on scene startup
         """
         from smks_studio.flow.supa_nexus.dpa.file.input import SetRenderActorInput, GpuRenderInput
 
@@ -214,7 +215,7 @@ class MayaPreLightingContext(MayaRenderContext):
         except AttributeError:
             pass
 
-        super(MayaPreLightingContext, self).on_maya_load()
+        super(MayaConfoRenderContext, self).on_maya_load()
         gpu_inputs = [i for i in self.task_to_load_from().inputs.mapped_items() if isinstance(i, GpuRenderInput)]
         for ipt in gpu_inputs:
             self.load_actor_from_gpu_input(ipt)
@@ -250,6 +251,7 @@ class MayaPreLightingContext(MayaRenderContext):
 
     def on_maya_save(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().on_maya_save()
         references = utils.ls(rf=True)
         for ref in references:
             try:
@@ -293,31 +295,31 @@ class MayaPreLightingContext(MayaRenderContext):
         return self.get_task()
 
     def actors_manager_type(self):
-        return PreLightingAssemblyController
+        return ConfoRenderAssemblyController
 
     def get_ref_node(self, namespace):
         return "{}RN".format(actor_namespace)
 
 
-class MayaLightingContext(MayaPreLightingContext):
+class MayaLightingContext(MayaConfoRenderContext):
     _entity = flow.Parent(5)
     actors_manager = flow.Child(ShowLightingActorsManager)
 
     def task_to_load_from(self):
-        from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
-        return self._entity.get_task_of_type(MayaPreLightingTask, create=True)
+        from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
+        return self._entity.get_task_of_type(MayaConfoRenderTask, create=True)
 
     def get_ref_node(self, namespace):
-        from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
-        return "{}:{}RN".format(MayaPreLightingTask.TASK_SHORT_TYPE, namespace)
+        from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
+        return "{}:{}RN".format(MayaConfoRenderTask.TASK_SHORT_TYPE, namespace)
 
     def get_input_from_namespace(self, namespace):
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
-        from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
 
         inputs = self.task_to_load_from().inputs
-        if namespace.startswith(MayaPreLightingTask.TASK_SHORT_TYPE):
-            namespace = namespace[len(MayaPreLightingTask.TASK_SHORT_TYPE) + 1:]
+        if namespace.startswith(MayaConfoRenderTask.TASK_SHORT_TYPE):
+            namespace = namespace[len(MayaConfoRenderTask.TASK_SHORT_TYPE) + 1:]
         if ":" in namespace:
             try:
                 set_namespace, asset_namespace = namespace.split(":")
@@ -338,13 +340,13 @@ class MayaLightingContext(MayaPreLightingContext):
             return inputs.get_mapped(namespace)
 
 
-class MayaPreLightingWork(MayaWork):
+class MayaConfoRenderWork(MayaWork):
     """
     This Work will be referenced in the Lighting work
     We use it to be able to reinitialize the lighting without losing the lighting artist's work
     """
     _task = flow.Parent(2)
-    _maya_context = flow.Child(MayaPreLightingContext)
+    _maya_context = flow.Child(MayaConfoRenderContext)
 
     def get_maya_settings(self):
         from smks_studio.flow.burrow.project.shot import Shot
@@ -382,12 +384,14 @@ class MayaPreLightingWork(MayaWork):
         input_task = self._task._tasks.get_task_of_type(input_task_type)
 
         if not input_task:
-            raise Exception("Can't build PreLighting because task of type {} does not exist".format(input_task_type))
+            raise Exception("Can't build Confo Render because task of type {} does not exist".format(
+                input_task_type.TYPENAME
+            ))
 
         input_task_outputs = input_task.outputs
 
         for opt in input_task_outputs.mapped_items():
-            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput)):
+            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked)):
                 self._task.add_render_input_from_product(opt)
 
         # Add Fxs
@@ -414,7 +418,7 @@ class MayaPreLightingWork(MayaWork):
                 else:
                     extension = os.path.splitext(object_path)[1]
                     if not extension == ".abc":
-                        logging.getLogger("kabaret.smks_studio.blender").info(
+                        logging.getLogger("kabaret.smks_studio.maya").info(
                             "{} object not imported because '{}' not supported".format(object_path, extension))
                         continue
                     self.get_task().inputs.add_input_from_file(object_path)
@@ -436,7 +440,7 @@ class MayaPreLightingWork(MayaWork):
             super()._ingest_input(worker, main_source_path, input, is_update)
 
     def ingest_product_ref_input(self, worker, product, input):
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorSetBaked, MayaActorGPUBaked, MayaActorAnimBaked
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorGPUBaked, MayaActorAnimBaked
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         if isinstance(product, MayaActorGPUBaked):
@@ -451,7 +455,6 @@ class MayaPreLightingWork(MayaWork):
             )
 
     def ingest_actor_set_baked(self, product, worker):
-        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.cmds.namespace(add=product.namespace.get())
         for set_alembic in product.set_alembics.mapped_items():
@@ -471,68 +474,33 @@ class MayaPreLightingWork(MayaWork):
         # Check if a corresponding render actor exists in inputs
 
         asset = product.asset_from.get()
-
-        if not isinstance(product.asset_from.get(), CameraAsset):
-            render_actor = asset.get_render_actor()
-            if not os.path.exists(render_actor.get_direct_read_path()):
-                raise RuntimeError("Asset {} has no RenderActor".format(
-                    asset.name())
-                )
-            # make sure the namespace exist in the scene,
-            # as giving a nested namespace to a reference does not work if it does not already exist
-
-            try:
-                maya_utils.cmds.namespace(add=namespace)
-            except RuntimeError:
-                # Namespace already exist
-                pass
-
-            new_nodes = maya_utils.ensure_reference(
-                render_actor.get_direct_read_path(),
-                namespace=namespace,
-                parent=parent
-            )
-
-            # Reset all transforms  of render actor before merging alembic,
-            # as all the transforms (including hierarchy) will be applied by the alembic
-            to_reset = maya_utils.cmds.ls(new_nodes, type="transform")
-
-            if not to_reset:
-                worker.warning("Cannot find any transforms in {}".format(render_actor.path_basename()))
-                return
-
-            maya_utils.cmds.makeIdentity(to_reset, t=True, r=True, s=True)
-
-            # Get all objects from the namespace recursively (also gets children namespaces)
-            maya_utils.cmds.namespace(setNamespace=namespace)
-            maya_utils.cmds.namespace(relativeNames=True)
-
-            objs = maya_utils.cmds.ls("*", recursive=True, type="mesh")
-            objs = [maya_utils.cmds.listRelatives(obj, p=True)[0]
-                    for obj in objs if maya_utils.cmds.listRelatives(obj, p=True)]
-            objs = ["{}:{}".format(namespace, obj) for obj in objs]
-
-            maya_utils.cmds.namespace(setNamespace=':')
-            maya_utils.cmds.namespace(relativeNames=False)
-
-            failures = maya_utils.merge_alembic(
-                product_path,
-                maya_utils.filter_objects(
-                    objs,
-                    object_types=["mesh"],
-                    all_descendants=False
-                ),
-                worker=worker
-            )
-
-            for fail in failures:
-                worker.warning(str(fail))
-
-        else:
+        if isinstance(product.asset_from.get(), CameraAsset):
             maya_utils.ensure_reference(
                 product.get_direct_read_path(),
                 namespace=namespace,
                 parent=parent)
+            return
+
+        render_shader = asset.get_render_actor()
+        if not os.path.exists(render_shader.get_direct_read_path()):
+            raise RuntimeError("Asset {} has no Render Shader".format(
+                asset.name())
+            )
+        # make sure the namespace exist in the scene,
+        # as giving a nested namespace to a reference does not work if it does not already exist
+
+        try:
+            maya_utils.cmds.namespace(add=namespace)
+        except RuntimeError:
+            # Namespace already exist
+            pass
+
+        maya_utils.ensure_reference(
+            product.get_direct_read_path(),
+            namespace=namespace,
+            parent=parent
+        )
+        import_and_assign_render_shader(asset, namespace=f"{namespace}:shd")
 
     def ingest_actor_gpu_baked(self, product, worker):
 
@@ -547,6 +515,7 @@ class MayaPreLightingWork(MayaWork):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorGPUBaked
+        logger = logging.getLogger("kabaret.smks_studio")
         actor_roots_dict = {}
         for asset_ref in product.assets.mapped_items():
             proxy_actor = asset_ref.ref.get().get_proxy_actor()
@@ -559,6 +528,9 @@ class MayaPreLightingWork(MayaWork):
             except RuntimeError:
                 # Namespace already exist
                 pass
+            if not os.path.exists(proxy_actor.get_direct_read_path()):
+                logger.warning("Proxy Actor of {} does not exist".format(asset_ref.ref.get().name()))
+                continue
             maya_utils.add_reference(proxy_actor.get_direct_read_path(), namespace=namespace)
             render_actor_roots = maya_utils.roots_of(
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
@@ -587,9 +559,21 @@ class MayaPreLightingWork(MayaWork):
                         namespace, len(namespace_content), len(namespace_dict["roots"])
                     )
                 )
-            maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root, r=True)
+            # Check if roots are empty, if it is, it means proxy actor is empty.
+            # We cant just let the cmds.parent happen even if given objects is None,
+            # as if None is given, it will parent selection instead and we don't want that
+
+            if not namespace_dict["roots"]:
+                logger.warning("Proxy Actor of {} is empty".format(product.get_asset()))
+                if namespace_dict["parent"]:
+                    maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+                continue
+
+            maya_utils.cmds.parent(list(namespace_dict["roots"]), namespace_gpu_root, r=True)
+
             if namespace_dict["parent"]:
                 maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+
 
     def make_parent_object_from_asset_ref(self, asset_ref):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -646,16 +630,22 @@ class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
         return ""
 
     def get_job_path(self):
-        shot = self.get_entity()
-        return [
-            shot.get_film().name(),
-            shot.get_sequence().name(),
-            shot.name(),
-            self.get_dept()
-        ]
+        from smks_studio.flow.burrow.project.shot import Shot
+        entity = self.get_entity()
+        job_path = [
+                entity.get_film().name(),
+                entity.name(),
+                self.get_dept()
+            ]
+
+        # Entity is either Shot or Set, respectively Kitsu shot and asset. Asset is not part of a sequence.
+        if type(entity) is Shot:
+            job_path.insert(1, entity.get_sequence().name())
+
+        return job_path
 
 
-class MayaLightingWork(MayaPreLightingWork):
+class MayaLightingWork(MayaConfoRenderWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _task = flow.Parent(2)
 
@@ -685,7 +675,7 @@ class MayaLightingWork(MayaPreLightingWork):
         return self.file.get_valid_versions()
 
     def pre_build_work(self):
-        from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaBifrostActor
         for item in self._shot.get_casting().mapped_items():
             casted = item.casted.get()
@@ -700,17 +690,17 @@ class MayaLightingWork(MayaPreLightingWork):
             bifrost_input = self._task.inputs.add_input_from_product(bifrost_actor)
             bifrost_input.namespace.set(item.reference_id.get())
 
-        # Get pre lighting work
-        pre_lighting_task = self._shot.get_task_of_type(MayaPreLightingTask)
+        # Get ConfoRender work
+        pre_lighting_task = self._shot.get_task_of_type(MayaConfoRenderTask)
         if not pre_lighting_task:
             return
 
-        pre_lighting_work = pre_lighting_task.get_work_of_type(MayaPreLightingWork)
+        pre_lighting_work = pre_lighting_task.get_work_of_type(MayaConfoRenderWork)
         if not pre_lighting_work:
             return
 
         pre_lighting_input = self._task.inputs.add_input_from_work(pre_lighting_work)
-        pre_lighting_input.namespace.set(MayaPreLightingTask.TASK_SHORT_TYPE)
+        pre_lighting_input.namespace.set(MayaConfoRenderTask.TASK_SHORT_TYPE)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

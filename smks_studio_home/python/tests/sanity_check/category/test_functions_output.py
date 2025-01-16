@@ -62,23 +62,23 @@ class TestSanityCheckOutput(CustomTestCase):
         Test bake_output_content_fnc : 4 cas
         """
         from smks_studio.flow.burrow.sanity_check.Script.functions_output import \
-            bake_output_content_fnc
+            no_joint_in_bake_output_fnc
         import pymel.core as pm
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST).state,
+        self.assertEquals(no_joint_in_bake_output_fnc(self.SET_LIST).state,
                           State.ERROR, "Test : The bake output doesn't exist")
 
         test_set = pm.sets(n='test_output')
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST).state,
+        self.assertEquals(no_joint_in_bake_output_fnc(self.SET_LIST).state,
                           State.VALID, "Test : The bake output doesn't contain joint")
 
         test_joint = pm.joint()
         pm.sets(test_set, add=test_joint)
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST).state,
+        self.assertEquals(no_joint_in_bake_output_fnc(self.SET_LIST).state,
                           State.WARNING, "Test : The bake output exist and contains a joint")
 
         clean_maya_scene()
         create_set_with_a_joint()
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST).state,
+        self.assertEquals(no_joint_in_bake_output_fnc(self.SET_LIST).state,
                           State.WARNING, "Test : The bake output exist and contains a joint")
 
     def test_is_a_mesh(self):

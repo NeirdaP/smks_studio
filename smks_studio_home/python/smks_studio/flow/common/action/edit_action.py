@@ -157,12 +157,12 @@ class EditAction(SmksAction):
                 return parent.get_settings().as_dict()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        logging.getLogger('kabaret.organ.maya').debug(
+        logging.getLogger('kabaret.smks_studio.maya').debug(
             "There is no settings defined. Default settings will be used...")
         try:
             return self.root().project().get_default_settings().as_dict()
         except (AttributeError, NotImplementedError):
-            logging.getLogger('kabaret.organ.maya').debug(
+            logging.getLogger('kabaret.studio.maya').debug(
                 "There is no default settings defined in project...")
             return dict()
 
@@ -178,7 +178,7 @@ class EditAction(SmksAction):
             try:
                 return self.get_default_executable(button)
             except NotImplementedError:
-                logging.getLogger('kabaret.organ.maya').warning(
+                logging.getLogger('kabaret.studio.maya').warning(
                     "Cannot find this application."
                     " No environment has been set for %r."
                     "Please refer to your lead." % self.EDITOR_NAME
@@ -285,7 +285,8 @@ class EditAction(SmksAction):
             if isinstance(file_object, File):  # Can be none if we are in Appz
                 if file_object.is_versioned():  # Check if the file is versioned to get the user
                     lock_info = file_object.get_lock_info()[0]
-                    if lock_info and lock_info != getpass.getuser():  # Check if it's not lock by ourself
+                    if lock_info and lock_info != self.root().session().cmds.Flow.current_user()["account_name"]:
+                        # Check if it's not lock by ourself
                         self.set_warning_message("This file is locked by <b>{}</b>, are you"
                                          " sure to open it ?".format(lock_info))
                         return True
@@ -360,6 +361,16 @@ class EditAction(SmksAction):
         if command_args is None:
             return
         env = self.get_environment_dict(button)
+
+        try:
+            file_object = self._get_edited_object()
+            vs_system = file_object.root().project().versioning_system()
+            locker, is_you = vs_system.get_locker(file_object)
+            env['KABARET_FILE_LOCK'] = "0"
+            if locker:
+                env["KABARET_FILE_LOCK"] = "1"
+        except Exception as e:
+            logger.debug("Error acquiring file object handle: {}".format(e))
 
         logger.debug(' '.join(command_args))
         try:

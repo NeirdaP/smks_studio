@@ -172,7 +172,7 @@ class NukeJobSettingsGroup(dispatcher_submit.JobSettingsGroup):
         default_value=["nuke"]
     )
     paused = flow.Param(False, dispatcher_submit.PausedValue).ui(editor="bool")
-    
+
     def __init__(self, parent, name):
         super(NukeJobSettingsGroup, self).__init__(parent, name)
         if self.pool.get() == "NONE" or self.pool.get() == "":
@@ -185,7 +185,6 @@ class NukeJobSettingsGroup(dispatcher_submit.JobSettingsGroup):
     def parameters(self):
         parameters = super(NukeJobSettingsGroup, self).parameters()
         return parameters
-
 
 class GoToRenderSettingsAction(flow.Action):
     render = flow.Parent()
@@ -346,6 +345,8 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
+        override_job_error_limit = settings_dict['job.override_error_limit']
+        job_error_limit = settings_dict['job.error_limit']
 
         job_prefix = self.get_job_prefix()
 
@@ -361,7 +362,9 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
             job_folder_path=job_folder_path,
             job_name_prefix=job_prefix, job_name_suffix="",
             job_start_callback_oid=job_start_callback_oid,
-            job_end_callback_oid=job_end_callback_oid
+            job_end_callback_oid=job_end_callback_oid,
+            override_job_error_limit=override_job_error_limit,
+            job_error_limit=job_error_limit
         )
         self._task.inputs.touch()
         return job_ids
@@ -422,10 +425,13 @@ class NukeWork(Work):
 
     initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
 
-    dispatcher = flow.Child(CompDispatcherGroup)
+    dispatcher = flow.Child(CompDispatcherGroup)  # type: CompDispatcherGroup
     dispatcher_submit = SmksRelative(default_type=flow.Action)
 
     tools = flow.Child(NukeContextTools).ui(hidden=True)
+
+    def get_shot(self):
+        return self.dispatcher.get_shot()
 
     def get_nuke_context(self):
         return self.tools
@@ -555,7 +561,7 @@ class NukeWork(Work):
         image_settings = self.get_image_settings()
         root = nuke.root()
 
-        project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
+        project_format = '%s %s project_format' % (str(image_settings.get("width")), str(image_settings.get("height")))
         nuke.addFormat(project_format)
         root["format"].setValue("project_format")
         root["fps"].setValue(25)
@@ -648,10 +654,14 @@ class NukeWork(Work):
         self.build_write_nodes(is_update, origin_pos, max_y, settings, worker)
         self.configure_read_nodes(main_read, is_update, origin_pos, max_y, worker)
 
-        job.set_progress(75, 100, "Saving")
+        job.set_progress(75, 100, "Apply Init Hook")
+        # Apply init hooks
+        self._apply_init_hooks(work=self)
+
+        job.set_progress(80, 100, "Saving")
         nuke.scriptSave(comp_script)
         if job.do_publish.get():
-            job.set_progress(80, 100, "Publishing")
+            job.set_progress(90, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def build_write_nodes(self, is_update, origin_pos, max_y, settings, worker):

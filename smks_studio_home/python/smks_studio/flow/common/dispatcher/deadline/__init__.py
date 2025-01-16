@@ -9,7 +9,10 @@ import time
 
 from kabaret import flow
 
+from kabaret.app.session import KabaretSession
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.actors import SmksFlow
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 from smks_studio.utils.file import copy_folder
 from .. import Dispatcher
 
@@ -28,8 +31,13 @@ class OpenMonitor(SmksAction):
         import os
         bin_folder = os.path.join(self._deadline.client_path.get(), "bin")
 
-        environ = dict((key, value) for key, value in os.environ.items() if 'py' not in key.lower())
-        subprocess.Popen(["deadlinemonitor"], cwd=bin_folder, shell=True, env=environ)
+        environ = dict((key, value) for key, value in os.environ.items() if 'py' not in key.lower())        
+        subprocess.Popen(["deadlinemonitor",
+            "-imageviewer1", "C:/software/OpenRV/bin/rv.exe",
+            "-imageviewerargs1", "{SEQ#}",
+            "-imageviewername1", "RV",
+            "-preferredviewer", "1"],
+            cwd=bin_folder, shell=True, env=environ)
         time.sleep(2)
 
         try:
@@ -120,7 +128,7 @@ class Deadline(Dispatcher):
             self, plugin_name, job_name, source_file, destination_path, destination_oid,
             frames, pool, group, job_path, department, priority, packet_size, job_env,
             job_specific_params, job_start_callback_oid, job_end_callback_oid,
-            paused=True, comment=""
+            paused=True, comment="", override_job_error_limit=True, job_error_limit=40
     ):
         """
         To submit jobs with deadlinecommand, we can use some configuration files to describe the
@@ -179,8 +187,8 @@ class Deadline(Dispatcher):
             "ExtraInfoKeyValue0=smks_folder_oid={}\n".format(destination_oid),
             "ExtraInfoKeyValue1=output_folder={}\n".format(destination_path),
             "Comment={}\n".format(comment),
-            "OverrideJobFailureDetection=true\n",
-            "FailureDetectionJobErrors=40\n"
+            "OverrideJobFailureDetection={}\n".format("true" if override_job_error_limit else "false"),
+            "FailureDetectionJobErrors={}\n".format(job_error_limit)
         ]
 
         for i, folder in enumerate(job_path):
@@ -437,7 +445,7 @@ class Deadline(Dispatcher):
         dept, project_tools_path,
         script_object, render_folders, version, render_node_names,
         first, last, step, image_extension,
-        environment, width, height, color_space="",
+        environment, width, height, override_job_error_limit, job_error_limit, color_space="",
         pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
         job_folder_path=None, job_name_prefix="", job_name_suffix="",
         job_start_callback_oid="", job_end_callback_oid=""
@@ -550,7 +558,12 @@ class Deadline(Dispatcher):
                     KabaretClusterArgs=kabaret_args,
                     EnvOID=environment.oid() if environment else ''
                 ),
-               job_start_callback_oid, job_end_callback_oid, paused, comment=scene_version_entry[3]
+                job_start_callback_oid,
+                job_end_callback_oid,
+                paused,
+                comment=scene_version_entry[3],
+                override_job_error_limit=override_job_error_limit,
+                job_error_limit=job_error_limit
             )
             jobs.append(job)
         else:
@@ -580,7 +593,12 @@ class Deadline(Dispatcher):
                         WriteNode=render_node_name,
                         EnvOID=environment.oid() if environment else ''
                     ),
-                   job_start_callback_oid, job_end_callback_oid, paused, comment=scene_version_entry[3]
+                    job_start_callback_oid,
+                    job_end_callback_oid,
+                    paused,
+                    comment=scene_version_entry[3],
+                    override_job_error_limit=override_job_error_limit,
+                    job_error_limit=job_error_limit
                 )
                 jobs.append(job)
 
@@ -648,6 +666,8 @@ class Deadline(Dispatcher):
 
     def get_job_status(self, job_id):
         from smks_studio.flow.common.dispatcher.deadline import deadline_command
+        logger = logging.getLogger("kabaret.smks_studio")
+
         script = os.path.join(os.path.dirname(__file__), "get_job_status.py")
         return_code, out = deadline_command.execute_script(self.client_path.get(), script, [job_id])
 
@@ -675,7 +695,7 @@ class Deadline(Dispatcher):
     def submit_maya_render_job(
         self, renderer, dept, scene_object, render_folders, render_basename, version,
         cam_name, layers, frames, frame_rate, image_width, image_height,
-        file_format, environment, pools, priority, packet_size, paused,
+        file_format, environment, pools, priority, packet_size, paused, override_job_error_limit, job_error_limit,
         job_folder_path=None, job_name_prefix="", job_name_suffix="",
         inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
     ):
@@ -792,7 +812,9 @@ class Deadline(Dispatcher):
                     EnvOID=environment.oid() if environment else ''
                 ),
                 job_start_callback_oid, job_end_callback_oid, paused,
-                comment=scene_version_entry[3]
+                comment=scene_version_entry[3],
+                override_job_error_limit=override_job_error_limit,
+                job_error_limit=job_error_limit
             )
             jobs.append(job)
 
@@ -802,3 +824,51 @@ class Deadline(Dispatcher):
 
         messager("Submitted\nprogress:100")
         return jobs_id
+
+
+class DeadlineWorkerSession(KabaretSession):
+
+    """
+    Used by the DeadlinePlugins in the GlobalJobPreload.py script
+    """
+    def __init__(self, plugin):
+
+        super(DeadlineWorkerSession, self).__init__('KabaretDeadline')
+        cluster_args = ["BDD_redis.supamonks.lan", "6379", "SMKS", "0", "", "Lividly=Shimmy9=Skincare"]
+
+        self.cmds.Cluster.smksconnect(*cluster_args)
+        self.env_oid = ""
+        self.env = None
+
+    def _create_actors(self):
+        super()._create_actors()
+        SmksFlow(self)
+        ClusterWithCredentials(self)
+
+    def _on_cluster_connected(self):
+        self.get_actor('Flow').on_session_connected()
+
+    def get_env(self, plugin):
+        self.env_oid = plugin.GetPluginInfoEntryWithDefault("EnvOID", "") \
+                       or "/QUIC/environments/environments/Maya/environments/Lighting"
+        env = self.get_actor('Flow').get_object(self.env_oid)
+        return env
+
+    def get_executable(self, plugin):
+        # execute the script
+        self.env_oid = plugin.GetPluginInfoEntryWithDefault("EnvOID", "") \
+                       or "/QUIC/environments/environments/Maya/environments/Lighting"
+        self.env = self.get_actor('Flow').get_object(self.env_oid)
+
+        try:
+            executable = self.env.get_editor()
+            return executable
+        except Exception as err:
+            import time
+            import traceback
+
+            plugin.LogInfo('----------- CLIENT ACTION ERROR TRACE --------------')
+            traceback.print_exc()
+            plugin.LogInfo('----------------------------------------------------')
+            plugin.LogInfo('logging error in client action: %s' % err)
+        return None

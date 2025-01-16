@@ -790,7 +790,7 @@ class MayaBlastManager(PlayblastManager):
             "scene": blast.scene_path,
             "camera_focal": focal,
             "frame_count": frame_count,
-            "user": getpass.getuser(),
+            "user": getpass.getuser().lower(),
         }
         meta_file = blast.seq_meta_file_path()
         directory = os.path.dirname(meta_file)
@@ -953,6 +953,16 @@ class MayaBlastManager(PlayblastManager):
 
     def get_default_audio(self):
         return "*"
+
+    def get_current_audio(self):
+        try:
+            maya = self._get_maya()
+        except PlayblastError:
+            return []
+
+        import maya.mel
+        aPlayBackSliderPython = maya.mel.eval('$tmpVar=$gPlayBackSlider')
+        return maya.cmds.timeControl(aPlayBackSliderPython, sound=True, query=True)
 
     def get_available_audios(self):
         try:

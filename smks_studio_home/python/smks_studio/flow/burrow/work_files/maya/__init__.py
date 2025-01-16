@@ -17,87 +17,6 @@ from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 
-def repath_broken_textures(job, messager=None):
-    import tempfile
-    import shutil
-    from smks_studio.utils.file import is_image
-    from smks_studio.flow.burrow.products.images import TexturesFolder
-
-    from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
-    from smks_studio.utils.file import compute_smart_path
-    import maya.cmds as cmds
-
-    errors = []
-    processed = []
-    file_nodes = cmds.ls(type='file')
-
-    asset_textures = dict()
-
-    for node in file_nodes:
-        image_path = cmds.getAttr(node + '.fileTextureName')
-        asset = image_path.replace('\\', '/').split('/Texturing/')[0].split('/')[-1]
-        new_path = ''
-        if asset:
-            basename = os.path.basename(image_path)
-            try:
-                asset = job.root().project().assets.get_mapped(asset)
-            except Exception:
-                pass
-            else:
-                try:
-                    texturing = asset.get_task("Texturing")
-                except flow.MappedNameError:
-                    pass
-                else:
-                    for output in texturing.outputs.mapped_items():
-                        if output.folder.can_publish()[0]:
-                            path = output.folder.path()
-                            copy_dir = os.path.join(tempfile.gettempdir(), os.path.basename(path))
-                            if os.path.isdir(copy_dir):
-                                shutil.rmtree(copy_dir)
-                            shutil.copytree(path, copy_dir,
-                                            ignore=lambda dir, files:
-                                            [f for f in files if
-                                             not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
-
-                            output.file.do_publish("Auto Publish", True)
-                            shutil.rmtree(path)
-                            shutil.copytree(copy_dir, path,
-                                            ignore=lambda dir, files:
-                                            [f for f in files if
-                                             not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
-                        else:
-                            textures_path = output.get_direct_read_path(TexturesFolder.LOW_DIR)
-                            if not os.path.isdir(textures_path) or not os.listdir(textures_path):
-                                output.generate_multi_resolutions(asynchronous=False, optimize_images=True)
-
-                            if asset.name() not in asset_textures:
-                                asset_textures[asset.name()] = dict()
-
-                                for texture in os.listdir(textures_path):
-                                    base = texture.rsplit('.', 1)[0]
-                                    asset_textures[asset.name()][base] = os.path.join(textures_path, texture)
-
-                            base = basename.rsplit('.', 1)[0]
-                            if base in asset_textures[asset.name()]:
-                                new_path = asset_textures[asset.name()][base]
-
-        if not new_path:
-            new_path = repair_texture_path(image_path, low=True)
-        else:
-            new_path = repair_texture_path(new_path, low=True)
-
-        if new_path != image_path:
-            if os.path.isfile(compute_smart_path(new_path)):
-                messager('\tChange path %s to %s' % (os.path.basename(image_path), new_path))
-                cmds.setAttr(node + '.fileTextureName', new_path, type='string')
-            else:
-                messager('\tFailed to change path: cannot find valid path for %s (new_path=%s)'
-                         % (os.path.basename(image_path), new_path))
-                errors.append(os.path.basename(image_path))
-    return processed, errors
-
-
 class BuildMayaWorkJob(MayaLocalJob):
     _work = flow.Parent(2)
 
@@ -126,59 +45,6 @@ class FakeMayaWorker(FakeWorker):
     def warning(self, message):
         from qtpy import QtWidgets
         QtWidgets.QMessageBox.warning(None, "Update Warning", message)
-
-
-class RepathTexturesJob(MayaLocalJob):
-    _asset = flow.Parent(7)
-    _task = flow.Parent(5)
-    _work = flow.Parent(3)
-    _group = flow.Parent(2)
-
-    def get_blender_exe(self):
-        return self._work.file.blender_edit._get_executable('')
-
-    def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        worker.set_log_filename(self.get_log_filename())
-
-        main_source = self._work.file
-        utils.open_scene(main_source.working_path())
-        processed, errors = repath_broken_textures(self, messager=worker.message)
-
-        if errors:
-            for error in errors:
-                worker.warning('\tFailed to change path: cannot find valid path for %s' % error)
-
-        message = "SMKS Repath (%s images processed)" % len(processed)
-        utils.save_scene()
-        main_source.do_publish(publish_message=message, also_validate=True)
-        self._group.done.set(True)
-
-
-class SubmitRepathTexturesJob(RunJobAction):
-
-    def _configure_job(self, job, button):
-        pass
-
-
-class RepathTexturesJobs(SingleRunningJobs):
-
-    @classmethod
-    def mapped_type(cls):
-        return RepathTexturesJob
-
-
-class SubmitRepathJob(RunJobAction):
-
-    def _configure_job(self, job, button):
-        pass
-
-
-class RepathTexturesGroup(flow.Object):
-    done = flow.BoolParam()
-    jobs = flow.Child(RepathTexturesJobs).ui(expanded=True)
-    submit = flow.Child(SubmitRepathJob)
 
 
 class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
@@ -272,6 +138,7 @@ class _MayaWorkScene(MayaScene):
 
 
 class MayaWork(Work):
+    _parent = flow.Parent()
     _maya_context = flow.Child(MayaContext)
 
     def get_environment_namespace(self):
@@ -292,56 +159,73 @@ class MayaWork(Work):
 
     def on_maya_load(self):
         """
-        Override this function to add start behavior when opening Maya
+        Here we make sure the type of actors are correctly set,
+        as reference of reference replacement can't be saved by maya,
+        so we switch manually to the stored type in inputs on scene startup
         """
+
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.work_files.maya.anim import AnimAssemblyController
+
+        for casted in self.get_casting().mapped_items():
+            if not casted.enabled.get():
+                continue
+            namespace = casted.namespace.get()
+            if len(utils.cmds.ls("{}:*".format(namespace), transforms=True)) > 2:
+                continue
+            try:
+                utils.load_reference(namespace)
+            except Exception as e:
+                print(casted.name(), e)
+        utils.set_range(*self.get_scene_range())
+
+        set_inputs = [i for i in self.get_task().inputs.mapped_items() if isinstance(i, SetActorInput)]
+        actors_manager = AnimAssemblyController(self.get_task(), self.get_task().get_default_work())
+
+        for set_input in set_inputs:
+            set_namespace = set_input.namespace.get()
+            for actor in set_input.actors.mapped_items():
+                if not actor.enabled.get():
+                    continue
+                actor_namespace = "{}:{}".format(set_namespace, actor.namespace.get())
+                ref_node = "{}RN".format(actor_namespace)
+
+                try:
+                    actors_manager.update_actor_ref_path(ref_node, actor_namespace)
+                except Exception as e:
+                    print("\tError when changing actor {}: {}".format(actor_namespace, e))
+                else:
+                    try:
+                        utils.load_reference(ref_node)
+                    except Exception as e:
+                        self.logger.warning("\tError when loading {}: {}".format(ref_node, e))
+
         self._apply_open_hooks(work=self)
+
+    def get_scene_range(self):
+        try:
+            return self._asset.montage.get_scene_range()
+        except AttributeError:
+            return 1, 200
+
+    def get_casting(self):
+        return self._asset.casting
 
     def on_maya_save(self):
         """
         Override this function to add start behavior when opening Maya
         """
         self._apply_save_hooks(work=self)
+        self.file.lock()
+        self.file.touch()
+        self.touch()
 
     def get_context_node(self):
         return self._maya_context
 
     def get_build_work_job_type(self):
         return BuildMayaWorkJob
-
-    def update_sets_inputs_casting_from_scene(self):
-        from collections import defaultdict
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
-
-        sets = defaultdict(list)
-        inputs = self.get_task().inputs
-
-        references = utils.ls(rf=True)
-        for ref in references:
-            try:
-                namespace = utils.cmds.referenceQuery(ref, namespace=True)
-            except RuntimeError:
-                continue
-            if namespace.startswith(':'):
-                namespace = namespace[1:]
-            if ":" not in namespace:
-                continue
-            set_namespace, asset_namespace = namespace.split(":")
-            sets[set_namespace] += [asset_namespace]
-
-        for set_name, asset_names in sets.items():
-            if not inputs.has_mapped_name(set_name):
-                continue
-            set_input = inputs.get_mapped(set_name)
-            if not isinstance(set_input, SetActorInput):
-                continue
-            set_casting = set_input.actors.mapped_items()
-            casted_names = [i.name() for i in set_casting]
-            casting_diff = set(casted_names) - set(asset_names)
-            if not casting_diff:
-                continue
-            for diff in casting_diff:
-                set_input.actors.remove(diff)
 
     def update_actors_types_from_scene(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -493,7 +377,7 @@ class MayaWork(Work):
             AssetRef, MayaActorAnimBaked, MayaActorGPUBaked
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset import CameraAsset
-        from smks_studio.flow.burrow.work_files.maya.lighting import MayaPreLightingWork
+        from smks_studio.flow.burrow.work_files.maya.lighting import MayaConfoRenderWork
         product = ipt.product.get()
         if isinstance(product, MayaActorAnimBaked):
             if isinstance(product, (MayaSetActorAnimBaked, MayaSetActorGPUBaked)):
@@ -509,7 +393,7 @@ class MayaWork(Work):
 
                 if isinstance(asset, CameraAsset):
                     group = group[:-1]
-        elif isinstance(product, MayaPreLightingWork):
+        elif isinstance(product, MayaConfoRenderWork):
             return
         else:
             group = ("ASSETS", product.get_asset().ASSET_SHORT_TYPE)
@@ -543,7 +427,6 @@ class MayaWork(Work):
         elif isinstance(input, ProductRefInput):
             version = input.version.get()
             input = input.product.get()
-
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             if ext in ('.ma', '.mb', '.abc', '.fbx'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
@@ -571,6 +454,14 @@ class MayaWork(Work):
                     shading.repath_texture(input_path, worker.message)
                     reference = input_path
 
+        elif isinstance(input, MayaWork):
+            maya_utils.ensure_reference(
+                input_path,
+                namespace=namespace,
+                loaded=enabled,
+                messager=worker.message,
+                parent=parent
+            )
         elif enabled and ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
             # For files not handled by smks_studio (which is not versioned)
             try:
@@ -589,6 +480,20 @@ class MayaWork(Work):
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.remove_smooth_preview()
+
+        # Fit perspective camera to objects in scene
+        utils.cmds.select(utils.cmds.ls(type="mesh"))
+        utils.cmds.viewFit("perspShape", fitFactor=100)
+
+        # Take a snapshot
+        scene_path = utils.current_scene_path()
+        thumbnail_file = os.path.join(
+            os.path.dirname(scene_path),
+            ".thumbnail", os.path.basename(scene_path)
+        )
+        thumbnail_file = utils.take_snapshot(thumbnail_file)
+        self.set_thumbnail(thumbnail_file)
+        self._task.set_thumbnail(thumbnail_file)
 
     def update(self, **kwargs):
         try:
@@ -668,7 +573,8 @@ class MayaWork(Work):
             worker.warning(warning)
         if errors:
             error = "\n".join(
-                "Error when handling {}: {}".format(name, str(e)) for (name, e, _) in errors
+                "Error when handling {}: {}. {}".format(
+                    name, str(e), traceback_message) for (name, e, traceback_message) in errors
             )
             raise RuntimeError(error)
 
@@ -676,6 +582,11 @@ class MayaWork(Work):
 
         self.post_configure_scene(worker, is_update)
 
+        # Apply hooks at the end
+        worker.set_progress(90, 100, "Apply Init Hook")
+        self._apply_init_hooks(work=self)
+
+        worker.set_progress(95, 100, "Saving")
         maya_utils.save_scene(work_file, worker.message)
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')

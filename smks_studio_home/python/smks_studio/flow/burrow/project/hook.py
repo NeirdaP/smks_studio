@@ -15,11 +15,11 @@ class WhenToExecuteChoice(SmksMultiChoice):
 
     DEFAULT_EDITOR = "smks_multichoice"
 
-    INIT, OPEN, SAVE, PUBLISH = "Initialisation", "Opening", "Before Save", "Before Publish"
+    INIT, OPEN, SAVE, PUBLISH = "Initialize", "Opening", "Before Save", "Before Publish"
 
     def choices(self):
         return [
-            self.OPEN, self.SAVE, self.PUBLISH
+            self.INIT, self.OPEN, self.SAVE, self.PUBLISH
         ]
 
 
@@ -80,7 +80,7 @@ class HookScript(File):
         only_users = self.only_for_user.get()
         if only_users.strip():
             only_users = set(user.strip() for user in only_users.split(';'))
-            if getpass.getuser() not in only_users:
+            if self.root().session().cmds.Flow.current_user()["account_name"] not in only_users:
                 return
 
         if self.use_valid.get():

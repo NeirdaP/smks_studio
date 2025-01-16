@@ -2,6 +2,7 @@ import os
 
 from kabaret import flow
 from ..settings.montage import Montage
+from smks_studio.flow.burrow.project.casting import Casting
 
 from ..task import Task
 from ..task.tasks import Tasks
@@ -10,7 +11,7 @@ from ..task.tasks import Tasks
 class Entity(Task):
     """
     An entity is a list of tasks
-    It can be an Asset, a Shot, a Set...
+    It can be an Asset a Set, a Shot, a Sequence
     """
 
     TYPENAME = "Group"
@@ -33,10 +34,13 @@ class Entity(Task):
 
     def get_task_of_type(self, task_type, create=False, strict=False):
         """
-        :param type task_type:
-        :param bool create: create a task of this type if not exists
-        :param bool strict: if True, find exactly this type and not a subclass
-        :rtype: smks_studio.flow.common.task.product_task.ProductTask
+        Args:
+            task_type (type[smks_studio.flow.common.task.product_task.ProductTask]) : Task type to get
+            create (bool): Create a task of this type if does not exist
+            strict (bool): If True, finds exactly this type and not a subclass
+
+        Returns:
+            (smks_studio.flow.common.task.product_task.ProductTask): Found Task type, None if nothing found
         """
         return self.tasks.get_task_of_type(task_type, create=create, strict=strict)
 
@@ -130,12 +134,13 @@ class Entity(Task):
         raise NotImplementedError()
 
 
-class EntityWithMontage(Entity):
+class EntityWithCastingAndMontage(Entity):
     """
-    Base class for Shot and Set since they need a montage
+    Base class for Asset, Set, Shot and Sequences, or anything that needs casting and montage
     """
 
     montage = flow.Child(Montage)
+    casting = flow.Child(Casting)
 
     def get_montage(self):
         return self.montage

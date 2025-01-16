@@ -148,7 +148,8 @@ class MusterConfig(flow.Object):
             super(MusterConfig, self).compute_child_value(child_value)
 
     def get_user_and_password(self):
-        return str(getpass.getuser()), str(self.password_mode.get_password())
+        return (str(self.root().session().cmds.Flow.current_user()["account_name"]),
+                str(self.password_mode.get_password()))
 
 
 class OpenMusterConsoleAction(flow.Action):
@@ -265,7 +266,7 @@ class Muster(Dispatcher):
         return self.run_mpython(jobs_paths.__file__.replace('.pyc', '.py'), ids)
 
     def dict_to_env_str(self, env):
-        IS_MUSTER9 = True  # getpass.getuser() in ('zwib', 'dee')
+        IS_MUSTER9 = True
         if not IS_MUSTER9:
             # MUSTER8:
             env_str = ','.join(['%s=%s' % (k, v) for k, v in sorted(env.items())])
@@ -334,97 +335,6 @@ class Muster(Dispatcher):
             "START_CALLBACK_OID": ("string", job_start_callback_oid),
             "END_CALLBACK_OID": ("string", job_end_callback_oid)
         }
-
-    def submit_vray_job(self, template_id, dept, project_tools_path, scene_object,
-                        render_folders, version, maya_project_path, render_eids, cam_names,
-                        vrak_render_layer, first, last, step, image_extension, image_width,
-                        image_height, environment, pools='SUPA_ALL', priority=1, packet_size=5,
-                        paused=True, inherit_previous_render=False, job_start_callback_oid="",
-                        job_end_callback_oid=""):
-        from . import maya_render_vrak_hooker
-        from .worker import submit_job
-
-        logger = logging.getLogger('kabaret.smks_studio.muster')
-        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
-
-        # Muster API is no unicode compatible :/
-        dept = str(dept)
-        version = str(version)
-        maya_project_path = str(maya_project_path)
-        pools = str(pools)
-        render_eids = [str(i) for i in render_eids]
-        cam_names = [str(i) for i in cam_names]
-        image_extension = str(image_extension)
-
-        scene_oid = str(scene_object.oid())
-
-        project_name = str(self.root().project().name())
-        vs_system = self.root().project().versioning_system()
-
-        # Set the version on the files we render:
-        messager("Getting scene\nprogress:10")
-        scene_path = str(vs_system.get_direct_read_path(scene_object, revision_path=True, in_repo=True))
-        vrak_path = str(vs_system.get_direct_read_path(vrak_object))
-
-        vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
-        vs_system.add_version_to_version(vrak_object, version, vs_system.get_valid_version())
-
-        scene_name = os.path.basename(scene_path)
-        job_folder_path = self.job_folder_path(project_name, dept, scene_object)
-
-        jobs = []
-        i = 0
-        max = len(cam_names) * len(render_eids)
-        for cam_name in cam_names:
-            for render_eid in render_eids:
-                messager("Configure Job for %r %r\nprogress:%r" % (cam_name, render_eid, 20 + i * 50.0 / max))
-                target = dict()
-                render_name = render_eid.rsplit('/', 1)[-1]
-                output_folder = render_folders.get_folder_from_scene_name_and_render_name(
-                    scene_name, render_name, True
-                )
-                img_basename = os.path.basename(output_folder.path())
-
-                destination_folder, layer_version = self.get_versioned_path(output_folder, version)
-
-                pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
-                    vrak_path, render_eid, project_name, project_tools_path,
-                )
-                target['job_name'] = self.compute_job_name(project_name, scene_path, version, cam_name, render_name)
-                target['job_file'] = scene_path
-                target['job_output_folder'] = destination_folder
-                target['extra'] = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
-                    vrak_render_layer,
-                    os.path.join(target['job_output_folder'], img_basename).replace('\\', '/'),
-                    image_extension,
-                    image_width,
-                    image_height,
-                    cam_name,
-                    pre_render_cmd,
-                )
-                jobs.append(target)
-                i += 1
-        specific_params = self.make_base_muster_params(
-            environment, job_start_callback_oid, job_end_callback_oid
-        )
-        jobs_id = []
-        i = 0
-
-        while jobs[i:i + self.MAX_JOBS]:
-            messager("Submitting jobs\nprogress:%r" % (70 + i * 30 / len(jobs)))
-            jobs_id = jobs_id + self.run_mpython(
-                submit_job.__file__.replace('.pyc', '.py'),
-                template_id=template_id, project_name=project_name,
-                env=environment.get_env(None, for_rendering=True), jobs=jobs[i:i + self.MAX_JOBS],
-                job_folder_path=job_folder_path, project_path=maya_project_path, frames=(first, last, step),
-                priority=priority, packet_size=packet_size, pools=pools,
-                dept=dept, paused=paused,
-                specific_params=specific_params,
-                notes=''
-            )
-            i += self.MAX_JOBS
-        messager("Submited\nprogress:100")
-        return jobs_id
 
     def submit_mental_ray_job(
             self,

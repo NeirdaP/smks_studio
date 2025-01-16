@@ -290,6 +290,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
                 return self.file.inject_file.oid()
             except AttributeError:
                 return None
+
         return super(BaseProduct, self).get_child_relative_oid(relation)
 
     @classmethod
@@ -717,6 +718,20 @@ class Products(SmksMap, FolderMixin):
         product.main_source.set(input)
         return product
 
+    def get_product_mapped_name(self, basename, object_type=None):
+        if not object_type:
+            object_type = self._task.get_default_product_type()
+
+        basename = self.get_product_basename(basename, object_type)
+        mapped_name = basename.replace("-", "_")
+        return mapped_name
+
+    def get_product_basename(self, basename, object_type=None):
+        if not object_type:
+            object_type = self._task.get_default_product_type()
+        basename = f"{basename}-{object_type.TYPENAME}_{self._task.TASK_SHORT_TYPE}"
+        return basename
+
     def add(self, basename, object_type=None, main_source=None):
         if not basename:
             basename = self._task.get_default_product_name()
@@ -725,13 +740,9 @@ class Products(SmksMap, FolderMixin):
 
         current_files = [product.file for product in self.mapped_items()]
 
-        basename = "{}-{}_{}".format(
-            basename,
-            object_type.TYPENAME,
-            self._task.TASK_SHORT_TYPE,
-        )
+        basename = self.get_product_basename(basename, object_type)
+        mapped_name = self.get_product_mapped_name(basename, object_type)
 
-        mapped_name = basename.replace("-", "_")
         if self.has_mapped_name(mapped_name):
             if object_type:
                 self.change_type(mapped_name, object_type)

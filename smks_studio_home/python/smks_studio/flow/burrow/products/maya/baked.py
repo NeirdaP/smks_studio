@@ -155,6 +155,7 @@ class MayaAnimBaked(MayaAlembicBaked):
     TYPENAME = 'AnimBaked'
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
+    namespace = flow.Param("")
 
     def update_from_source(self, source, wait_timeout=0):
         pass
@@ -386,6 +387,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
     namespace = flow.Param("").ui(editable=False)
     asset_from = SmksConnection(flow.Object)
     parallel = flow.BoolParam(False)
+    force_copy_vertices = flow.BoolParam(False)
 
     def get_related_input(self):
         return self._task.inputs.get_mapped(self.namespace.get())
@@ -447,12 +449,12 @@ class MayaActorAnimBaked(MayaAnimBaked):
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        meshes = self.get_meshes_to_bake()
+        meshes = self.get_objects_to_export()
         shot_range = self._task.get_shot().get_range_with_preroll()
 
         maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
 
-    def get_meshes_to_bake(self):
+    def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         namespace = self.namespace.get()
         asset = self.asset_from.get()
@@ -464,8 +466,8 @@ class MayaActorAnimBaked(MayaAnimBaked):
             asset.get_bake_output_set_name(),
             namespace=namespace
         )
-        meshes = maya_utils.filter_set_content(bksn_set_name) + \
-                 maya_utils.filter_set_content(bake_output_set_name)
+        meshes = maya_utils.list_set_content(bksn_set_name) + \
+                 maya_utils.list_set_content(bake_output_set_name)
         return meshes
 
     def export(self):
@@ -477,7 +479,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         filepath = self.file_path()
 
-        meshes = self.get_meshes_to_bake()
+        meshes = self.get_objects_to_export()
         shot_range = self._task.get_shot().get_range_with_preroll()
         abc.export_alembic(
             filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1],
@@ -515,18 +517,19 @@ class MayaActorSetBaked(MayaActorAnimBaked):
         return MakeMayaProductJob
 
     def pre_make_product(self):
-        # Clear existing referenced actors
-        self.set_alembics.clear()
-
         # Add alembics from referenced actor of corresponding set input
         set_input = self._task.inputs.get_mapped(self.namespace.get())
         if not set_input:
+            # Clear existing referenced actors
+            self.set_alembics.clear()
             return
 
         for ref_actor in set_input.actors.mapped_items():
-            self.add_set_alembic_from_set_input_ref_actor(ref_actor)
+            if not ref_actor.enabled.get():
+                continue
+            self.ensure_set_alembic_from_set_input_ref_actor(ref_actor)
 
-    def add_set_alembic_from_set_input_ref_actor(self, actor):
+    def ensure_set_alembic_from_set_input_ref_actor(self, actor):
         """
         Add an alembic in self.set_alembics depending on given actor
         :param SetActorInput actor: actor coming from set input
@@ -535,7 +538,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
 
         actor_type = actor.actor.get_actor_type()
         name = actor.namespace.get()
-        namespace = "{}:{}".format(self.namespace.get(), actor.namespace.get())
+        namespace = f"{self.namespace.get()}:{actor.namespace.get()}"
         if actor_type is MayaGPUActor:
             if self.set_alembics.has_mapped_name(MayaSetActorGPUBaked.TYPENAME):
                 product = self.set_alembics.get_mapped(MayaSetActorGPUBaked.TYPENAME)
@@ -545,7 +548,11 @@ class MayaActorSetBaked(MayaActorAnimBaked):
             product.assets.add_ref(actor.asset.get(), name, namespace)
             product.namespace.set(self.namespace.get())
         else:
-            product = self.set_alembics.add(name, MayaSetActorAnimBaked)
+            if self.set_alembics.has_mapped_name(name):
+                product = self.set_alembics.get_mapped(name)
+            else:
+                product = self.set_alembics.add(name, MayaSetActorAnimBaked)
+
             product.main_source.set(self.main_source.get())
             product.namespace.set(namespace)
             product.asset_from.set(actor.asset.get())
@@ -708,7 +715,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         from smks_studio.flow.burrow.project.asset import MayaGPUActor
         from smks_studio.flow.burrow.project.asset import MayaLayoutActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_core.naming_conventions import get_convention
+        from smks_core.api.smks_studio import get_convention
 
         # Get all the namespace of Actor GPU/Layout
         namespaces = [task_input.namespace.get() for task_input in self._task.inputs.mapped_items()

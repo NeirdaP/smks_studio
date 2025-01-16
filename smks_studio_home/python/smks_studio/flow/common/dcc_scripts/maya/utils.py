@@ -77,7 +77,7 @@ def temporary_context():
             cmds.undo()
         except RuntimeError:  # There are no more commands to undo.
             pass
-        if e:
+        if e is not None:
             raise e
 
 @contextlib.contextmanager
@@ -115,6 +115,17 @@ def not_undoable():
         yield
     finally:
         cmds.undoInfo(stateWithoutFlush=True)
+
+
+def reset_pivots(objects):
+    for obj in objects:
+        cmds.move(0, 0, 0, "{}.scalePivot".format(obj), "{}.rotatePivot".format(obj))
+        try:
+            cmds.makeIdentity(obj, apply=True)
+            cmds.deformer(obj, type='ffd')
+            cmds.delete(obj, constructionHistory=True)
+        except RuntimeError as e:
+            print(e)
 
 
 def remove_transforms(objects):
@@ -282,6 +293,15 @@ def apply_transforms(objects):
             object, apply=True, translate=True, rotate=True, scale=True,
             normal=True, preserveNormals=True
         )
+
+
+def freeze_vertices_transforms(objects):
+    """
+    Apply vertices transforms of the given objects
+    """
+    for object in objects:
+        cmds.lattice(object, objectCentered=True)
+        cmds.delete(object, constructionHistory=True)
 
 
 def clear_transforms(objects):
@@ -634,7 +654,7 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
     attempt = 0
     while attempt < 3:
         cmds.select(objects, r=True, ne=True)
-        messager("Exporting {}".format(cmds.ls(sl=True)))
+        messager("Exporting {}".format(objects))
         try:
             messager('Export {} scene {}'.format(file_type, file_path))
             cmds.file(
@@ -963,7 +983,7 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
 
 def find_backward_compatible_set(set_name, namespace=None):
     """
-    Output sets used to have the asset name in there names, but it's not the case anymore
+    Output sets used to have the asset name in their names, but it's not the case anymore
     This function makes the old set names still compatible with the new system
     :param str set_name: set name to find
     :param str namespace: namespace that has the set
@@ -1329,16 +1349,12 @@ def filter_objects(content, all_descendants=True, object_types=None):
     if not object_types:
         return content
 
-    result = []
-    for obj in content:
-        if not cmds.listRelatives(obj, s=True):
-            continue
-        sub_type = cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0])
-        type = cmds.objectType(obj)
-        if type in object_types or sub_type in object_types:
-            result.append(obj)
+    content = [obj for obj in content if
+               cmds.objectType(obj) == "transform"
+               and cmds.listRelatives(obj, s=True)
+               and cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0]) in object_types]
 
-    return result
+    return content
 
 
 def ensure_group_exists(group_path, messenger=None):
@@ -1549,76 +1565,18 @@ def _fill_xform_data(transform, transform_real_name, data_dict):
             data_dict["transforms"][transform_real_name][plug_real_name] = value
 
 
-def merge_alembic(alembic_path, merge_list, worker=None):
+def copy_vertices(objects, relations, worker=None):
     """
-    Merges the given alembic to the given objects
-    :param str alembic_path: path of the alembic
-    :param list[str] merge_list: list of object to merge the alembic on
-    :return:
+    Copy vertices of given objects based on a relations dict
+    Args:
+        objects: objects to copy vertices
+        relations: dict of relations for each objects
+        worker: worker
     """
-    import maya.mel as mel
     import maya.OpenMaya as om
     if not worker:
-        worker = worker or print_message
-    temp_group_name = "alembic_import_tmp"
-    temp_node = "temp_alembic_node"
-    temp_node = cmds.createNode("addDoubleLinear", n=temp_node)
-    cmds.group(n=temp_group_name, em=True, w=True)
-    cmd = 'AbcImport -mode import -reparent "|{}" "{}";'.format(temp_group_name, alembic_path)
-
-    data_dict = {"transforms": defaultdict(dict),
-                 "connections": defaultdict(dict)}
-    relation_dict = defaultdict(dict)
-    failures = []
-
-    # First we add shapes of meshes from the merge_list (if not already in there)
-
-    merge_list_with_shapes = []
-    for obj in merge_list:
-        merge_list_with_shapes.append(obj)
-        if cmds.objectType(obj) == "transform":
-            shapes = cmds.listRelatives(obj, s=True, type="mesh")
-            for shape in shapes:
-                if shape not in merge_list:
-                    merge_list_with_shapes.append(shape)
-
-    # We add the current objects contained in the scene from the merge_list in the relation_dict,
-    # they will be the destination
-    # (We add them before importing the alembic, as the names would clash)
-
-    for obj in merge_list_with_shapes:
-        relation_dict[obj]["destination"] = cmds.ls(obj, l=True)[0]
-
-    # Then we import the alembic
-    alembic_node = mel.eval(cmd)
-    alembic_content = cmds.listRelatives(temp_group_name, ad=True, f=True)
-    transforms = [obj for obj in alembic_content if cmds.objectType(obj) == "transform"]
-
-    # We add the imported stuff as the source in the relation dict
-    for obj in alembic_content:
-        relation_dict[obj.split("|")[-1]]["source"] = obj
-
-    # If the imported content of the alembic has no connection with alembic node,
-    # alembic node is not created
-
-    if alembic_node:
-        # Connect a temp node to the alembic node, so it's not deleted automatically
-        # by Maya if it has no more connection at some point in the process
-        cmds.connectAttr("{}.speed".format(alembic_node), "{}.input1".format(temp_node))
-
-        # Get all connections from alembic node
-        plugs = cmds.listConnections(alembic_node, s=False, sh=True, p=True, scn=True)
-
-        for destination_plug in plugs:
-            destination_node = destination_plug.split(".")[0].split("|")[-1]
-            source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True, scn=True)[0]
-            destination_plug_real_name = destination_plug.split("|")[-1]
-            data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
-
-    # Check for the alembics shapes, if they have no connections in the .inMesh,
-    # connect there .outMesh directly to the source object
-
-    for obj, relation in relation_dict.items():
+        worker = print_message
+    for obj, relation in zip(objects, relations):
         if not relation.get("source") or not cmds.objectType(relation.get("source")) == "mesh":
             continue
 
@@ -1662,7 +1620,6 @@ def merge_alembic(alembic_path, merge_list, worker=None):
 
             destination_points_array = om.MPointArray()
             destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
-
             if source_points_array.length() != destination_points_array.length():
                 worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
                                "You may find unexpected results for this mesh".format(obj))
@@ -1677,9 +1634,93 @@ def merge_alembic(alembic_path, merge_list, worker=None):
                 destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
             except RuntimeError as e:
                 worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
-            # else:
-            #     get_logger().debug("Successfully copied normals of '{}'".format(obj))
 
+
+def merge_alembic(
+        alembic_path,
+        merge_list,
+        force_copy_vertices=False,
+        worker=None):
+    """
+    Merges the given alembic to the given objects
+    Args:
+        alembic_path (str): path of the alembic
+        merge_list (list[str]): list of object to merge the alembic on
+        force_copy_vertices (bool): If true, copies vertices
+        of the source to the destination
+        worker: worker
+    """
+
+    import maya.mel as mel
+
+    if not worker:
+        worker = print_message
+    temp_group_name = "alembic_import_tmp"
+    temp_node = "temp_alembic_node"
+    temp_node = cmds.createNode("addDoubleLinear", n=temp_node)
+    cmds.group(n=temp_group_name, em=True, w=True)
+    cmd = 'AbcImport -mode import -reparent "|{}" "{}";'.format(temp_group_name, alembic_path)
+
+    data_dict = {"transforms": defaultdict(dict),
+                 "connections": defaultdict(dict)}
+    relation_dict = defaultdict(dict)
+    failures = []
+
+    # First we add shapes of meshes from the merge_list (if not already in there)
+
+    merge_list_with_shapes = []
+    for obj in merge_list:
+        merge_list_with_shapes.append(obj)
+        if cmds.objectType(obj) == "transform":
+            shapes = cmds.listRelatives(obj, s=True, type="mesh")
+            for shape in shapes:
+                if shape not in merge_list:
+                    merge_list_with_shapes.append(shape)
+
+    # We add the current objects contained in the scene from the merge_list in the relation_dict,
+    # they will be the destination
+    # (We add them before importing the alembic, as the names would clash)
+
+    for obj in merge_list_with_shapes:
+        relation_dict[obj]["destination"] = cmds.ls(obj, l=True)[0]
+
+    # Then we import the alembic
+    alembic_node = mel.eval(cmd)
+    alembic_content = cmds.listRelatives(temp_group_name, ad=True, f=True) or []
+    if not alembic_content:
+        worker.warning("Warning: Alembic '{}' is empty".format(alembic_path))
+    transforms = [obj for obj in alembic_content if cmds.objectType(obj) == "transform"]
+
+    # We add the imported stuff as the source in the relation dict
+    for obj in alembic_content:
+        relation_dict[obj.split("|")[-1]]["source"] = obj
+
+    # If the imported content of the alembic has no connection with alembic node,
+    # alembic node is not created
+
+    if alembic_node:
+        # Connect a temp node to the alembic node, so it's not deleted automatically
+        # by Maya if it has no more connection at some point in the process
+        cmds.connectAttr("{}.speed".format(alembic_node), "{}.input1".format(temp_node))
+
+        # Get all connections from alembic node
+        plugs = cmds.listConnections(alembic_node, s=False, sh=True, p=True, scn=True)
+
+        for destination_plug in plugs:
+            destination_node = destination_plug.split(".")[0].split("|")[-1]
+            source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True, scn=True)[0]
+            destination_plug_real_name = destination_plug.split("|")[-1]
+            data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
+
+    # Check for the alembics shapes, if they have no connections in the .inMesh,
+    # connect there .outMesh directly to the source object
+    if force_copy_vertices:
+        relations = [relation_dict.get(obj) for obj in relation_dict.keys()]
+        copy_vertices(
+            objects=relation_dict.keys(),
+            relations=relations,
+            worker=worker
+        )
     # Get all transforms data
     for transform in transforms:
         transform_real_name = transform.split("|")[-1]
@@ -1896,7 +1937,6 @@ def load_reference(ref, force=False, messager=None, **kwargs):
         if 'RN' not in node:
             node += 'RN'
         ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
-
     if force or not cmds.referenceQuery(node, isLoaded=True):
         try:
             cmds.file(ref_scene_path, loadReference=node, **kwargs)
@@ -1956,11 +1996,16 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
     try:
         existing_path = cmds.referenceQuery(node, filename=True)
     except RuntimeError as e:
+        messager(e)
         return add_reference(ref_scene_path, parent=parent, namespace=namespace, loaded=loaded, messager=messager)
     if loaded:
         if reload or not cmds.referenceQuery(node, isLoaded=True) or \
                 os.path.abspath(existing_path) != os.path.abspath(ref_scene_path):
-            cmds.file(ref_scene_path, loadReference=node)
+            try:
+                cmds.file(ref_scene_path, loadReference=node)
+            except RuntimeError as e:
+                # In case the reference node cannot be loaded, if it points on a file that does not exist
+                messager(e)
         for root in reference_roots(namespace):
             try:
                 locked = cmds.lockNode(root, q=True)[0]
@@ -2205,6 +2250,38 @@ def import_render_settings(file_path):
         data = json.load(file)
     renderSettings.decode(data)
 
+def import_render_layers(file_path):
+    import maya.app.renderSetup.model.renderSetup as renderSetup
+    import json
+    render_layer_encoding = []
+
+    for layer in renderSetup.instance().getRenderLayers():
+        render_layer_encoding.append(layer.encode())
+
+    with open(file_path, 'r') as file:
+        json_dicts = json.load(file)
+
+        for json_dict in json_dicts:
+            render_layer_encoding.append(json_dict)
+
+        renderSetup.instance().decode({'renderSetup': {'renderLayers': render_layer_encoding}},
+                                      renderSetup.DECODE_AND_OVERWRITE, None)
+
+def export_render_layers(file_path):
+    """
+    Exports render layers of the current scene to the given file path (as a json file)
+    :param file_path: full path of the json
+    """
+    import maya.app.renderSetup.model.renderSetup as renderSetup
+    import json
+
+    render_layer_encoding = []
+
+    for layer in renderSetup.instance().getRenderLayers():
+        render_layer_encoding.append(layer.encode())
+
+    with open(file_path, "w+") as file:
+        json.dump(render_layer_encoding, fp=file, indent=2, sort_keys=True)
 
 def export_render_settings(file_path):
     """
@@ -2276,8 +2353,45 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
     return new_nodes
 
 
+def find_center_position_of_meshes(meshes):
+    """
+    Finds the center position of the bounding box of given meshes
+    :param list[str] meshes: list of meshes
+    :return: center position
+    :rtype: list[float, float, float]
+    """
+    # Get the bounding box values for the first selected object
+    first_object = meshes[0]
+    bbox_min = cmds.getAttr(first_object + ".boundingBoxMin")[0]
+    bbox_max = cmds.getAttr(first_object + ".boundingBoxMax")[0]
+
+    # Initialize the total bounding box min and max values
+    total_bbox_min = list(bbox_min)
+    total_bbox_max = list(bbox_max)
+
+    # Calculate the total bounding box by iterating over all selected objects
+    for obj in meshes[1:]:
+        bbox_min = cmds.getAttr(obj + ".boundingBoxMin")[0]
+        bbox_max = cmds.getAttr(obj + ".boundingBoxMax")[0]
+
+        for i in range(3):
+            total_bbox_min[i] = min(total_bbox_min[i], bbox_min[i])
+            total_bbox_max[i] = max(total_bbox_max[i], bbox_max[i])
+
+    # Calculate the center position based on the total bounding box
+    center_position = [(total_bbox_min[0] + total_bbox_max[0]) / 2.0,
+                       (total_bbox_min[1] + total_bbox_max[1]) / 2.0,
+                       (total_bbox_min[2] + total_bbox_max[2]) / 2.0]
+
+    return center_position
+
+
+def get_object_name_from_path(path):
+    return path.split("|")[-1]
+
+
 def handle_baked_assignations(messager):
-    from smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
+    from third_party.smks_core.api.smks_studio import assign_from_baked_assignations
     assign_from_baked_assignations(None)
 
 
@@ -3068,10 +3182,56 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
     return filepath
 
 
+def assign_lambert(objects_to_assign, shader_name, color=None):
+    """
+    Assigns a lambert to given objects
+    If the shader does not already exist, creates it
+    :param objects_to_assign: objects to assign the shader to
+    :param shader_name: name of shader
+    :param color: color (optional)
+    :return: shader
+    """
+    shader = shader_name
+    if not cmds.objExists(shader_name):
+        shader = cmds.shadingNode(
+            "lambert",
+            n=shader_name,
+            asShader=True
+        )
+        if color:
+            cmds.setAttr(
+                "{}.color".format(shader),
+                color[0], color[1], color[2],
+                type="double3"
+            )
+    shader_engine = cmds.listConnections("{}.outColor".format(shader))
+    if not shader_engine:
+        shader_engine = cmds.sets(
+            n="{}SG".format(shader_name),
+            em=True, noSurfaceShader=True,
+            renderable=True
+        )
+        cmds.connectAttr(
+            "{}.outColor".format(shader),
+            "{}.surfaceShader".format(shader_engine),
+            force=True
+        )
+    else:
+        shader_engine = shader_engine[0]
+
+    cmds.sets(
+        objects_to_assign,
+        e=True,
+        forceElement=shader_engine
+    )
+
+    return shader_name
+
+
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
-    from smks_core.utils.maya.surfacing import shading
+    from third_party.smks_core.api.smks_studio import get_shaders_from_objects, assign_shader
 
     if not messager:
         messager = print_message
@@ -3085,11 +3245,11 @@ def fix_broken_shader(messager=None):
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
 
     for my_referenced_object in cmds.ls(type='mesh'):
-        shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
+        shadingGrps = get_shaders_from_objects([my_referenced_object])
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
             try:
-                shading.assign_shader(material, [my_referenced_object])
+                assign_shader(material, [my_referenced_object])
             except Exception as e:
                 messager("\tCannot fix it ! %r" % e)
 
@@ -3609,7 +3769,7 @@ def clean_maya_covid():
                 fp.writelines(user_content)
 
 
-def take_snapshot(file_path):
+def take_snapshot(file_path, width=512, height=512):
     frame = int(cmds.currentTime(q=True))
 
     if "." in os.path.basename(file_path):
@@ -3627,7 +3787,7 @@ def take_snapshot(file_path):
         showOrnaments=0,
         offScreen=True,
         framePadding=padding,
-        w=910, h=512,
+        w=width, h=height,
         percent=100,
         compression="png",
         quality=100
@@ -3702,3 +3862,48 @@ def show_only(patterns):
     cmds.showHidden()
     cmds.select(cmds.ls(type="transform"), toggle=True)
     cmds.hide()
+
+
+def dock(widget, width=300, height=650, title=""):
+    """
+    Creates a workspaceControl based on the given object name, that will make the widget dockable
+    The workspaceControl will save it's position and where it's docked automatically.
+    :param QtWidgets.QWidget widget: widget to dock
+    :param int width: initial width of dock window
+    :param int height: initial height of dock window
+    :param str title: dock window title
+    """
+
+    from qtpy import QtWidgets, QtCore
+    import shiboken2
+    from maya import OpenMayaUI as omui
+
+    if not title:
+        title = widget.windowTitle()
+
+    control_name = title + "WorkspaceControl"
+
+    if cmds.workspaceControl(control_name, q=True, exists=True):
+        cmds.workspaceControl(control_name, e=True, close=True)
+        cmds.deleteUI(control_name, control=True)
+
+    dock_control = cmds.workspaceControl(
+        control_name,
+        initialWidth=width,
+        initialHeight=height,
+        label=title
+    )
+
+    control_pointer = omui.MQtUtil.findControl(dock_control)
+    control_widget = shiboken2.wrapInstance(int(control_pointer), QtWidgets.QWidget)
+    control_widget.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+    widget.setParent(control_widget)
+
+    control_widget.layout().addWidget(widget)
+
+    # Set dock window icon
+    dock_window_pointer = omui.MQtUtil.findWindow(control_name)
+    if not dock_window_pointer:
+        return
+    dock_window_widget = shiboken2.wrapInstance(int(dock_window_pointer), QtWidgets.QWidget)
+    dock_window_widget.setWindowIcon(widget.windowIcon())

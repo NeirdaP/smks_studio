@@ -56,7 +56,8 @@ def remove_keys(first, last, attributes=None, messager=None, changes=None):
     else:
         curves = cmds.listConnections(attributes, type="animCurve")
 
-    cmds.select(curves)
+    anim_curves = _filter_to_keep_only_temporal(curves)
+    cmds.select(anim_curves)
     sel = om.MGlobal.getActiveSelectionList()
 
     if not changes:
@@ -79,6 +80,17 @@ def remove_keys(first, last, attributes=None, messager=None, changes=None):
             else:
                 k += 1
     return changes
+
+def _filter_to_keep_only_temporal(curves):
+    """
+    Filter animation curves by keeping only temporaly animated ones
+    """
+    ANIM_CURVE_TYPES = [f'animCurve{_}' for _ in ('TL', 'TU', 'TA', 'TT')]
+    anim_curves = []
+    for curve in curves:
+        if cmds.nodeType(curve) in ANIM_CURVE_TYPES:
+            anim_curves.append(curve)
+    return anim_curves
 
 
 def get_animation_keys(first=-1, last=-1, attributes=None, messager=None):
@@ -269,7 +281,7 @@ def init_asset_anim(maya_settings, for_anim_scene, anim_scene, messager=None):
 
 def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, asset, type_ref='Mod', do_actorize=False, messager=None):
     from smks_studio.flow.common.dcc_scripts.maya import utils
-    from smks_core.rigging.actor import actorize
+    from third_party.smks_core.api.smks_studio import actorize
 
     messager = messager or utils.print_message
 
@@ -468,9 +480,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
 def make_controller(name, node, dimensions=None):
     import logging
-    from smks_core.rigging import create
-    from smks_core.utils.maya.bounding_boxes import get_node_dimensions
-    from smks_core.utils.maya.lib import ALL_AXES
+    from third_party.smks_core.api.smks_studio import get_node_dimensions, preset_curve, ALL_AXES
 
     logging.getLogger("smks_core").setLevel(logging.DEBUG)
 
@@ -478,7 +488,7 @@ def make_controller(name, node, dimensions=None):
         dimensions = get_node_dimensions(node)
     if sum(dimensions) < 0.001:
         dimensions = [1, 1, 1]
-    controller = create.create_preset_curve(scale=dimensions, shape_direction=ALL_AXES[1], name=name)
+    controller = preset_curve(scale=dimensions, shape_direction=ALL_AXES[1], name=name)
 
     controller = cmds.ls(str(controller), l=True)
     try:

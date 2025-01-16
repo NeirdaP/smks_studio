@@ -78,6 +78,7 @@ def install_kabaret_ui_client():
             "simonk",
             "acanis",
             "erenault",
+            "lbonnefoy"
             "rdebrie",
             "eserriere",
             "simon.leprat",
@@ -85,8 +86,7 @@ def install_kabaret_ui_client():
             "lam.lethan",
             "raphael.bandet",
             "simon.reynaud",
-            "elodie.renault"
-        )
+            "elodie.renault"        )
 
         REMINDER_LONG_DELAY = 72000
         REMINDER_SHORT_DELAY = 36000
@@ -242,23 +242,18 @@ def install_kabaret_ui_client():
             import maya.cmds as cmds  # UnresolvedImport
             import maya.mel as mel  # UnresolvedImport
 
-            if cmds.menu("KabaretMenu", exists=True):
-                return
-
             gMainWindow = mel.eval('$_=$gMainWindow')
-            kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
-            cmds.menuItem("ShowKabaretAction", parent=kMenu,
-                          label="Show Kabaret Context", command=restart_and_show_kabaret)
+            kMenu = gMainWindow + "|KabaretMenu"
+
+            if not cmds.menu('KabaretMenu', query=True, exists=True):
+                kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
+
+            if 'ShowKabaretAction' not in cmds.menu(kMenu, itemArray=True, query=True):
+                cmds.menuItem("ShowKabaretAction", parent=kMenu, insertAfter="",
+                              label="Show Kabaret Context", command=restart_and_show_kabaret)
 
         def register_view_types(self):
             self.register_view_type(MayaFlowContextView)
-
-            try:
-                from browser_view.view import BrowserView
-            except ImportError:
-                pass
-            else:
-                self.register_view_type(BrowserView)
             self.install_kabaret_menu()
 
         def start_log(self, debug):
@@ -316,7 +311,7 @@ def install_kabaret_ui_client():
 
             self._end_callback_id = OpenMaya.MEventMessage.addEventCallback("quitApplication", self.maya_quit_callback)
 
-            current_user = getpass.getuser()
+            current_user = self.cmds.Flow.current_user()["account_name"]
             if current_user not in self.REMINDER_BLACK_LIST:
                 print("SAVE REMINDER ACTIVE")
                 self.call_save_reminder(0)

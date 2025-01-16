@@ -9,11 +9,13 @@ from kabaret import flow
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction, SmksRelative
 
+from smks_studio.flow.common.file.blast import BlastPlayAction
 from smks_studio.flow.common.file.file import Versionable, File, Folder
 from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder, \
     PlayerProgramChoice
 from smks_studio.flow.common.file.video import Video
 from smks_studio.flow.common.action.video import VideoPlayerChoice
+from smks_studio.flow.common.action.images import VersionChoice
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
@@ -21,6 +23,7 @@ from smks_studio.flow.common.browsing.browser import PDPlayer
 
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 from smks_studio.flow.burrow.products.images import SendShotToProdTracker, SendAssetToProdTracker
+from smks_studio.flow.common.action.video import ConvertVideo
 
 from . import SendToProdTracker
 
@@ -185,6 +188,31 @@ class OpenWithAction(ActionMirror):
         self.set_mirrored_action(self._product.file.open_with)
 
 
+class VersionedOpenWithAction(OpenWithAction):
+    version = flow.Param('', VersionChoice)
+
+    def _get_versioned_folder(self):
+        return self._product.folder
+    
+    def run(self, button):
+        folder = self._get_versioned_folder()
+        
+        if self.version.get_default_value() and self.version.get():
+            version_path = folder.get_version_path(version=self.version.get(), in_repo=True)
+        self._mirrored.set_version(version_path)
+        
+        if button is self.CANCEL:
+            return
+        if self.player.get() == PlayerProgramChoice.NUKE:
+            return self._mirrored._nuke_player.run('')
+        if self.player.get() == PlayerProgramChoice.DJV:
+            return self._mirrored._djview.run('')
+        if self.player.get() == PlayerProgramChoice.MR_VIEWER:
+            return self._mirrored._mr_viewer.run('')
+        if self.player.get() == PlayerProgramChoice.RV:
+            return self._mirrored._rv.run('')
+        
+
 class OpenVideoWithAction(ActionMirror):
     _product = flow.Parent()
 
@@ -217,7 +245,8 @@ class RenderProduct(FolderProduct):
     TYPENAME = 'Rendered'
 
     publish = SmksRelative(default_type=flow.Action)
-    open_with = flow.Child(OpenWithAction)
+    open_with = flow.Child(VersionedOpenWithAction)
+    play = flow.Child(BlastPlayAction)    
     play_video = flow.Child(OpenVideoWithAction)
     initialize_folder = flow.Child(InitializeRenderProductFolderAction)
     generate_action = flow.Child(flow.Object).ui(hidden=True)
@@ -291,25 +320,191 @@ class SendLightingToProdTracker(SendShotToProdTracker):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 
+class SetLightingToProdTracker(SendToProdTracker):
+    """
+    Override of SendShotToProdTracker to get the sounds from the shot, and disable burn in
+    as it is not supported on EXRs
+    """
+    _film = flow.Parent(5)
+
+    # def get_sounds(self, source_path="", start=1, duration=100):
+    #     return [dict(path=sound) for sound in self._shot.get_sounds()]
+
+    def generate_supa_burnin_command(
+        self, date, version, user, fps,
+        start_frame, end_frame, camera_name=None,
+        camera_lens=None, timecode=False, input_color="", output_color=""
+    ):
+        """
+        WARNING: you need to define the output manually at the end of the command
+        :param timecode:
+        :param camera_lens:
+        :param date:
+        :param version:
+        :param user:
+        :param camera_name:
+        :param fps:
+        :param start_frame:
+        :param end_frame:
+        :param str input_color:
+        :param str output_color:
+        :return: burnin options, extra width, extra height
+        """
+        from kabaret.app import resources
+        #sequence_name = self._sequence.name()
+        #shot_name = self._shot.name()
+        project_name = self._film.name()
+        task_name = self._task.name()
+
+        # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
+        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/")
+        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/")
+
+        burnin_height = 140
+        half_burnin_height = burnin_height/2
+
+        # Padding
+        # So there are y padding at the top and h-ih-y a the bottom
+        filter = "[0:v]pad=w={H}*iw/ih+iw:h={H}+ih:x={halfH}*iw/ih:y={halfH}:color=black[vid]".format(
+            H=burnin_height, halfH=half_burnin_height
+        )
+        # Date
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=date,
+            font=font_bold,
+            font_size=15,
+            x="40+{}*w/h".format(half_burnin_height),
+            y=11
+        )
+        # Version
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="Version\\: {}".format(version),
+            font=font_bold,
+            x="40+{}*w/h".format(half_burnin_height),
+            y=28,
+            font_size=15,
+            font_color="white"
+        )
+        # Username
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="User\\: {}".format(user),
+            font=font_bold,
+            x="40+{}*w/h".format(half_burnin_height),
+            y=47,
+            font_size=15,
+            font_color="white"
+        )
+        # Project name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=project_name,
+            font=font_extrabold,
+            x="(w/2)-(tw/2)",
+            y=13,
+            font_size=21,
+            font_color="white"
+        )
+        # Task name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=task_name,
+            font=font_bold,
+            x="(w/2)-(tw/2)",
+            y=39,
+            font_size=18,
+            font_color="white"
+        )
+        # Frame rate
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="FPS\\: {}".format(fps),
+            font=font_bold,
+            x="w-w/4",
+            y="h-40",
+            font_size=18,
+            font_color="white"
+        )
+        if timecode:
+            # Timecode
+            filter += "," + ConvertVideo.generate_timecode_drawtext_filter(
+                font=font_bold,
+                x="w-300-{}*w/h".format(half_burnin_height),
+                y="h-35",
+                font_size=18,
+                font_color="white",
+            )
+        # Current frame number
+        filter += "," + ConvertVideo.generate_frame_drawtext_filter(
+            font=font_bold,
+            x="w-tw-40-{}*w/h".format(half_burnin_height),
+            y="h-56",
+            font_size=24,
+            font_color="white",
+            start_number=start_frame
+        )
+        # Start-End frame
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            font=font_bold,
+            x="w-tw-40-{}*w/h".format(half_burnin_height),
+            y="h-35",
+            font_size=18,
+            font_color="white",
+            text="{start_frame}-{end_frame}".format(start_frame=start_frame, end_frame=end_frame)
+        )
+
+        if camera_lens:
+            # Camera lens
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-300-{}*w/h".format(half_burnin_height),
+                y="40",
+                font_size=18,
+                font_color="white",
+                text="Lens\\: {}".format(camera_lens)
+            )
+        # Camera name
+        if camera_name:
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                text="Camera\\: {}".format(camera_name),
+                font=font_bold,
+                x="w-300-{}*w/h".format(half_burnin_height),
+                y="15",
+                font_size=18,
+                font_color="white"
+            )
+
+        # Colorspace
+        if input_color:
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-tw-40-{}*w/h".format(half_burnin_height),
+                y="11",
+                font_size=15,
+                font_color="white",
+                text=input_color
+            )
+        if output_color:
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-tw-40-{}*w/h".format(half_burnin_height),
+                y="28",
+                font_size=15,
+                font_color="white",
+                text=output_color
+            )
+        # Scale and overlay of the logo : it must be set as the 2nd input
+        # Here we intentionaly remove the ouput to permit to choose the name after
+        filter += ",[logo]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
+        return filter, 0, 0
+
+
 class SendShadingRenderToProdTracker(SendAssetToProdTracker):
     """
     Override of SendAssetToProdTracker to remove sounds as shading does not have sound
     """
 
 
-class BlenderLightingRenderProduct(RenderProduct):
-    send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
-
-    def __init__(self, parent, name):
-        super(BlenderLightingRenderProduct, self).__init__(parent, name)
-
-    def get_main_exr_layer(self):
-        return "rgba"
-
-
 class MayaLightingRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
 
 
-class BlenderShadingRenderProduct(BlenderLightingRenderProduct):
-    send_to_prod_tracker = flow.Child(SendShadingRenderToProdTracker)
+class MayaSetLightingRenderProduct(RenderProduct):
+    send_to_prod_tracker = flow.Child(SetLightingToProdTracker)
+

@@ -30,7 +30,7 @@ class SubstanceWorkContext(SubstanceContext):
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         project = self.root().project()
         textures_product = self._task.get_product_of_type(TexturesFolderProduct, create=True)
-        textures_path = textures_product.get_direct_write_path()
+        textures_path = textures_product.file.get_direct_write_path()
         if not os.path.isdir(textures_path):
             textures_product.file.add_to_versioning()
         self.install_plugin(env, os.path.join(os.path.dirname(__file__), "supa_maps_export"), dict(

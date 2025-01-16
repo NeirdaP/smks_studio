@@ -121,7 +121,7 @@ class NukePlayer(NukeEdit):
     def _get_command_args(self, button):
         filename = self._get_edited_path(button)
         executable = self._get_executable(button)
-        command = [executable, "-v", filename.replace('\\', '/'), "%s-%s" % self.get_frames_range()]
+        command = [executable, "-F", "%s-%s" % self.get_frames_range(), "-v", filename.replace('\\', '/')] # -F is for indicating frame range and -v is for displaying an image in a viewer
         return command
 
 

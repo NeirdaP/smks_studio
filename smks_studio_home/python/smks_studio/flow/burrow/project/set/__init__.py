@@ -6,22 +6,23 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow.user import UserType
 from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.casting import Casting
-from smks_studio.flow.burrow.project.asset import ActorizationTask, PackValue
+from smks_studio.flow.burrow.project.asset import PackValue
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask, SetProductTask
-from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
-from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
+from smks_studio.flow.burrow.project.set.lighting import MayaConfoRenderSetTask
+from smks_studio.flow.burrow.project.shot import MayaConfoRenderTask, MayaLightingTask
+from smks_studio.flow.burrow.project.shot.lighting import MayaSetLightingTask
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task.tasks import Tasks
-from smks_studio.flow.common.entity import Entity, EntityWithMontage
+from smks_studio.flow.common.entity import Entity, EntityWithCastingAndMontage
 from smks_studio.flow.common.task.tasks import AddTask
+from smks_studio.flow.burrow.project.casting import CastInShots, CastInSequences
 
 
 class SetTasks(Tasks):
     TASK_COLORS = {
         SetDressTask.TYPENAME: (142, 155, 69, 255),
-        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
-        MayaLightingTask.TYPENAME: (155, 69, 154, 255),
-        ActorizationTask.TYPENAME: (78, 78, 78, 255)
+        MayaConfoRenderTask.TYPENAME: (91, 69, 155, 255),
+        MayaSetLightingTask.TYPENAME: (155, 69, 154, 255),
     }
 
     def columns(self):
@@ -62,32 +63,36 @@ class ChangePack(SmksAction):
             self._set.root().project().sets.touch()
 
 
-class Set(EntityWithMontage):
+class Set(EntityWithCastingAndMontage):
     ICON = "set"
     TYPENAME = "Set"
     ASSET_SHORT_TYPE = "SETS"
 
     TASKS_ORDER = {
         SetDressTask: 50,
-        MayaPreLightingSetTask: 55,
-        MayaLightingTask: 60,
-        ActorizationTask: 70
+        MayaConfoRenderSetTask: 55,
+        MayaSetLightingTask: 60,
     }
 
     casting = flow.Child(SetCasting).ui(show_filter=True)
     pack = flow.Param("").ui(hidden=True)
     tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
+    _film = flow.Parent(2)
     change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
     connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
+
+    with flow.group("Related Shots and Sequences"):
+        cast_in_shots = flow.Child(CastInShots)
+        cast_in_sequences = flow.Child(CastInSequences)
 
     def __init__(self, parent, name):
         super(Set, self).__init__(parent, name)
 
         # Must define task_types as an attribute
         self.task_types = {
-            "SetDress": SetDressTask,
-            "PreLighting": MayaPreLightingSetTask,
-            "Lighting": self.root().project().settings.get_lighting_task_type(),
+            "Set Dress": SetDressTask,
+            "Confo Render": MayaConfoRenderSetTask,
+            "Lighting": MayaSetLightingTask,
         }
 
         # Create SetDress task by default
@@ -96,6 +101,9 @@ class Set(EntityWithMontage):
 
     def get_casting(self):
         return self.casting
+    
+    def get_film(self):
+        return self._film
 
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50) + (
@@ -197,6 +205,9 @@ class AddSet(AddTask):
                                                 "set it to the name of the project if you don't want "
                                                 "to assign it to a specific pack")
 
+    def get_label(self):
+        return "set"
+
     def get_buttons(self):
         self.message.set("Create a new set")
         return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
@@ -247,7 +258,7 @@ class SyncFromProdTracker(ProdTrackerAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
-        self._running.set(getpass.getuser())
+        self._running.set(self.root().session().cmds.Flow.current_user()["account_name"])
 
         prod_tracker_sets = prod_tracker.get_sets()
 
@@ -303,8 +314,6 @@ class Sets(Tasks):
     FOLDER = "SHOTS"
 
     add_task = flow.Child(AddSet).ui(label="Add Set")
-    # sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(
-    #     label="Synchronize From Prod Tracker")
 
     @classmethod
     def mapped_type(cls):

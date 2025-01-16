@@ -223,13 +223,13 @@ class RemoveTask(SmksAction):
     _task = flow.Parent()
 
     DEFAULT_MESSAGE = "Are you sure you want to remove this task ?"
-    OK = "Don't ask ! Just remove !!"
+    OK = "Yes, remove it!"
 
     def allow_context(self, context):
         return isinstance(self._tasks, flow.Map)
 
     def needs_dialog(self):
-        return False
+        return True
 
     def _fill_ui(self, ui):
         super(RemoveTask, self)._fill_ui(ui)
@@ -294,6 +294,7 @@ class Task(SmksObject, FolderMixin):
 
     _entity = flow.Parent(2)
 
+    _thumbnail_path = flow.Param("")
     _thumbnail = flow.Child(TaskThumbnail)
 
     status = flow.Param(
@@ -358,7 +359,10 @@ class Task(SmksObject, FolderMixin):
         return self._thumbnail
 
     def get_thumbnail_path(self):
-        return ""
+        return self._thumbnail_path.get()
+
+    def set_thumbnail(self, path):
+        self._thumbnail_path.set(path)
 
     def get_task_duration(self):
         return self.planning.duration.get()

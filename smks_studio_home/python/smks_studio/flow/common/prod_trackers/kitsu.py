@@ -88,7 +88,7 @@ class KitsuClient(ProdTrackerClient):
 
     kitsu_url = flow.Param("https://supamonks.cg-wire.com")
     login = flow.Param("supaservice@supamonks.com")
-    _password = flow.Param("supamonk09,").ui(editor="password")
+    _password = flow.Param("8dGYZqby!$JqWy").ui(editor="password")
 
     # will be useful when we'll ask user to enter kitsu credentials
     _token = flow.Param()
@@ -936,8 +936,11 @@ class KitsuClient(ProdTrackerClient):
             # clear caches
             self.clear_shots_caches()
 
-        elif (frame_in or frame_out) or metadata:
-            self.update_shot_range(shot, frame_in, frame_out)
+        else:
+            if frame_in or frame_out:
+                self.update_shot_range(shot, frame_in, frame_out)
+            if metadata:
+                self.update_shot_metadata(shot, **metadata)
 
         if tasks is None:
             tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]

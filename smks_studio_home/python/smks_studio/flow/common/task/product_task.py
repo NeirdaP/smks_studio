@@ -393,18 +393,12 @@ class ProductTask(Task):
         return self.AVAILABLE_INPUT_TYPES
 
     def get_default_work(self, create=False):
-        type = self.get_default_work_type()
-        if type is not None:
-            for work in self.works.mapped_items():
-                if isinstance(work, type):
-                    return work
-            if create:
-                return self.add_work_file('', type)
+        work_type = self.get_default_work_type()
         try:
-            return next(self.works.mapped_items())
-        except:
+            return self.works.mapped_items()[0]
+        except IndexError as e:
             if create:
-                return self.add_work_file('', None)
+                return self.add_work_file('', work_type)
 
     def get_default_work_name(self):
         try:
@@ -417,12 +411,6 @@ class ProductTask(Task):
             return self._group.files_prefix()
         except AttributeError:
             return self._group.name()
-
-    def get_thumbnail_path(self):
-        names = self._references.mapped_names()
-        if not len(names):
-            return ""
-        return self._references.get_mapped(names[0]).get_path()
 
     def get_inputs(self):
         return self.inputs.mapped_items()
@@ -534,10 +522,10 @@ class WorkOrProductTypes(SmksMultiChoice):
 
     def unfiltered_choices(self):
         if not self._choices:
-            for type in ProductTask.AVAILABLE_PRODUCT_TYPES:
-                self._choices[type.type_name()] = type
-            for type in ProductTask.AVAILABLE_WORK_TYPES:
-                self._choices[type.type_name()] = type
+            for product_type in ProductTask.AVAILABLE_PRODUCT_TYPES:
+                self._choices[product_type.type_name()] = product_type
+            for work_type in ProductTask.AVAILABLE_WORK_TYPES:
+                self._choices[work_type.type_name()] = work_type
         return self._choices
 
     def get_types(self):

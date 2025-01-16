@@ -42,7 +42,7 @@ class TaskTypes(flow.values.ChoiceValue):
         from smks_studio.utils.python.string import titlelized
 
         super(TaskTypes, self)._fill_ui(ui)
-        label = self._tasks.name()
+        label = self._add_action.get_label()
         if label.endswith('s'):
             label = label[:-1]
         ui['label'] = titlelized(label) + ' Type'
@@ -50,13 +50,13 @@ class TaskTypes(flow.values.ChoiceValue):
 
 class TaskName(flow.values.Value):
 
-    _tasks = flow.Parent(2)
+    _add_action = flow.Parent()
 
     def _fill_ui(self, ui):
         from smks_studio.utils.python.string import titlelized
 
         super(TaskName, self)._fill_ui(ui)
-        label = self._tasks.name()
+        label = self._add_action.get_label()
         if label.endswith('s'):
             label = label[:-1]
         ui['label'] = titlelized(label) + ' Name'
@@ -79,6 +79,9 @@ class AddTask(SmksAction):
 
     def needs_dialog(self):
         return True
+
+    def get_label(self):
+        return "task"
 
     def get_buttons(self):
         self.message.set("Add a task (separate with spaces to add several tasks):")
@@ -251,6 +254,7 @@ class UpdateDeliveryInformation(flow.Action):
         self._lock = False
         self.touch()
 
+
 class CopyAssetsAction(SmksAction):
 
     REPORT_STYLE = """
@@ -274,7 +278,6 @@ class CopyAssetsAction(SmksAction):
     to_package = flow.Param([], AssetsChoices)
 
     update_information = flow.Child(UpdateDeliveryInformation)
-
 
     DEFAULT_MESSAGE = "Copy Valid files to destination folder:"
     OK = 'Copy'
@@ -338,7 +341,6 @@ class CopyAssetsAction(SmksAction):
 
     def _add_product_task(self, task, to_copy, asset_dependencies):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
 
         for input in task.inputs.mapped_items():
             if isinstance(input, AssetActorInput):
@@ -495,7 +497,7 @@ class Tasks(SmksMap, FolderMixin):
     def __init__(self, parent, name):
         super(Tasks, self).__init__(parent, name)
         self._show_done = True
-        self._show_assigned = True
+        self._show_assigned = False
         self._show_omit = True
 
     @classmethod
@@ -557,7 +559,7 @@ class Tasks(SmksMap, FolderMixin):
         return item
 
     def columns(self):
-        columns = ['Title', 'Type', 'Status']
+        columns = ["Title", "Type"]
         if self._show_assigned:
             columns.append("Assigned")
         return columns

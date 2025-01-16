@@ -3,43 +3,54 @@ Shot Module
 """
 import logging
 import os
+import re
 
+import gazu.shot
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.flow import indexed_relation
+from smks_kabaret.flow import GenericRemoveFromMapAction
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.values.user_value import UserValue
-from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
-from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
-from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction, SendToProdTrackerValue
 from smks_studio.flow.burrow.project.casting import Casting, CastingItem
-from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
-from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask, ConfoLayoutTask
+from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct
+from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.action.video import ConversionPreset
+from smks_studio.flow.burrow.project.shot.fx import FXTask
+
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.settings.montage import Montage
+from smks_studio.flow.common.settings.timeline import ImportTimelineFileAction
 from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.task import OpenProdTracker, SetTaskStatusAction
 from smks_studio.flow.common.task import SetCancelledAction, SetDoneAction, SetTodoAction, SetInProgressAction
 from smks_studio.flow.common.task import TaskStatusValue
 from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
-from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.flow.common.task.tasks import CopyAssetsAction
 from smks_studio.flow.common.task.tasks import Tasks, AddTask, TaskTypes
-from smks_studio.flow.common.entity import Entity, EntityWithMontage
+from smks_studio.flow.common.entity import EntityWithCastingAndMontage
 from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
 
 from .anim import AnimTask
 from .comp import CompTask
-from .fx import FXTask
-from .lighting import BlenderLightingTask, MayaLightingTask, MayaPreLightingTask, ConfoAnimTask
-from .lighting import ConfoAnimTask
+from .lighting import MayaLightingTask, MayaConfoRenderTask
 from .polish import PolishTask
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
+
+
+class ShotTasksChoices(SmksMultiChoice):
+    def unfiltered_choices(self):
+        return [
+            LayoutTask.TYPENAME,
+            AnimTask.TYPENAME,
+            GroomShotTask.TYPENAME,
+            FXTask.TYPENAME,
+            MayaConfoRenderTask.TYPENAME,
+            MayaLightingTask.TYPENAME,
+            CompTask.TYPENAME
+        ]
 
 
 class ShotTasks(Tasks):
@@ -50,7 +61,7 @@ class ShotTasks(Tasks):
         AnimTask.TYPENAME: (155, 134, 69, 255),
         GroomShotTask.TYPENAME: (69, 155, 69, 255),
         FXTask.TYPENAME: (69, 130, 155, 255),
-        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
+        MayaConfoRenderTask.TYPENAME: (91, 69, 155, 255),
         MayaLightingTask.TYPENAME: (155, 69, 154, 255),
         CompTask.TYPENAME: (133, 66, 91, 255)
     }
@@ -409,19 +420,28 @@ class CloneShotAction(SmksAction):
 
         self._shots.clone_shot(self._shot, self.shot_name.get())
 
+class ShotRemoveFromMapAction(GenericRemoveFromMapAction):
+    remove_shot_in_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(
+        hidden=False,
+        tooltip="Ensure shot exists "
+                "in production tracker.")
 
-class Shot(EntityWithMontage):
+    def run(self, button):
+        if self.remove_shot_in_prod_tracker.get():
+            self._item.delete_shot_in_prod_tracker()
+        super().run(button)
+
+
+class Shot(EntityWithCastingAndMontage):
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
 
     TASKS_ORDER = {
         LayoutTask: 20,
         CameraTask: 1,
         AnimTask: 40,
-        ConfoAnimTask: 50,
         GroomShotTask: 53,
         FXTask: 54,
-        MayaPreLightingTask: 55,
-        BlenderLightingTask: 60,
+        MayaConfoRenderTask: 55,
         MayaLightingTask: 60,
         CompTask: 70,
         PolishTask: 85,
@@ -442,6 +462,8 @@ class Shot(EntityWithMontage):
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     explore = flow.Child(ExploreEditAction)
     connect = flow.Child(ConnectToProdTrackerAction)
+    remove_task = None
+    remove = flow.Child(ShotRemoveFromMapAction)
     update_all_inputs = flow.Child(UpdateAllInputs)
     related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
     clone_shot = flow.Child(CloneShotAction)
@@ -459,13 +481,10 @@ class Shot(EntityWithMontage):
         lighting_task_type = settings.get_lighting_task_type()
 
         self.task_types = {
-            # "Layout": LayoutTask, Didn't work for shot now
-            # "Confo_Layout": ConfoLayoutTask, Also the same for this one
             "Camera": CameraTask,
             "Animation": AnimTask,
-            "Confo_Anim": ConfoAnimTask,
             "Groom": GroomShotTask,
-            "PreLighting": MayaPreLightingTask,
+            "Confo Render": MayaConfoRenderTask,
             "Lighting": lighting_task_type,
             "Compositing": CompTask,
             "Polish": PolishTask,
@@ -548,7 +567,7 @@ class Shot(EntityWithMontage):
         the 'infos' argument must match the return value of self.get_shots_info()
         (the anim_scene key is not used and can be missing)
         '''
-        logger = logging.getLogger('kabaret.organ')
+        logger = logging.getLogger('kabaret.smks_studio')
         errors = []
         assets = self.root().project().assets
 
@@ -750,8 +769,6 @@ class Shot(EntityWithMontage):
         else:
             cameras = ["CM_{}:camShape".format(self._sequence.name()),  # for Maya
                        "CM_{}:cameraShape".format(self._sequence.name()),  # for Maya
-                       "CM_{}:cam".format(self._sequence.name()),  # for Blender
-                       "CM_{}:camera".format(self._sequence.name()),  # for Blender
                        "CM_{}_cameraShape".format(self._sequence.name())]  # for Houdini
 
         casting_camera = self.find_casting_camera()
@@ -762,8 +779,6 @@ class Shot(EntityWithMontage):
             registered_cams = camera_task.scene_cameras.get()
             cameras += [
                "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
-            ] + [
-               "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
             ]
         return cameras
 
@@ -966,23 +981,52 @@ class Shot(EntityWithMontage):
                 logger.warning("Cannot find Keyshot %s in the asset manager" % keyshot_name)
             else:
                 return keyshot
+            
+    def delete_shot_in_prod_tracker(self):
+        prod_tracker = self.root().project().production_tracker_client()
+        shot = prod_tracker.get_shot(self.get_prod_tracker_id())
+        prod_tracker.remove_shot(shot)
 
-    def connect_to_prod_tracker(self):
+    def connect_to_prod_tracker(self, update_children=True):
+        """
+        Connects the shot to prod tracker
+        :param bool update_children: If True, also updates the tasks of the shot
+        """
+        from smks_studio.utils.time import frames_to_timecode
         prod_tracker = self.root().project().production_tracker_client()
 
         film_name = self.get_film().name()
         sequence_name = self.get_sequence().name()
-        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name())
+
+        # Add metadata
+        frame_count = self.montage.nb_frames.get()
+        start_frame = int(self.montage.first.get())
+        last_frame = int(self.montage.last.get())
+        frame_rate = self.get_settings().image.frame_rate.get()
+        timecode = frames_to_timecode(frame_count, frame_rate, milliseconds=False)
+        metadata = dict(
+            seq_in=start_frame,
+            seq_out=last_frame,
+            frame_in=start_frame,
+            frame_out=last_frame,
+            shot_in=self.montage.get_scene_range()[0],
+            shot_out=self.montage.get_scene_range()[1],
+            duration="%02dmin %02ds %02df" % timecode[1:],
+            fps=frame_rate
+        )
+        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name(), **metadata)
         self.set_prod_tracker_id(shot["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug(f"Successfully connected shot '{self.name()}' to prod tracker")
-        # Also connect all tasks of asset
-        for task in self.tasks.mapped_items():
-            try:
-                task.connect_to_prod_tracker()
-            except Exception as e:
-                self.logger.debug(f"Cannot connect {task.name()} to prod tracker: {str(e)}")
+
+        if update_children:
+            # Also connect all tasks of asset
+            for task in self.tasks.mapped_items():
+                try:
+                    task.connect_to_prod_tracker()
+                except NotImplementedError as e:
+                    self.logger.debug("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
 
         casting_dict = {}  # group id with number of occurrences
         for item in self.casting.mapped_items():
@@ -1095,103 +1139,6 @@ class ShotsSettings(Settings):
         return result_dict
 
 
-class ImportTimelineFile(SmksAction):
-    _shots = flow.Parent()
-
-    timeline_file = flow.Param("").ui(editor='path', mode='r', filters="*.otio; *.edl; *.xml")
-    update_prod_tracker = flow.BoolParam(True)
-
-    DEFAULT_MESSAGE = "Reset settings with new timeline file (*.otio, *.edl, *.xml)"
-    OK = "Import"
-
-    def run(self, button):
-        if button is self.CANCEL:
-            return
-
-        self._shots.import_timeline_file(self.timeline_file.get(), self.update_prod_tracker.get())
-
-
-class IngestUbisoftAction(SmksAction):
-    _shots = flow.Parent()
-    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\__TEST__UBI__") \
-        .ui(editor="path", mode="d+")
-
-    edit = flow.BoolParam()
-    previz = flow.BoolParam()
-    board = flow.BoolParam()
-    sound = flow.BoolParam()
-    camera = flow.BoolParam()
-
-    DEFAULT_MESSAGE = "Update Shots from Ubisoft receptions"
-    OK = 'Ingest'
-
-    def __init__(self, parent, name):
-        super(IngestUbisoftAction, self).__init__(parent, name)
-        self._ingest_process = None
-
-    def get_buttons(self):
-        if self._ingest_process and self._ingest_process.is_alive():
-            self.set_warning_message("An ingest process is already being processed !")
-            return [self.CANCEL]
-        return super(IngestUbisoftAction, self).get_buttons()
-
-    def run(self, button):
-        import threading
-        if button is self.CANCEL:
-            return
-        folders = self.source_folder.get().split(';')
-        self._ingest_process = threading.Thread(target=self._shots.ingest_from_ubisoft,
-                                                args=[folders],
-                                                kwargs=dict(
-                                                    ingest_edits=self.edit.get(),
-                                                    ingest_sounds=self.sound.get(),
-                                                    ingest_cameras=self.camera.get(),
-                                                    ingest_previz=self.previz.get(),
-                                                    ingest_boards=self.board.get()
-                                                ))
-        self._ingest_process.start()
-
-
-class IngestAnimaAction(SmksAction):
-    _shots = flow.Parent()
-    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Anima") \
-        .ui(editor="path", mode="d+")
-    maya_scenes = flow.BoolParam()
-    blasts = flow.BoolParam()
-    do_confo_anim = flow.BoolParam()
-    make_maya_blast = flow.BoolParam()
-    make_blender_blast = flow.BoolParam()
-
-    DEFAULT_MESSAGE = "Update Shots from Anima receptions"
-    OK = 'Ingest'
-
-    def __init__(self, parent, name):
-        super(IngestAnimaAction, self).__init__(parent, name)
-        self._ingest_process = None
-
-    def get_buttons(self):
-        if self._ingest_process and self._ingest_process.is_alive():
-            self.set_warning_message("An ingest process is already being processed !")
-            return [self.CANCEL]
-        return super(IngestAnimaAction, self).get_buttons()
-
-    def run(self, button):
-        import threading
-        if button is self.CANCEL:
-            return
-        folders = self.source_folder.get().split(';')
-        self._ingest_process = threading.Thread(target=self._shots.ingest_from_anima,
-                                                kwargs=dict(
-                                                    source_folders=folders,
-                                                    ingest_mayascenes=self.maya_scenes.get(),
-                                                    ingest_blasts=self.blasts.get(),
-                                                    ingest_do_confo_anim=self.do_confo_anim.get(),
-                                                    make_blender_blast=self.make_blender_blast.get(),
-                                                    make_blast=self.make_maya_blast.get()
-                                                ))
-        self._ingest_process.start()
-
-
 class ToggleSequenceAction(flow.Action):
     _tasks = flow.Parent()
 
@@ -1205,644 +1152,6 @@ class ToggleSequenceAction(flow.Action):
     def _fill_ui(self, ui):
         ui['label'] = "Show Sequences" if not self._tasks._show_sequences.get() else "Hide Sequences"
         ui['icon'] = "show" if not self._tasks._show_sequences.get() else "hide"
-
-
-class UbiPrevizAlembicIngest(BlenderAlembicBaked):
-
-    def build(self, job, worker):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-        super(BlenderProduct, self).build(job, worker)
-        main_source = self.main_source.get()
-        source_path = main_source.get_direct_read_path()
-
-        job.set_progress(0, 100, "Open Scene")
-
-        bpy.ops.wm.open_mainfile(filepath=source_path)
-
-        for collection in bpy.data.collections:
-            collection.hide_render = False
-            collection.hide_select = False
-            collection.hide_viewport = False
-
-        job.set_progress(25, 100, "Export")
-        meshes = utils.list_meshes("*", get_hierarchy=True)
-        worker.message("Exporting %d meshes" % len(meshes))
-        utils.remove_all_modifiers(meshes)
-
-        utils.export_alembic(self.file.working_path(), meshes, scale=10)
-
-        job.set_progress(90, 100, "Publish")
-        if job.do_publish.get():
-            self.file.do_publish("Export Alembic from %s" % os.path.basename(source_path), job.do_validate.get())
-
-
-class UbiPrevizMayaBaked(MayaAlembicBaked):
-    TYPENAME = 'Bake Retimed'
-
-    def type_name(cls):
-        return "Bake Retimed"
-
-    def pre_make_product(self):
-        for product in self._task.outputs.mapped_items():
-            if isinstance(product, UbiPrevizAlembicIngest):
-                self.main_source.set(product)
-
-    def build(self, job, worker):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-        self.file.add_to_versioning()
-
-        main_source = self.main_source.get()
-        source_path = main_source.get_direct_read_path()
-        product_path = self.file.path()
-        shots_start_frame = self._task.get_settings().global_settings.shots_start_frame.get()
-
-        job.set_progress(0, 100, "Open Scene")
-
-        maya_utils.open_new_scene(product_path, self.get_maya_settings(), worker.message)
-        new_nodes = maya_utils.import_file(source_path)
-
-        job.set_progress(50, 100, "Configure")
-        for node in cmds.ls(new_nodes, type="AlembicNode"):
-            cmds.setAttr("%s.offset" % node, shots_start_frame - cmds.getAttr("%s.startFrame" % node))
-
-        job.set_progress(75, 100, "Publish")
-        # maya_utils.save_scene(product_path, messager=worker.message)
-        bake.export_alembic_cache(product_path, messager=worker.message)
-        if job.do_publish.get():
-            self.file.do_publish("Export Alembic from %s" % os.path.basename(source_path), job.do_validate.get())
-
-
-class UbiPrevizGPUIngest(MayaAlembicGPUCache):
-
-    def type_name(cls):
-        return "Ubi GPU Cache"
-
-    def build(self, job, worker):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya.bake import export_gpu_cache
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        self.file.add_to_versioning()
-        with open(self.file.path(), 'w'):
-            pass
-
-        source = self.main_source.get()
-        source.file.pull_to_local()
-        self.file.pull_empty()
-        product_file = self.file.working_path()
-
-        worker.set_progress(0.5, 2, 'Opening Scene.')
-        maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
-        maya_utils.import_file(source.file.working_path())
-        first, last = self._asset.montage.get_scene_range()
-
-        for node in maya_utils.ls(type="AlembicNode"):
-            cmds.setAttr("%s.offset" % node, first - cmds.getAttr("%s.startFrame" % node))
-
-        maya_utils.set_range(first, last, worker.message)
-
-        worker.set_progress(1, 2, 'Baking Scene.')
-        export_gpu_cache(product_file, messager=worker.message)
-
-        worker.set_progress(2, 2, 'Publishing Bake.')
-        if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
-
-
-class MakeUbiDelivery(CopyAssetsAction):
-    _shots = flow.Parent()
-
-    get_fx_render = flow.BoolParam(False)
-    get_shot_exr_and_movies = flow.BoolParam(False)
-    only_movies = flow.BoolParam(False)
-
-    REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
-
-    def __init__(self, parent, name):
-        super(MakeUbiDelivery, self).__init__(parent, name)
-
-    # Override this function to have the proper informations
-    def is_asset_delivery(self):
-        return False
-
-    def update_file(self, src, dst):
-        import shutil
-        from smks_studio.utils.file import file_modification_date
-
-        if not os.path.isfile(dst):
-            shutil.copyfile(src, dst)
-            return False
-        else:
-            if file_modification_date(dst) + 50 < file_modification_date(src):
-                shutil.copyfile(src, dst)
-                return True
-            return False
-
-    def _init_files_to_copy(self, task, to_copy, logger, shot_name, json_data, scene_range):
-        from smks_studio.flow.burrow.project.shot.comp import CompRenderProduct
-
-        bool_exr_exist = False
-        bool_movie_exist = False
-        # get all pertinent files from task
-        out = task.outputs.mapped_items()
-        for output in out:
-            if isinstance(output, CompRenderProduct):
-                # path = output.get_direct_read_path()
-                # path = path.replace(".VALID", "")
-                name = output.file_path()
-
-                if name.endswith("_OutputEXR"):
-                    # Get list of valid version
-                    list_versions = [output for output in output.get_valid_versions() if
-                                     (("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
-                    if list_versions:
-                        bool_exr_exist = True
-                        list_versions_sorted = sorted(list_versions)
-                        version = list_versions_sorted[-1]
-
-                        # Add shot datas to json datas
-                        json_data[shot_name] = []
-                        json_data[shot_name].append({
-                            "version": version,
-                            "scene range": scene_range
-                        })
-                        if not self.only_movies.get():
-                            # Add folder with exr files path to to_copy
-                            to_copy.add(output.get_direct_read_path())
-                    else:
-                        logger.warning("Shot %s: OutputEXR Valid not found" % shot_name)
-
-                elif name.endswith("_Output"):
-                    # Get list of valid version
-                    list_versions = [output for output in output.get_valid_versions() if
-                                     (("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
-                    if list_versions:
-                        bool_movie_exist = True
-                        # Add video path to to_copy
-                        to_copy.add(output.movie.get_direct_read_path())
-                    else:
-                        logger.warning("Shot %s: Movie Output Valid not found" % shot_name)
-
-        if not (bool_exr_exist and bool_movie_exist):
-            logger.warning("Shot %s : OutputEXR or Output folders not found" % shot_name)
-            return False
-
-        return True
-
-    def _count_tree_files_number(self, folder):
-        """
-        :param (str) folder: folder where the search is going to be done
-        :return: number of files inside all the tree structure
-        """
-        files_count = 0
-        for root, dirs, files in os.walk(folder):
-            files_count += len(files)
-        return files_count
-
-    def process(self, process_assets=True):
-        from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
-        import logging
-        import os
-        import json
-        from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct
-
-        logger = logging.getLogger("kabaret.smks_studio")
-        dst_folder = self.destination_folder.get()
-        package_name = self.package_name.get()
-        src_path = self.root().project().path()
-        to_copy = set()
-
-        if not os.path.isdir(dst_folder):
-            os.makedirs(dst_folder)
-
-        # Init CSV and HTML
-        self.init_report(dst_folder, package_name)
-        json_data = {}
-
-        try:
-            json_file = open(os.path.join(dst_folder, package_name) + '.json', 'r')
-        except:
-            pass
-        else:
-            json_data = json.load(json_file)
-            json_file.close()
-
-        with self.open_report_table(self.REPORT_HEADER):
-            # travel all assets/shots selected by the user
-            selected_shots = self.to_package.get()
-            all_shots = self.to_package.unfiltered_choices()
-
-            # check if sequence are selected and add the shot that are afiliate
-            for i, shot_name in enumerate(self.to_package.get()):
-                if not '_Sh' in shot_name:
-                    # filter all shots from sequence "shot_name"
-                    filter = str(shot_name).lower()
-                    link_shots = [name for name in all_shots if filter in name.lower()]
-                    selected_shots += link_shots
-            selected_shots = list(set(selected_shots))
-            max = len(selected_shots) * 10
-            copy_progress_coef = 25.0 / max
-
-            for i, shot_name in enumerate(selected_shots):
-                # process the corresponding shot
-                logger.info("shot copy %s %d/%d \nprogress:%s"
-                            % (shot_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
-
-                shot = self._shots.get_mapped(shot_name)
-
-                if self.get_shot_exr_and_movies.get():
-                    try:
-                        compo = shot.get_task("Compositing")
-                    except flow.MappedNameError:
-                        logger.warning("%s has no task 'Compositing'", shot_name)
-                    else:
-                        # Put in to_copy files to copy and add to json_data the number of the validate version
-                        scene_range = shot.montage.get_scene_range()
-                        bool_found_outputs = self._init_files_to_copy(
-                            compo, to_copy, logger,
-                            shot_name, json_data, scene_range
-                        )
-
-                if self.get_fx_render.get():
-                    try:
-                        fx = shot.get_task("FX")
-                    except flow.MappedNameError:
-                        pass
-                    else:
-                        types = (RenderProduct, BlenderLightingRenderProduct)
-                        self._add_valid_objects_from_task(to_copy, tuple(types), fx)
-
-        # Add datas in json file
-        with open(os.path.join(dst_folder, package_name) + '.json', 'w') as json_file:
-            json.dump(json_data, json_file, sort_keys=True, indent=2)
-
-        self.csv_writer.writerow([])
-        result = {}
-        if to_copy:
-            with self.open_report_table(["Delivered Files"]):
-                copy_progress_coef = 75.0 / len(to_copy)
-                # copy all files
-                for j, src in enumerate(sorted(to_copy)):
-                    if not src:
-                        continue
-
-                    # Find the good destination path
-                    if '|' in src:
-                        src, dst_basename = src.split('|')
-                        if not os.path.exists(src):
-                            logger.warning("%s is not found on the server", src)
-                            continue
-                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
-                        dst = os.path.join(os.path.dirname(dst), dst_basename)
-
-                    else:
-                        if not os.path.exists(src):
-                            logger.warning("%s is not found on the server", src)
-                            continue
-                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
-
-                    # Log progress
-                    result[src] = dst
-                    # Ubisoft's nomenclature
-                    dst = dst.replace('/', '\\').replace("SHOTS\\", "").replace(r"\s", r"\S").replace(
-                        "OUTPUTS\\VERSIONS\\", "").replace("Render_Output", "").replace(".VALID", "")
-                    # Remove '_' from movie
-                    dst = dst.replace("Compositing_.", "Compositing.")
-
-                    logger.info("File Copy %s -> %s \nprogress:%s"
-                                % (src, dst, 25 + j * copy_progress_coef))
-
-                    # Create or update direction folder and copy files inside
-                    try:
-                        os.makedirs(os.path.dirname(dst))
-                    except OSError:
-                        pass
-
-                    try:
-                        if os.path.isfile(src):
-                            if self.update_file(src, dst):
-                                shot_files_update = dst.split('\\')[-1]
-                                logger.info("%s has been updated." % shot_files_update.replace(".mp4", ""))
-                        else:
-                            copy_folder(src, dst, if_exists_behavior=UPDATE_IF_EXISTS)
-                            length_src = self._count_tree_files_number(src)
-                            length_dst = self._count_tree_files_number(dst)
-                            if length_dst != length_src:
-                                logger.warning(
-                                    "%s %d .exr frames are missing" % (dst.split('\\')[-1], length_src - length_dst))
-                                copy_folder(src, dst, if_exists_behavior=UPDATE_IF_EXISTS)
-                                length_src = self._count_tree_files_number(src)
-                                length_dst = self._count_tree_files_number(dst)
-                                if length_dst != length_src:
-                                    logger.warning("Retry %s %d copy .exr but still missing frames :(" % (
-                                        dst.split('\\')[-1], length_src - length_dst))
-                                else:
-                                    logger.info("%s .exr missing frames has been corrected" % (dst.split('\\')[-1]))
-                    except Exception as e:
-                        logger.error(str(e))
-                    else:
-                        self.add_report_row([dst])
-        else:
-            logger.warning("Nothing to copy !")
-
-        logger.info("Shots Packaging\nPost Process")
-
-        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
-
-        self.close_report()
-
-
-class MakeAnimaDelivery(CopyAssetsAction):
-    _shots = flow.Parent()
-
-    with flow.group("Delivery options"):
-        sounds = flow.BoolParam()
-        movies = flow.BoolParam()
-        assets = flow.BoolParam()
-        anim = flow.BoolParam()
-        cameras = flow.BoolParam()
-
-    with flow.group("Post process"):
-        # force_texturing = flow.BoolParam()
-        force_relative_paths = flow.BoolParam()
-        force_import_camera_from_ref = flow.BoolParam()
-        validate_delivery = flow.BoolParam()
-        # clean_dispensable_files = flow.BoolParam()
-        # copy_movies = flow.BoolParam()
-
-    REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
-
-    def __init__(self, parent, name):
-        super(MakeAnimaDelivery, self).__init__(parent, name)
-
-    def _add_camera_task(self, task, to_copy, asset_dependencies):
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
-        from ..asset import MayaAnimActor
-
-        # get all pertinent files from task
-        for input in task.inputs.mapped_items():
-            if isinstance(input, AssetActorInput):
-                # if the input is an actor, get all actors types
-                asset = input.asset.get()
-                asset_dependencies.add(asset)
-
-                # add sub_tasks
-                sub_task = asset.get_task_of_type(ActorizationTask)
-                for output in sub_task.outputs.mapped_items():
-                    if isinstance(output, MayaAnimActor):
-                        to_copy.add(output.get_direct_read_path())
-
-            else:
-                to_copy.add(input.get_direct_read_path())
-
-        # if type = MayaBlastProduct recup attribut movie
-        for output in task.outputs.mapped_items():
-            to_copy.add(output.get_direct_read_path())
-
-    def _add_tasks_movies(self, task, to_copy):
-        from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
-        from smks_studio.utils.file import is_video
-
-        # get all pertinent files from task
-        for input in task.inputs.mapped_items():
-            if is_video(input.get_direct_read_path() or ''):
-                to_copy.add(input.get_direct_read_path())
-
-        # if type = MayaBlastProduct recup attribut movie
-        for output in task.outputs.mapped_items():
-            if isinstance(output, MayaAnimBlastProduct):
-                print('OUTPUT READ_PATH: ', output.get_direct_read_path())
-                to_copy.add(output.get_direct_read_path())
-                basename = os.path.basename(output.file_path())
-                basename = basename.split('.', 1)[0]
-                movie_path = output.movie.get_direct_read_path()
-                if not os.path.isfile(movie_path):  # Tweak because of movie renaming
-                    movie_path = os.path.join(os.path.dirname(output.get_direct_read_path()),
-                                              'movie.VALID.mp4')
-                to_copy.add(movie_path + '|%s.mp4' % basename)
-
-    def update_file(self, src, dst):
-        import shutil
-        from smks_studio.utils.file import file_modification_date
-
-        if file_modification_date(dst) + 50 < file_modification_date(src):
-            shutil.copyfile(src, dst)
-
-    def _add_anim_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
-        import logging
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaActor
-        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
-        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        from smks_studio.flow.common.dcc_scripts.maya import mayapy_subprocess
-
-        logger = logging.getLogger("kabaret.smks_studio")
-
-        # get all pertinent files from task
-        for input in task.inputs.mapped_items():
-            if isinstance(input, AssetActorInput):
-                if not self.assets.get():
-                    continue
-                # if the input is an actor, get all actors types
-                asset = input.asset.get()
-                if not asset:
-                    continue
-                if asset in asset_dependencies:
-                    continue
-                asset_dependencies.add(asset)
-
-                # add texturing
-                texturing_task = asset.get_task_of_type(TexturingTask)
-                if texturing_task:
-                    for output in texturing_task.outputs.mapped_items():
-                        if output.file.is_versioned():
-                            to_copy.add(output.get_direct_read_path(None))
-                        else:
-                            to_copy.add(output.file_path())
-
-                # add sub_tasks
-                sub_task = asset.get_task_of_type(ActorizationTask)
-                for output in sub_task.outputs.mapped_items():
-                    if isinstance(output, MayaActor):
-                        to_copy.add(output.get_direct_read_path())
-            elif not isinstance(input, ProductRefInput):
-                to_copy.add(input.get_direct_read_path())
-
-        if self.anim.get():
-            for work in task.works.mapped_items():
-                print('WORK : ', work.file_path())
-                if self.force_import_camera_from_ref.get():
-                    env = self.root().project().get_environment('Maya')
-                    script = "from smks_studio.flow.common.dcc_scripts.maya import utils;" \
-                             "utils.open_scene(%r);" \
-                             "utils.reap_references_for_pattern('CM_*');" \
-                             "utils.clean_ref_nodes();" \
-                             "utils.save_scene(%r)" % (work.file_path(), work.file_path())
-
-                    mayapy_subprocess.execute_mayapy(env.get_mayapy(), script, env.get_env(None, False)).wait()
-                to_copy.add(work.file_path())
-
-            if copy_outputs:
-                # if type = MayaBlastProduct recup attribut movie
-                for output in task.outputs.mapped_items():
-                    print('OUTPUT rp: ', output.get_direct_read_path())
-                    print('OUTPUT fp: ', output.file_path())
-                    to_copy.add(output.get_direct_read_path())
-                    to_copy.add(output.file_path())
-
-    def process(self, process_assets=True):
-        import shutil
-        import logging
-        import os
-
-        max = len(self.to_package.get()) * 10
-        logger = logging.getLogger("kabaret.smks_studio")
-        dst_folder = self.destination_folder.get()
-        package_name = self.package_name.get()
-        src_path = self.root().project().path()
-        to_copy = set()
-
-        if not os.path.isdir(dst_folder):
-            os.makedirs(dst_folder)
-
-        # Init CSV and HTML
-        self.init_report(dst_folder, package_name)
-        with self.open_report_table(self.REPORT_HEADER):
-            # traval all assets/shots selected by the user
-            copy_progress_coef = 25.0 / max
-            project_path = self.root().project().path()
-            dependencies = set()
-            for i, shot_name in enumerate(self.to_package.get()):
-                # process the corresponding shot
-                logger.info("shot copy %s %d/%d \nprogress:%s"
-                            % (shot_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
-                shot = self._shots.get_mapped(shot_name)
-                camera_product = None
-                camera = None
-
-                # get camera files
-                if self.cameras.get():
-                    try:
-                        camera = shot.get_task("Camera")
-                    except flow.MappedNameError:
-                        pass
-                    else:
-                        self._add_camera_task(camera, to_copy, dependencies)
-                        camera_product = camera.default_product()
-                        if camera_product:
-                            dependencies.add(camera_product)
-
-                try:
-                    animation = shot.get_task("Animation")
-                except flow.MappedNameError:
-                    pass
-                else:
-                    self._add_anim_task(animation, to_copy, dependencies)
-
-                if self.movies.get():
-                    for task_name in ["Reference_S", "Layout"]:
-                        try:
-                            task = shot.get_task(task_name)
-                        except flow.MappedNameError:
-                            pass
-                        else:
-                            self._add_tasks_movies(task, to_copy)
-
-                if self.sounds.get():
-                    extra_folder = shot.sources.path()
-                    for root, dirs, files in os.walk(extra_folder):
-                        if 'anim' not in os.path.relpath(root, extra_folder).lower():
-                            continue
-                        if os.path.basename(root).startswith('.'):
-                            continue
-                        for f in files:
-                            if f.endswith('.wav') and '_16b' not in f:
-                                to_copy.add(os.path.join(root, f))
-
-        self.csv_writer.writerow([])
-        result = {}
-        if to_copy:
-            with self.open_report_table(["Delivered Files"]):
-                copy_progress_coef = 75.0 / len(to_copy)
-                # copy all files
-                for j, src in enumerate(sorted(to_copy)):
-                    if not src:
-                        continue
-                    if '|' in src:
-                        src, dst_basename = src.split('|')
-                        if not os.path.exists(src):
-                            continue
-                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
-                        dst = os.path.join(os.path.dirname(dst), dst_basename)
-                    else:
-                        if not os.path.exists(src):
-                            continue
-                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
-                    result[src] = dst
-                    logger.info("File Copy %s -> %s \nprogress:%s"
-                                % (src, dst, 25 + j * copy_progress_coef))
-                    try:
-                        os.makedirs(os.path.dirname(dst))
-                    except OSError:
-                        pass
-                    try:
-                        if os.path.isfile(src):
-                            self.update_file(src, dst)
-                        else:
-                            shutil.copytree(src, dst, copy_function=self.update_file)
-                    except Exception as e:
-                        print(e)
-                    else:
-                        self.add_report_row([dst])
-        else:
-            logger.warning("Nothing to copy !")
-
-        logger.info("Shots Packaging\nPost Process")
-
-        if self.force_relative_paths.get() is True:
-            self.do_force_relative_paths()
-        else:
-            logging.getLogger("kabaret.smks_studio").info("No force relatives paths post process, continue.")
-
-        if self.validate_delivery.get() is True:
-            self.do_validate_delivery(dst_folder)
-        else:
-            logging.getLogger("kabaret.smks_studio").info("Not checking deliveries output.")
-        self.close_report()
-
-        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
-
-    def do_validate_delivery(self, rootpath):
-        import smks_studio.flow.burrow.project.shot.delivery as delivery
-        logs = delivery.validate_delivery(rootpath, self.anim.get(), self.assets.get())
-        if logs:
-            logging.getLogger("kabaret.smks_studio").warning(
-                'Validate Delivery\nThere are some errors, check the file "errors.txt"!')
-        else:
-            logging.getLogger("kabaret.smks_studio").info("Validate Delivery\nNo error detected")
-        filepath = os.path.join(rootpath, 'errors.txt')
-        with open(filepath, 'w') as file_handler:
-            for item in logs:
-                file_handler.write("{}\n".format(item))
-
-    def do_force_relative_paths(self):
-        dst_folder = self.destination_folder.get()
-        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES")
-        for root, dirs, files in os.walk(dst_folder):
-            for f in files:
-                if not f.endswith('.ma'):
-                    continue
-                file_path = r'{0}\{1}'.format(root, f)
-                with open(file_path, 'r') as read_stream:
-                    lines = read_stream.read()
-                    if 'Q:/RRSpecial' in str(lines):
-                        with open(file_path, 'w') as write_stream:
-                            write_stream.write(str(lines).replace('Q:/RRSpecial', '$PROJECT_PATH'))
-        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES : DONE")
 
 
 class BABTaskChoice(flow.values.ChoiceValue):
@@ -1862,82 +1171,6 @@ class WhichBABsToSend(WhichToSend):
     BOTH = 'Both BAB'
     CHOICES = [WhichToSend.NONE, WhichToSend.BURNED,
                WhichToSend.RAW, BOTH]
-
-
-class MakeBABsAction(SmksAction):
-    _shots = flow.Parent()
-
-    ICON = 'sequence'
-
-    DEFAULT_MESSAGE = 'Make BABs for sequences:'
-    OK = 'Davy want it !'
-
-    task = flow.Param(BABTaskChoice.CHOICES[0], BABTaskChoice)
-    sequences = flow.Param([], SequencesChoices).ui(default_height=120)
-
-    burnin_options = flow.Param([], BurninOptions).watched()
-    make_raw_n_burned_bab = flow.BoolParam(False).ui(tooltip="If checked, two bab are made,"
-                                                             " one with burnin and one without").watched()
-    size_font = flow.Param(15)
-    logo_ratio = flow.Param(0.05)
-
-    conversion_preset = flow.Param("", ConversionPreset)
-
-    # add _ at the end because send_to_prod_tracker was a boolean
-    send_to_prod_tracker_ = flow.Param(WhichBABsToSend.NONE, WhichBABsToSend)
-    change_status = flow.BoolParam(False)
-
-    def run(self, button):
-        import threading
-        if button is self.CANCEL:
-            return
-        threading.Thread(target=self.process).start()
-
-    def child_value_changed(self, child_value):
-        if child_value in (self.burnin_options, self.make_raw_n_burned_bab):
-            self.send_to_prod_tracker_.touch()
-            return
-        return super(MakeBABsAction, self).child_value_changed(child_value)
-
-    def process(self):
-        task_name = self.task.get()
-        preset = self.conversion_preset.get_preset()
-        burn_in = self.burnin_options.get()
-        both_bab = self.make_raw_n_burned_bab.get()
-        send_to_prod_tracker = self.send_to_prod_tracker_.get()
-        change_status = self.change_status.get()
-        font, logo = self.size_font.get(), self.logo_ratio.get()
-
-        for sequence in self.sequences.get():
-            sequence = self._shots.get_mapped(sequence)
-            task = sequence.get_task(task_name)
-            if both_bab:
-                if not burn_in:
-                    burn_in = ['Range', 'Frame', 'Date', 'Version']
-                task.bab.build(burn_in_options=None, size_font=font, logo_ratio=logo, conversion_preset=preset)
-            task.bab.build(burn_in_options=burn_in, size_font=font, logo_ratio=logo, conversion_preset=preset)
-
-            if both_bab or not burn_in:
-                vs_system = self.root().project().versioning_system()
-                burned_version = [ver for ver in task.bab.burned.get_valid_versions() if ver != 'HEAD'][-1]
-                raw_version = [ver for ver in task.bab.get_valid_versions() if ver != 'HEAD'][-1]
-                vs_system.add_version_to_version(task.bab, "MATCHING_BURNED_%s" % burned_version, "HEAD")
-                vs_system.add_version_to_version(task.bab.burned, "MATCHING_RAW_%s" % raw_version, "HEAD")
-
-            if send_to_prod_tracker != WhichToSend.NONE:
-                if send_to_prod_tracker == WhichBABsToSend.BOTH:
-                    task.bab.send_to_prod_tracker(change_status=change_status,
-                                                  burned=False)
-                    if task_name == "Compositing":
-                        sequence.update_from_prod_tracker()
-                        other_task = sequence.get_task("Ubi Delivery")
-                    else:
-                        other_task = None
-                    task.bab.send_to_prod_tracker(change_status=change_status,
-                                                  burned=True, other_task=other_task)
-                else:
-                    task.bab.send_to_prod_tracker(change_status=change_status,
-                                                  burned=send_to_prod_tracker == WhichToSend.BURNED)
 
 
 class AddShot(AddTask):
@@ -1968,6 +1201,9 @@ class AddShot(AddTask):
         :return: Return the flow map object of shots
         """
         return self._shots
+
+    def get_label(self):
+        return "shot"
 
     def run(self, button):
         if button is self.CANCEL:
@@ -2118,24 +1354,11 @@ class Shots(Tasks):
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
     connect_to_prod_tracker_action = flow.Child(ConnectShotsToProdTracker).ui(label="Connect Shots to Prod Tracker")
-    import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
+    import_timeline_action = flow.Child(ImportTimelineFileAction).ui(label="Import Timeline File...")
 
     _clone_shot = flow.Child(CloneShotConnectAction)
     add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
     add_multi_shots = flow.Child(AddMultiShots)
-
-    with flow.group("Ingest"):
-        ingest_ubisoft = flow.Child(IngestUbisoftAction)
-        ingest_anima = flow.Child(IngestAnimaAction)
-
-    with flow.group("BAB"):
-        make_babs = flow.Child(MakeBABsAction)
-
-    with flow.group("Delivery"):
-        make_anima_delivery = flow.Child(MakeAnimaDelivery)
-        make_ubi_delivery = flow.Child(MakeUbiDelivery)
-
-    # copy_files_to = flow.Child(SmksAction).ui(hidden=True)
 
     with flow.group("filter"):
         toggle_show_sequence = flow.Child(ToggleSequenceAction)
@@ -2264,637 +1487,37 @@ class Shots(Tasks):
                 sequences[seq_name] = (sequence, [self.get_mapped(shot) for shot in shots])
         return sequences[seq_name]
 
-    def ingest_preview(self, shot, preview_file, range):
-        import tempfile
-        from smks_studio.flow.common.action.video import ConvertVideo
-        try:
-            references = shot.get_task("Reference S")
-        except flow.MappedNameError:
-            references = shot.add_task("Reference S", ProductTask)
 
-        references.update_from_prod_tracker()
-
-        file_basename = os.path.basename(preview_file)
-        shot_preview = tempfile.NamedTemporaryFile(suffix=file_basename, delete=False).name
-        ConvertVideo.convert(preview_file, shot_preview, "mp4",
-                             frame_rate=self.settings.image.frame_rate.get(),
-                             range=range)
-
-        shot_preview2 = tempfile.NamedTemporaryFile(suffix=file_basename, delete=False).name
-        ConvertVideo.convert(shot_preview, shot_preview2, "mp4",
-                             frame_rate=self.settings.image.frame_rate.get(),
-                             crop_height="ih-240")
-
-        for input in references.inputs.mapped_items():
-            if os.path.exists(input.path()):
-                os.remove(input.path())
-
-        references.inputs.clear()
-        references.inputs.add_input_from_file(shot_preview, input_name=shot.name() + "WithInfo", copy=True)
-        references.inputs.add_input_from_file(shot_preview2, input_name=shot.name(), copy=True)
-
-        try:
-            references._references
-        except AttributeError:
-            logging.getLogger("kabaret.smks_studio.ingest").debug("Cannot update %s" % references.oid())
-            return
-
-        # _references._references.clear_references(True)
-        references._references.add_references_from_file([shot_preview], True,
-                                                        True, status="Supervisor review")
-        references._references.add_references_from_file([shot_preview2], True,
-                                                        True, status="Supervisor review")
-
-    def ingest_previz(self, file_path, basename, sequences, jobs):
-        sequence = self.get_sequence_from_filename(sequences, basename)
-        if sequence[0]:
-            try:
-                references = sequence[0].get_task("Previz")
-            except flow.MappedNameError:
-                references = sequence[0].add_task("Previz", ProductTask)
-
-            try:
-                layout = sequence[0].get_task("Layout")
-            except flow.MappedNameError:
-                layout = sequence[0].add_task("Layout", LayoutTask)
-
-            input = references.inputs.add_input_from_file(file_path, "Ubi_Previz", copy=True)
-
-            references.outputs.clear()
-            product = references.outputs.add_product_from(input, UbiPrevizAlembicIngest)
-            gpu_cache = references.outputs.add_product_from(product, UbiPrevizGPUIngest)
-            timed_bake = references.outputs.add_product_from(product, UbiPrevizMayaBaked)
-            # layout.inputs.add_input_from_product(timed_bake), previz is too heavy
-            if not os.path.isfile(gpu_cache.get_direct_read_path()):
-                jobs.append(product.generate(force=True, do_publish=True, do_validate=True))
-                jobs[-1].wait(5)
-            if not os.path.isfile(timed_bake.get_direct_read_path()):
-                jobs.append(product.generate(force=True, do_publish=True, do_validate=True))
-                jobs[-1].wait(5)
-            return input.path()
-        return "ERROR: Cannot find sequence for %s" % basename
-
-    def ingest_camera(self, file_path, basename, shots, cam_shots):
-        try:
-            shot = self.get_shot_from_filename(shots, basename)
-            if not shot:
-                raise RuntimeError("No shot valid")
-        except RuntimeError:
-            return "ERROR: Cannot find shot for file %s" % basename
-        else:
-            try:
-                cam_task = shot.get_task("Camera")
-            except flow.MappedNameError:
-                cam_task = shot.add_task("Camera", CameraTask)
-            input = cam_task.inputs.add_input_from_file(file_path, copy=True)
-            cam_shots.add(shot)
-            return input.path()
-
-    def ingest_sequence_preview(self, preview_file, basename, sequences, shots):
-        sequence = self.get_sequence_from_filename(sequences, basename)
-        handled = []
-        if sequence[0] and sequence[0].name().lower() == basename.split('.', 1)[0].lower():
-            self.ingest_preview(sequence[0], preview_file, range=None)
-            handled.append("Update Kitsu: %s" % sequence[0].name())
-
-            for shot in sequence[1]:
-                try:
-                    self.ingest_preview(shot, preview_file,
-                                        range=(shot.montage.first.get(), shot.montage.last.get() + 1))
-                except Exception:
-                    handled.append("Cannot Update Kitsu for %s" % shot.name())
-                else:
-                    handled.append("Update Kitsu: %s" % shot.name())
-        return handled
-
-    def ingest_edit(self, seq_folder, edit_folder, prod_tracker):
-        sequence = os.path.basename(seq_folder)
-        file = ''
-        timeline_file = None
-        for file in os.listdir(edit_folder):
-            if file.endswith(".xml"):
-                timeline_file = os.path.join(edit_folder, file)
-                break
-        if timeline_file:
-            self.import_timeline_file(timeline_file, True)
-            return timeline_file, "Update shots montage"
-        else:
-            try:
-                sequence = self.get_mapped(sequence)
-            except flow.MappedNameError:
-                sequence = self.add(sequence)
-
-            seq_id = prod_tracker.add_shot(os.path.basename(os.path.dirname(seq_folder)), os.path.basename(seq_folder),
-                                           tasks=["Shot Status", "Ingest S", "Reference S"])
-            sequence._prod_tracker_id.set(seq_id)
-            sequence.update_from_prod_tracker()
-        return timeline_file, "ERROR: Cannot find timeline file for %s" % sequence
-
-    def build_camera(self, cam_task, shot, jobs):
-        from .anim import UbiCamWork
-        cam_task.works.clear()
-        cam_work = cam_task.works.add("", UbiCamWork)
-        cam_task.outputs.clear()
-        cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), CameraMayaProduct)
-        cam_product.main_source.set(cam_work)
-        cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), CameraBaked)
-        cam_product.main_source.set(cam_work)
-        jobs.append(cam_work.initialize(do_publish=True, do_validate=True))
-
-    def ingest_from_anima(self, source_folders, ingest_mayascenes=True,
-                          ingest_blasts=True, ingest_do_confo_anim=False,
-                          make_blast=True, make_blender_blast=True):
-        """For each folders specified as arguments it will traverse the hierarchy to find animation shots and:
-        - import .ma scenes into Kabaret as a WORK anim
-        - import SSAO blasts and blast image sequence in "Anim deliver" task with "REV TECH" status
-        """
-        import re
-
-        logger = logging.getLogger('kabaret.smks_studio.ingest')
-        logger.info('Start Ingest From Anima\nprogress:0')
-        prodtracker = self.root().project().production_tracker_client()
-        errors = []
-        folders = {}
-        for folder in source_folders:
-            r = self.get_anim_folders(folder)
-            if r:
-                folders = dict(folders, **r)
-        logger.info('Ingest - Folders detected: {}'.format([os.path.basename(i) for i in folders.keys()]))
-        total = 1 + len(folders) * ingest_mayascenes + len(folders) * ingest_blasts + len(
-            folders) * ingest_do_confo_anim
-        step = 0
-
-        for folder in folders:
-            try:
-                asset = os.path.basename(folder)
-                regex = r'(Act\d*_Seq\d*)_(Sh.*)'
-                capture = re.search(regex, asset)
-                sequence_name, shot_name = capture.groups()
-                shot = self.get_shot_from_filename({}, asset)
-                if not shot:
-                    logger.error('Ingest - Cannot find shot for file: {}'.format(asset))
-                    continue
-                try:
-                    task = shot.get_task("Animation")
-                except flow.MappedNameError:
-                    task = shot.add_task("Animation", AnimTask)
-                folders[folder] = task
-
-                if ingest_blasts:
-                    step += 1
-                    logger.info("Ingest - Copy Blasts %s\nprogress:%d" % (asset, 100. * step / total))
-                    self.ingest_blasts(sequence_name, shot_name, task, asset, folder)
-
-                if ingest_mayascenes:
-                    step += 1
-                    logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100. * step / total))
-                    self.ingest_mayascenes(sequence_name, shot_name, task, shot, folder)
-
-                if ingest_do_confo_anim:
-                    self.export_anim(task, make_blender_blast=make_blender_blast)
-
-                self.make_anima_blast(shot, task, make_blast)
-
-                logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
-                prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim',
-                                                 'RND' if ingest_do_confo_anim else 'wts')
-                logger.info('Ingest for {} finished'.format(asset))
-            except Exception as e:
-                import traceback
-                err = traceback.format_exc()
-                errors.append(asset)
-                logger.error(
-                    'Shot {} could not be ingested, <span style="color:red;font-weight:bold">ERROR</span>: {}'.format(
-                        asset, err))
-                error = '<span style="color:red;font-weight:bold">Shot could not be ingested. ERROR:</span><br>' + str(
-                    err)
-                tasks = ['Anima Delivery', 'Confo anim']
-                for task in tasks:
-                    task_id = self.get_shot_taskid(sequence_name, shot_name, task)
-                    prodtracker.post_task_comment(task_id, error)
-                    prodtracker.set_shot_task_status(sequence_name, shot_name, task, 'Hld')
-        if errors:
-            logger.error('Ingest finished with <span style="color:red;font-weight:bold">critical errors</span>. '
-                         'These shots could not be ingested: {}\nprogress:100'.format(errors))
-        else:
-            logger.info("Ingest Anima Finished")
-        logger.info('progress:100')
-
-    def ingest_mayascenes(self, sequence_name, shot_name, task, shot, folder):
-        """Import maya scenes in Kabaret"""
-        import shutil
-        from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-
-        logger = logging.getLogger("kabaret.smks_studio.ingest")
-        work = task.works.mapped_items()[0]
-        maya_folder = os.path.join(folder, 'Animation', 'WORKS')
-        basename = os.path.basename(work.file_path())
-        maya_scene = os.path.join(maya_folder, basename)
-
-        def get_logs(product, job):
-            warnings = critical = []
-            if job:
-                try:
-                    job.wait(raise_error=True)
-                    logs = job.get_log()  # We need that line to get the warnings
-                    warnings = job.warnings.get()
-                except Exception as e:
-                    critical = e
-            if critical:
-                msg = '<span style="color:red;font-weight:bold">{} CRITICAL:</span><br>{}<br>'.format(product.TYPENAME,
-                                                                                                      critical)
-            elif warnings:
-                msg = '<span style="color:orange;font-weight:bold">{} WARNINGS:</span><br>'.format(
-                    product.TYPENAME) + '<br>'.join(warnings)
-            else:
-                msg = '<span style="color:green;font-weight:bold">{}: No warning detected</span>'.format(
-                    product.TYPENAME)
-            msg = msg + '<br><br>'
-            return msg
-
-        if os.path.isfile(maya_scene):
-            logger.debug('Copy and publish maya scene: {}'.format(maya_scene))
-            shutil.copyfile(maya_scene, work.file_path())
-            work.file.do_publish('Ingest From Anima', also_validate=True)
-            note = ''
-            for product_type in [MayaSceneDescription]:
-                product = task.outputs.get_product_of_type(product_type)
-                if not product:
-                    note = note + '<span style="color:orange;font-weight:bold">{}: No job found </span><br><br>'.format(
-                        product_type.TYPENAME)
-                    continue
-                job = product.make_product_jobs.last_job()
-                note = note + get_logs(product, job)
-                if product_type.TYPENAME == 'AnimProduct':
-                    job = product.synchro_casting_jobs.create_job()
-                    job.submit()
-                    note = note + get_logs(product, job)
-
-            task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
-            prodtracker = self.root().project().production_tracker_client()
-            prodtracker.post_task_comment(task_id, note)
-        else:
-            logger.error('Cannot find Maya scene: {}'.format(maya_scene))
-
-    def export_anim(self, task, make_blender_blast):
-        task.export_anim_data.run_blast.set(make_blender_blast)
-        task.export_anim_data.run('')
-
-    def make_anima_blast(self, shot, task, generate_now=True):
-        from smks_studio.flow.burrow.project.shot.anim.anim_ingest import AnimaAnimBlastProduct
-        product = task.get_product_of_type(AnimaAnimBlastProduct, create=True, strict=True)
-        if generate_now:
-            job = product.generate(force=True, do_publish=True, do_validate=True,
-                                   update_prod_tracker=False)
-            job.wait()
-
-    def get_shot_taskid(self, sequence_name, shot_name, task_name):
-        prod_tracker = self.root().project().production_tracker_client()
-        shot_id = prod_tracker.find_shot_id(sequence_name, shot_name)
-        tasks = prod_tracker.get_shot_tasks(shot_id)
-        for task in tasks:
-            if task['task_type_name'] == task_name:
-                return task['id']
-
-    def ingest_blasts(self, sequence_name, shot_name, task, asset, folder):
-        """Import color blast then SSAO blast in Kabaret"""
-        import errno
-        import shutil
-        from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
-        logger = logging.getLogger('kabaret.smks_studio.ingest')
-
-        blasts_folder = os.path.join(folder, 'Animation', 'OUTPUTS')
-        blasts = [os.path.join(blasts_folder, f) for f in os.listdir(blasts_folder) if f.endswith('.mp4')]
-        blasts = sorted(blasts)  # SSAO blast need to be before the color one
-        if len(blasts) < 2:
-            logger.error('Some blasts are missing for shot "{}"'.format(asset))
-        self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True,
-                                   status='REV TECH', force=True)
-
-        product = task.outputs.get_product_of_type(MayaAnimBlastProduct, strict=True, create=True)
-        try:
-            os.makedirs(os.path.dirname(product.movie.path()))  # ??? Dossier pas cree par Kabaret ?
-        except OSError as exception:
-            if exception.errno != errno.EEXIST:
-                raise
-        img_seq_dest = product.file_path()
-        try:
-            os.makedirs(img_seq_dest)
-        except OSError:
-            pass
-        img_seq_source = os.path.join(folder, 'Animation', 'OUTPUTS',
-                                      os.path.split(folder)[1] + '-Blast')
-        logger.debug(
-            'Copy Image Sequence blasts from {} to {}'.format(img_seq_source, img_seq_dest))
-
-        for file in os.listdir(img_seq_source):
-            shutil.copyfile(os.path.join(img_seq_source, file), os.path.join(img_seq_dest, file))
-
-        product.auto_send_to_prod_tracker.set(False)
-        product.folder.do_publish("Anima Delivery", True)
-
-    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None, force=False):
-        # Add blasts to Kitsu
-        logger = logging.getLogger('kabaret.smks_studio.ingest')
-        prod_tracker = self.root().project().production_tracker_client()
-        shot_id = prod_tracker.find_shot_id(sequence_name, shot_name)
-        tasks = prod_tracker.get_shot_tasks(shot_id)
-        for task in tasks:
-            if task['task_type_name'] == task_name:
-                task_id = task['id']
-        try:
-            prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview, status=status, force=force)
-            logger.debug(f'Added previews to {task_name} for shot {sequence_name}_{shot_name}')
-        except NameError:
-            logger.error(f'Cannot update previews for {sequence_name}_{shot_name} {task_name}')
-
-    def ingest_do_confo_anim(self, task):
-        logger = logging.getLogger("kabaret.smks_studio.ingest")
-        for output in task.outputs.mapped_items():
-            logger.info('Waiting on task for Confo Anim')
-            output.make_product_jobs.wait_current_job()
-            logger.info('Starting Confo Anim.')
-            output.file.do_validate_last_version()
-
-    def get_anim_folders(self, folder):
-        logger = logging.getLogger("kabaret.smks_studio.ingest")
-        anim_folders = {}
-        folder = folder.replace('\n', '').strip()
-        if not os.path.isdir(folder):
-            logger.warning("%s is not a valid folder" % folder)
-            return
-        basename = os.path.basename(folder)
-        if basename.startswith('Act') and 'Seq' in basename:
-            anim_folders[folder] = dict()
-        for root, folders, files in os.walk(folder):
-            for folder in folders:
-                if folder.startswith('Act') and 'Seq' in folder and 'Blast' not in folder:
-                    anim_folders[os.path.join(root, folder)] = dict()
-        return anim_folders
-
-    def ingest_from_ubisoft(self, source_folders, ingest_edits=True, ingest_boards=True, ingest_cameras=True, ingest_previz=True, ingest_sounds=True, wait_jobs=False):
-        import tempfile
-        from smks_studio.utils.file import file_size
-
-        if not isinstance(source_folders, list):
-            source_folders = [source_folders]
-
-        seq_folders = dict()
-        steps = 1
-        step = 0
-
-        shots = dict()
-        sequences = dict()
-        sequence_ingested = dict()
-        prod_tracker = self.root().project().production_tracker_client()
-        jobs = []
-
-        logger = logging.getLogger("kabaret.smks_studio.shot_ingest")
-
-        logger.info("Search sequences\nprogress:0")
-
-        seq_folders = {}
-        for folder in source_folders:
-            r = self.get_anim_folders(source_folders)
-            if r:
-                seq_folders = dict(seq_folders, **r)
-
-        for seq_folder in seq_folders:
-            for sub_root, sub_folders, sub_files in os.walk(seq_folder):
-                seq_folders[seq_folder][sub_root] = sub_files
-                steps += len(sub_files)
-            step += 1
-
-        for seq_folder, folders in seq_folders.items():
-            handled = dict()
-            logger.info("Ingest %s\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
-
-            edit_folder = os.path.join(seq_folder, "Edit")
-            if ingest_edits and os.path.isdir(edit_folder):
-                logger.info("Ingest %s XML Edit\nprogress:%d" % (
-                os.path.basename(seq_folder), 100 * step / steps))
-                timeline_file, result = self.ingest_edit(seq_folder, edit_folder, prod_tracker)
-                handled[timeline_file] = [result]
-
-            sequence = None
-            cam_shots = set()
-            for root, files in folders.items():
-                for file in sorted(files):
-                    step += 1
-                    logger.info("Ingest %s\nprogress:%d" % (file, 100 * step / steps))
-                    file_path = os.path.join(root, file)
-                    handled[file_path] = []
-                    if ingest_cameras and "camera" in root.lower():
-                        handled[file_path] = [self.ingest_camera(file_path, file, shots, cam_shots)]
-                    elif ingest_boards and "edit" in root.lower() and file.endswith(".mp4"):
-                        handled[file_path] = self.ingest_sequence_preview(file_path, file, sequences, shots)
-                    elif file.endswith(".xml"):
-                        sequence = self.get_sequence_from_filename(sequences,
-                                                                   os.path.basename(os.path.dirname(root)))
-                        if sequence[0]:
-                            try:
-                                references = sequence[0].get_task("Reference S")
-                            except flow.MappedNameError:
-                                references = sequence[0].add_task("Reference S", ProductTask)
-                            input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage", copy=True)
-                            if file not in handled:
-                                handled[file_path] = [input.path()]
-                    elif ingest_sounds and file.endswith(".wav") or file.endswith(".mp3"):
-                        shot = self.get_shot_from_filename(shots, file)
-                        if shot:
-                            if file_size(file_path) > 1000:
-                                path = shot.sources.copy_file_here(file_path, "ANIM_SOUNDS")
-                                handled[file_path] = [path]
-                            else:
-                                handled[file_path] = []
-                    elif ingest_previz and file.endswith(".blend"):
-                        if "PVZ" in file:
-                            handled[file_path] = [self.ingest_previz(file_path, file, sequences, jobs)]
-            if ingest_cameras:
-                for shot in cam_shots:
-                    cam_task = shot.get_task("Camera")
-                    if len(cam_task.inputs.mapped_names()) < 2:
-                        if "Camera" not in handled:
-                            handled["Camera"] = []
-                        handled["Camera"].append("ERROR: missing one or more camera files for %s" % shot.name())
-                        continue
-                    self.build_camera(cam_task, shot, jobs)
-                    jobs[-1].wait(5)
-
-            if sequence and sequence[0]:
-                seq_name = sequence[0].name().upper()
-                if seq_name not in sequence_ingested:
-                    sequence_ingested[seq_name] = []
-                sequence_ingested[seq_name].append(handled)
-
-        for sequence, handled_list in sequence_ingested.items():
-            if not sequence or not handled_list:
-                continue
-            messages = []
-
-            try:
-                sequence = self.get_mapped(sequence)
-            except flow.MappedNameError:
-                sequence = self.add(sequence)
-
-            try:
-                ingest_task = sequence.get_task("Ingest_S")
-            except flow.MappedNameError:
-                continue
-
-            sequence_id = ingest_task._prod_tracker_id.get()
-
-            if not sequence_id:
-                continue
-
-            has_camera = False
-            has_sound = False
-            has_xml = False
-            has_previz = False
-
-            source_folder = os.path.dirname(source_folders[0])
-
-            for handled in handled_list:
-                for ubi_file, result in handled.items():
-                    if ingest_edits or "Edit" in ubi_file and ubi_file.endswith(".xml"):
-                        has_xml = True
-                    if ingest_cameras or "camera" in ubi_file.lower() and ubi_file.endswith(".abc"):
-                        has_camera = True
-                    if ingest_sounds or "sound" in ubi_file.lower() and ubi_file.endswith(".wav"):
-                        has_sound = True
-                    if ingest_previz or "PVZ" in ubi_file and ubi_file.endswith(".blend"):
-                        has_previz = True
-
-                    if result:
-                        handled_files = "\n\t * " + "\n\t * ".join([
-                            "<span style=\"color:#ef5566\">%s</span>" % file
-                            if "ERROR" in file else file
-                            for file in result
-                        ])
-                        try:
-                            rel_path = os.path.relpath(ubi_file, source_folder)
-                        except ValueError:
-                            rel_path = os.path.basename(source_folder)
-                        messages.append(" * %s -> %s" % (rel_path, handled_files))
-                    else:
-                        messages.append(" * <span style=\"color:orange\">%s</span>" % ubi_file)
-
-            if not has_previz:
-                messages.append("<span style=\"color:#ef5566\">Cannot find previz</span>")
-            if not has_xml:
-                messages.append("<span style=\"color:#ef5566\">Cannot find timeline xml</span>")
-            if not has_camera:
-                messages.append("<span style=\"color:#ef5566\">Cannot find camera</span>")
-            if not has_sound:
-                messages.append("<span style=\"color:#ef5566\">Cannot find sounds</span>")
-            errors = []
-            attachments = []
-            for info in handled_list:
-                if '#ef5566' in info:
-                    errors.append(info)
-            if errors:
-                error_file = os.path.join(tempfile.gettempdir(), "%s_errors.md" % sequence.name())
-                with open(error_file, 'w') as fp:
-                    fp.write('\n'.join(errors))
-
-                attachments.append(error_file)
-
-            prod_tracker.post_task_comment(
-                sequence_id,
-                "Ingest processed with folder %s into %s\n\nfile handled:\n\n%s" % (
-                    source_folder,
-                    sequence.path(),
-                    '\n'.join(reversed(sorted(messages, key=lambda x: "#ef5566" in x)))
-                ),
-                "Supervisor review",
-                attachments=attachments
-            )
-
-        logger.info("Ingest ended\nprogress: 100")
-        logger.info("Ingest ended")
-
-    def import_timeline_file(self, file, update_prod_tracker=False):
+    def import_timeline_file(self, file, nomenclature_template, update_prod_tracker=False):
         import opentimelineio as otio
-
-        from smks_studio.utils.time import frames_to_timecode
-
-        tl = otio.adapters.read_from_file(file)
+        from smks_studio.flow.common.settings.timeline import parse_clip_nomenclature
+        timeline = otio.adapters.read_from_file(
+            filepath=file,
+            adapter_name="cmx_3600"
+        )
 
         prod_tracker = None
         if update_prod_tracker:
             prod_tracker = self.root().project().production_tracker_client()
 
-        seq_id = 0
-        seq_name = tl.name.lower()
-        if '_seq' not in seq_name.lower():
-            seq_name = os.path.basename(os.path.dirname(os.path.dirname(file)))
-            if '_seq' not in seq_name.lower():
-                return
-        seq_name = seq_name.upper()
-        film, seq_name = seq_name.split('_')[:2]
-        name = '%s_%s' % (film, seq_name)
-        try:
-            seq = self.get_mapped(name)
-        except flow.MappedNameError:
-            seq = self.add(name)
-
-        if update_prod_tracker:
-            duration = tl.duration()
-            timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
-            seq_id = prod_tracker.add_shot(film, seq_name,
-                                           tasks=["Shot Status", "Ingest S", "Reference S"],
-                                           frame_in=0, frame_out=duration.value,
-                                           duration="%02dmin %02ds %02df" % timecode[1:],
-                                           frames=duration.value)
-            seq.montage.last.set(duration.value)
-            seq._prod_tracker_id.set(seq_id)
-            # seq.update_from_prod_tracker()
+        sequence = self._sequence
+        sequence_id = sequence.get_prod_tracker_id()
 
         shot_count = 0
-        for track in tl.video_tracks():
-            for i, item in enumerate(track):
-                if isinstance(item, otio.schema.Clip):
-                    name = item.name.rsplit('.', 1)[0]
-                    names = name.split('_')
-                    act_name, seq_name = names[0], names[1]
-                    shot_name = ''
-
-                    if len(names) >= 3:
-                        seq_name = '%s_%s' % (act_name, seq_name)
-                        shot_name = '_'.join(names[2:])
-
-                    try:
-                        shot = self.get_mapped(name)
-                    except flow.MappedNameError:
-                        shot = self.add(name)
-
-                    range = tl.range_of_child(item)
-                    range = (range.start_time.value, range.end_time_inclusive().value)
-                    shot.montage.first.set(range[0])
-                    shot.montage.last.set(range[1])
-                    if prod_tracker:
-                        if not shot_name:
-                            shot_name = seq_name
-                            seq_name = act_name
-                        duration = item.duration()
-                        timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
-                        data = dict(
-                            seq_in=range[0],
-                            seq_out=range[1],
-                            frame_in=range[0],
-                            frame_out=range[1],
-                            shot_in=shot.montage.get_scene_range()[0],
-                            shot_out=shot.montage.get_scene_range()[1],
-                            duration="%02dmin %02ds %02df" % timecode[1:],
-                            frames=duration.value
-                        )
-                        data["1-edit-order"] = i + 1
-                        shot._prod_tracker_id.set(prod_tracker.add_shot(seq_name, shot_name, **data))
-                        # shot.update_from_prod_tracker()
-                        shot.touch()
+        for track in timeline.video_tracks():
+            for i, clip in enumerate(track):
+                if isinstance(clip, otio.schema.Clip):
+                    shot = self.get_sequence().ingest_clip(
+                        timeline,
+                        clip,
+                        parse_clip_nomenclature(nomenclature_template, clip.name.split(".")[0]),
+                        update_prod_tracker
+                    )
+                    if shot:
                         shot_count += 1
-            if prod_tracker and seq_id:
-                prod_tracker.update_shot_metadata(seq_id, **{"2-shot-count": shot_count})
+
+            if prod_tracker and sequence_id:
+                prod_tracker.update_shot_metadata(sequence_id, **{"2-shot-count": shot_count})
             self.touch()
 
     def get_sequence(self):

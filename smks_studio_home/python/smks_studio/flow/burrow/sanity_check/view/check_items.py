@@ -29,7 +29,7 @@ class CheckItem:
         """
         check_state = self.check.initial_state and parent_initial_state
         self.check_item_widget.checkbox_item.setChecked(check_state)
-        self.check_item_widget.checkbox_item.setDisabled(not parent_initial_state)
+        self.check_item_widget.setDisabled(not parent_initial_state)
 
     def update_check_icon(self):
         """Update the icon and widget state used depending of the result state.
@@ -40,6 +40,8 @@ class CheckItem:
             self.check_item_widget.set_icon(icons.IconGUI.check_warning(), self.check.has_a_fix())
         elif self.check.result.state == State.BLOCKING:
             self.check_item_widget.set_icon(icons.IconGUI.check_blocking(), self.check.has_a_fix())
+        elif self.check.result.state == State.EXCEPTION:
+            self.check_item_widget.set_icon(icons.IconGUI.check_error(), self.check.has_a_fix())
         elif self.check.result.state == State.ERROR:
             self.check_item_widget.set_icon(icons.IconGUI.check_blocking(), False)
             self.check_item_widget.text.setEnabled(False)
