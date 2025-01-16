@@ -84,7 +84,7 @@ class NukeScript(File):
         width = settings.image.width.get()
         height = settings.image.height.get()
         image_extension = settings.compo_render.extension.get()
-        color_space = settings.image.get_render_colorspace()
+        color_space = settings.image.color_space.nuke_color_space.color_space.get()
 
         vs_system.add_version_to_version(script_object, version, vs_system.get_valid_version())
 

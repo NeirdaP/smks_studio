@@ -193,7 +193,7 @@ class ImageSettings(BaseSettings):
             width=self.width.get(),
             height=self.height.get(),
         )
-        ret.update(self.color_space.nuke_colorspace.as_dict())
+        ret.update(self.color_space.nuke_color_space.as_dict())
         return ret
 
     def set_settings(self, image_settings):
@@ -201,8 +201,4 @@ class ImageSettings(BaseSettings):
         self.frame_rate.set(image_settings.frame_rate.get())
         self.width.set(image_settings.width.get())
         self.height.set(image_settings.height.get())
-
-
-    def get_render_colorspace(self):
-        return self.color_space.rendering_space.get()
 
