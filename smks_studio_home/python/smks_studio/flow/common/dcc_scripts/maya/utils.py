@@ -77,7 +77,7 @@ def temporary_context():
             cmds.undo()
         except RuntimeError:  # There are no more commands to undo.
             pass
-        if e:
+        if e is not None:
             raise e
 
 @contextlib.contextmanager

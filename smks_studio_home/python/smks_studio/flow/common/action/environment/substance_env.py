@@ -113,7 +113,7 @@ class SubstanceEnvironment(Environment):
                             "Substance Painter", "plugins")
 
     def install(self):
-        logging.getLogger('kabaret.organ.substance').debug("Nothing to install")
+        logging.getLogger('kabaret.smks_studio.substance').debug("Nothing to install")
 
     def setup_editor_variable(self, for_rendering):
         try:

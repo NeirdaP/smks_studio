@@ -254,13 +254,6 @@ def install_kabaret_ui_client():
 
         def register_view_types(self):
             self.register_view_type(MayaFlowContextView)
-
-            try:
-                from browser_view.view import BrowserView
-            except ImportError:
-                pass
-            else:
-                self.register_view_type(BrowserView)
             self.install_kabaret_menu()
 
         def start_log(self, debug):

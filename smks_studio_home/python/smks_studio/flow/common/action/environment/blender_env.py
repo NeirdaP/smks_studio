@@ -64,7 +64,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         def get_path(filename):
             path = os.path.join(plugin_root, filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.blender').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.blender').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path.replace('\\', '/')
 
@@ -84,7 +84,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         ]
         for path in paths:
             if path:
-                logging.getLogger('kabaret.organ.blender').debug("Plugin found: %r" % path)
+                logging.getLogger('kabaret.smks_studio.blender').debug("Plugin found: %r" % path)
                 self.add_environment_path('MAYA_MODULE_PATH', os.path.dirname(path))
                 self.add_environment_path('MAYA_PLUG_IN_PATH', os.path.dirname(path))
 
@@ -97,7 +97,7 @@ class CustomPluginEnvironment(PluginEnvironment):
 
             userSetup = os.path.join(plugin_root, 'scripts/userSetup.py')
             if userSetup and os.path.isfile(userSetup):
-                logging.getLogger('kabaret.organ.blender').debug("Execute %r" % userSetup)
+                logging.getLogger('kabaret.smks_studio.blender').debug("Execute %r" % userSetup)
 
                 try:
                     exec(open(userSetup).read(), locals(), globals())
@@ -115,7 +115,7 @@ class CustomPluginEnvironment(PluginEnvironment):
         def get_path(filename):
             path = os.path.join(plugin_root, filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.blender').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.blender').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -351,7 +351,7 @@ class BlenderEnvironment(Environment):
 
     def copy(self, other_env):
         super(BlenderEnvironment, self).copy(other_env)
-        self.additionnal_python_path.set(other_env.additionnal_python_path.get())
+        self.additionnal_python_path.set(other_env.additional_python_path.get())
         self.plugins.clear()
         for plugin in other_env.plugins.mapped_items():
             self_plugin = self.plugins.add(plugin.name(), plugin.__class__)

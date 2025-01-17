@@ -1,6 +1,4 @@
-"""
-TODO: This file is globally a copy past from organ so it can contain some error
-"""
+
 import logging
 import os
 
@@ -21,7 +19,7 @@ from .edit import Edit
 
 
 class GlobalSettings(SmksObject):
-    """ Copy past from organ
+    """
     * Shots Start Frame: First frame of all shots, if None (not set), shots starts at the frame defined in montage
     * Bake Start Frame: Start frame of bake, if None (not set), the bake use the shot actual range
     * Simulation Preroll: Frames count for the preroll, if set, the bake will take count the this number of frame before

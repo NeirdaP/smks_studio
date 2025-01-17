@@ -7,7 +7,7 @@ import shutil
 import tempfile
 
 from kabaret import flow
-
+from smks_kabaret.values.choices import SmksChoiceValue
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
 from smks_studio.flow.burrow.products.blender import BlenderProduct
@@ -204,15 +204,6 @@ class BlenderShadingTask(AssetDispatcherTask):
 
     def on_validate(self, validated):
         import threading
-        from .actors import (
-            ActorizationTask,
-            BlenderActorRenderHI,
-            BlenderActorRenderLO,
-            BlenderActorRenderMD,
-            BlenderActorRenderMDHI,
-            BlenderActorRenderMDLO,
-            SceneDescriptionActor,
-        )
 
         super(BlenderShadingTask, self).on_validate(validated)
         if isinstance(validated, BlenderShadingWork):
@@ -220,12 +211,6 @@ class BlenderShadingTask(AssetDispatcherTask):
             thread.start()
         elif isinstance(validated, ShadingBlenderProduct):
             self.ensure_product_from_work(validated, BlenderAssetDescription)
-            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-            actor_task.add_actors([BlenderActorRenderHI,
-                                   BlenderActorRenderLO,
-                                   BlenderActorRenderMDLO,
-                                   BlenderActorRenderMDHI,
-                                   BlenderActorRenderMD])
         """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
         elif isinstance(validated, BlenderModellingFBX):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
@@ -240,8 +225,15 @@ class BlenderShadingTask(AssetDispatcherTask):
         return basename
 
 
+class SubdivTypeChoices(SmksChoiceValue):
+    CHOICES = ["none", "catclark", "linear"]
+    DEFAULT = CHOICES[1]
+
+
 class MayaAssActor(MayaActor):
     TYPENAME = "Maya Ass Actor"
+    subdiv_type = flow.Param(SubdivTypeChoices.DEFAULT, SubdivTypeChoices)
+    subdiv_iterations = flow.Param(1)
 
     @classmethod
     def type_name(cls):
@@ -255,7 +247,6 @@ class MayaAssActor(MayaActor):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils, arnold
-
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
             pass
@@ -282,7 +273,6 @@ class MayaAssActor(MayaActor):
             self.file.local_path(),
             objects=utils.ls("|::*", transforms=True)
         )
-
         self.file.push_to_remote(True)
 
         worker.set_progress(2, 2, "Publishing Ass")
@@ -296,8 +286,32 @@ class MayaAssActor(MayaActor):
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 
-        self.send_to_actorize_task()
+    def post_configure_scene(self, job, worker):
+        from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction
+        from smks_studio.flow.common.dcc_scripts.maya import utils
 
+        # Retrieve subdiv type and subdiv iteration values
+        selection_set = self.get_asset().get_render_actor_set_name()
+        try:
+            subdiv_iterations_value = utils.cmds.getAttr(
+                f"{selection_set}.{AddToRenderActorAction.SUBDIV_ITERATIONS_ATTRIBUTE}"
+            )
+            self.subdiv_iterations.set(subdiv_iterations_value)
+        except ValueError:
+            self.logger.warning(
+                f"Missing attribute '{AddToRenderActorAction.SUBDIV_ITERATIONS_ATTRIBUTE}' on render actor set"
+                f"\nWill take default value {self.subdiv_iterations.get()}"
+            )
+        try:
+            subdiv_type_value = utils.cmds.getAttr(
+                f"{selection_set}.{AddToRenderActorAction.SUBDIV_TYPE_ATTRIBUTE}", asString=True
+            )
+            self.subdiv_type.set(subdiv_type_value)
+        except ValueError:
+            self.logger.warning(
+                f"Missing attribute '{AddToRenderActorAction.SUBDIV_ITERATIONS_ATTRIBUTE}' on render actor set"
+                f"\nWill take default value {self.subdiv_type.get()}"
+            )
 
 class MayaProxyActor(MayaActor):
     """
@@ -321,10 +335,12 @@ class MayaProxyActor(MayaActor):
             return
 
     def build(self, job, worker):
+        from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import arnold
 
         super(MayaProduct, self).build(job, worker)
+
         main_source = self.main_source.get()
         source_path = main_source.get_direct_read_path()
         self.file.trash_local()
@@ -336,11 +352,11 @@ class MayaProxyActor(MayaActor):
         worker.set_progress(1, 5, "Init scene")
 
         utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
-
+        utils.import_file(main_source.get_direct_read_path())
         arnold.load_mtoa()
-
+        self.pre_configure_scene(job, worker)
         worker.set_progress(2, 5, "Import Cache {}".format(main_source))
-        transform = arnold.import_ass_file(source_path, node_name="{}_proxy".format(self.asset.name()))
+        transform = arnold.import_ass_file(source_path, node_name=f"{self.asset.name()}_proxy")
 
         worker.set_progress(3, 5, "Make Hierarchy")
         utils.cmds.group(n="shad_root_grp", em=True, w=True)
@@ -352,7 +368,19 @@ class MayaProxyActor(MayaActor):
 
         worker.set_progress(5, 5, "Saving")
         self.save_and_publish(worker, job)
-        self.send_to_actorize_task()
+
+    def post_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().post_configure_scene(job, worker)
+        ass_actor = self.get_task().get_product_of_type(MayaAssActor, create=True)
+        subdiv_type_value = ass_actor.subdiv_type.get()
+        subdiv_iterations_value = ass_actor.subdiv_iterations.get()
+        node = utils.cmds.createNode("aiSetParameter", name=f"{self.get_asset().name()}_aiSetParameter")
+        utils.cmds.setAttr(f"{node}.selection", "*", type="string")
+        utils.cmds.setAttr(f"{node}.assignment[0]", f"subdiv_type='{subdiv_type_value}'", type="string")
+        utils.cmds.setAttr(f"{node}.assignment[1]", f"subdiv_iterations={subdiv_iterations_value}", type="string")
+        proxy_node = f"{self.asset.name()}_proxyShape"
+        utils.cmds.connectAttr(f"{node}.out", f"{proxy_node}.operators[0]", force=True)
 
 
 class MayaRenderActor(MayaActor):

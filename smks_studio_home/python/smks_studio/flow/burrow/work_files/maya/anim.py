@@ -419,15 +419,17 @@ class BaseMayaAnimWork(MayaWork):
 
         utils.set_range(*self.get_scene_range())
 
-    def on_maya_save(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-    
     def initialize(self, force=False, **kwargs):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
+        """
+        Override of initialize to check if there is a camera in Casting,
+        and warn user about it before initializing
+        If there is no camera in casting, a confirm dialog shows up
+
+        """
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from qt_utils.message_box import show_confirm_dialogue
         from qtpy import QtWidgets
-        
+
         camera_in_casting = False
         for item in self._shot.casting.mapped_items():
             if isinstance(item.casted.get(), CameraAsset):
@@ -443,16 +445,6 @@ class BaseMayaAnimWork(MayaWork):
             if not button or button == QtWidgets.QMessageBox.No:
                 return
         super().initialize(force, **kwargs)
-
-        for ref in utils.cmds.ls(rf=True):
-            asset_input = self.get_input_from_ref(ref)
-            if not asset_input:
-                continue
-
-            enabled = utils.cmds.referenceQuery(ref, isLoaded=True)
-            asset_input.enabled.set(enabled)
-
-        self.update_actors_types_from_scene()
 
     def get_input_from_ref(self, ref):
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
@@ -521,7 +513,6 @@ class BaseMayaAnimWork(MayaWork):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
 
         try:
             import maya.cmds as cmds
@@ -798,6 +789,17 @@ class BaseMayaAnimWork(MayaWork):
         # Hide all selection sets
         for selection_set in maya_utils.cmds.ls(type="objectSet"):
             maya_utils.cmds.setAttr("{}.hiddenInOutliner".format(selection_set), True)
+
+        # Update actors types in inputs from actor types in scene
+        for ref in maya_utils.cmds.ls(rf=True):
+            asset_input = self.get_input_from_ref(ref)
+            if not asset_input:
+                continue
+
+            enabled = maya_utils.cmds.referenceQuery(ref, isLoaded=True)
+            asset_input.enabled.set(enabled)
+
+        self.update_actors_types_from_scene()
 
     def update_is_available(self):
         return True
