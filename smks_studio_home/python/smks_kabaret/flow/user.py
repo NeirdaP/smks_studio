@@ -727,7 +727,7 @@ class Users(flow.Map):
         )
 
         result = connection.search(
-            "OU=Users,OU=Arcueil,DC=supamonks,DC=lan",
+            "OU=Users,OU=root,DC=supamonks,DC=lan",
             "(&(objectClass=user)(sAMAccountName={}))".format(account_name),
             SUBTREE,
             attributes=["displayName", "mail", "memberOf", "role"]
