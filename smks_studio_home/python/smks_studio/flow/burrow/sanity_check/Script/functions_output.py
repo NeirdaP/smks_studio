@@ -1,7 +1,7 @@
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 from smks_studio.flow.common.dcc_scripts.maya import utils
-from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
+from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content, filter_set_content
 
 try:
     import maya.cmds as cmds
@@ -106,6 +106,134 @@ def sets_output_content_fnc(set_list):
             return SanityCheckResult(State.BLOCKING, "Set output '{}' is empty.".format(sets_obj), [])
     else:
         return SanityCheckResult(State.ERROR, "No set output found.", [])
+
+
+def fix_bake_output_shading_subdivs(result):
+    for node, subdiv_value in result.found_items.items():
+        # Check if the attribute exists, and if it doesn't then add it 
+        cmds.select(node)
+        if not cmds.attributeQuery('subdivision_level', node=node, exists=True):
+            cmds.addAttr(attributeType="float", longName="subdivision_level")
+
+        # Then, set the value to the value in the dict if it's not n/a
+        if subdiv_value != "n/a":
+            try:
+                cmds.setAttr("{}.subdivision_level".format(node), subdiv_value)
+            except Exception as e:
+                print("Hit exception when trying to set subdivision level on {}:".format(node))
+                print(e)
+
+
+def get_shading_scene_description(asset):
+    from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+    from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
+
+    all_asset_tasks = asset.tasks
+    shading_task = all_asset_tasks.get_task_of_type(MayaShadingTask)
+
+    if not shading_task:
+        print("No shading task found for given asset: {}; can't retrieve scene descriptor".format(asset))
+        return None
+
+    scene_description = shading_task.get_product_of_type(MayaSceneDescription)
+    if not scene_description:
+        print("No scene description product found in shading task for {}".format(asset))
+        return None
+
+    return scene_description.read_sd()
+
+
+def compare_bake_output_to_shading_subdivs(set_list):
+    bake_output_set = set_list.mandatory_sets
+    bake_output_content = filter_set_content(bake_output_set)
+
+    # Get all tasks connected to current asset
+    asset = set_list.task._asset
+    scene_description_contents = get_shading_scene_description(asset)
+    if not scene_description_contents:
+        return SanityCheckResult(
+                State.WARNING,
+                "No shading scene description could be found for given asset, verify and possibly re-validate shading task.",
+                []
+            ) 
+    shading_scene_mesh_attributes = scene_description_contents.get("scene_info").get("mesh_attributes")
+
+    # For each mesh in the scene descriptor, find the corresponding mesh in the bake output set and inspect its attributes
+    non_matching_subdiv_meshes = {}
+    for mesh in shading_scene_mesh_attributes:
+
+        for node in bake_output_content:
+            if node.split("|")[-1] == mesh:
+                # Get non deformed shape node related to this node
+                related_shapes = cmds.listRelatives(node, shapes=True)
+                filtered_related_shapes = [shape for shape in related_shapes if "Deformed" not in shape]
+
+                for shape in filtered_related_shapes:
+                    try:
+                        subdivision_level = cmds.getAttr("{}.subdivision_level".format(shape))
+                    except ValueError:
+                        print("Subdivision level attribute missing from mesh: {}".format(shape))
+                        non_matching_subdiv_meshes[shape] = shading_scene_mesh_attributes[mesh]
+                        continue
+
+                    if subdivision_level != shading_scene_mesh_attributes[mesh]:
+                        non_matching_subdiv_meshes[shape] = shading_scene_mesh_attributes[mesh]
+                    else:
+                        non_matching_subdiv_meshes.pop(shape, None)
+                        break
+
+    if non_matching_subdiv_meshes:
+        return SanityCheckResult(
+            State.BLOCKING,
+            "Some meshes in the bake output set are missing subdivision level or have a different value from the shading scene",
+            non_matching_subdiv_meshes
+        )
+
+    return SanityCheckResult(
+        State.VALID,
+        "All meshes of bake output set have valid subdivision levels",
+        []
+    )
+
+
+def compare_bake_output_to_shading(set_list):
+    bake_output_set = set_list.mandatory_sets
+    bake_output_content = filter_set_content(bake_output_set)
+
+    # Get all tasks connected to current asset
+    asset = set_list.task._asset
+    scene_description_contents = get_shading_scene_description(asset)
+    if not scene_description_contents:
+        return SanityCheckResult(
+                State.WARNING,
+                "No shading scene description could be found for given asset, verify and possibly re-validate shading task.",
+                []
+            )
+
+    shading_scene_mesh_attributes = scene_description_contents.get("scene_info").get("mesh_attributes")
+    bake_output_content_basenames = [mesh.split("|")[-1] for mesh in bake_output_content]
+
+    missing_meshes = set(shading_scene_mesh_attributes.keys()).difference(set(bake_output_content_basenames))
+    if missing_meshes:
+        return SanityCheckResult(
+            State.BLOCKING,
+            "Some meshes from shading scene render actor set are not in the rig bake output set",
+            list(missing_meshes)
+        )
+    
+    if len(bake_output_content) > len(shading_scene_mesh_attributes.keys()):
+        return SanityCheckResult(
+            State.BLOCKING,
+            "Bake output set contains additional meshes not included shading scene render actor set",
+            set(bake_output_content_basenames).difference(set(shading_scene_mesh_attributes.keys()))
+            
+        )
+    
+    return SanityCheckResult(
+        State.VALID,
+        "All meshes of shading render actor are in the bake output set",
+        []
+    )
 
 
 def bake_output_content_fnc(set_list):
