@@ -129,13 +129,13 @@ def get_shading_scene_description(asset):
     from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
     all_asset_tasks = asset.tasks
-    shad_task = all_asset_tasks.get_task_of_type(MayaShadingTask)
+    shading_task = all_asset_tasks.get_task_of_type(MayaShadingTask)
 
-    if not shad_task:
+    if not shading_task:
         print("No shading task found for given asset: {}; can't retrieve scene descriptor".format(asset))
         return None
 
-    scene_description = shad_task.get_product_of_type(MayaSceneDescription)
+    scene_description = shading_task.get_product_of_type(MayaSceneDescription)
     if not scene_description:
         print("No scene description product found in shading task for {}".format(asset))
         return None

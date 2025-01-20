@@ -121,7 +121,6 @@ class MayaShadingSceneDescription(MayaSceneDescription):
         from smks_studio.flow.common.dcc_scripts.maya.utils import cmds
         scene_info = super().get_scene_info()        
         mesh_attributes = {}
-        #render_actor_contents = cmds.listRelatives(cmds.sets('{}_render_actor'.format(self.asset.name()), q=True), allDescendents=True)
         render_actor_contents = cmds.listRelatives('{}_render_actor'.format(self.asset.name()), allDescendents=True)
 
         if not render_actor_contents:
