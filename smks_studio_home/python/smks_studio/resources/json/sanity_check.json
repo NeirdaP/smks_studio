@@ -43,6 +43,38 @@
       "initial_state": true
     },
     {
+      "name": "Compare Bake Output to Shading",
+      "tasks": ["Rig"],
+      "category": "Output",
+      "parent": "Sets Output",
+      "priority": 0,
+      "functions": {
+        "default":  "smks_studio.flow.burrow.sanity_check.Script.functions_output.compare_bake_output_to_shading",
+        "fix":""
+        },
+      "description": "Checks that the bake output contains all meshes coming from the shading scene description product",
+      "set_name": "compare_bake_output_to_shading",
+      "input": "",
+      "mandatory": false,
+      "initial_state": true
+    },
+    {
+      "name": "Compare Bake Output to Shading Subdivs",
+      "tasks": ["Rig"],
+      "category": "Output",
+      "parent": "Sets Output",
+      "priority": 0,
+      "functions": {
+        "default":  "smks_studio.flow.burrow.sanity_check.Script.functions_output.compare_bake_output_to_shading_subdivs",
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_output.fix_bake_output_shading_subdivs"
+        },
+      "description": "Checks that the bake output contains all meshes coming from the shading scene description product",
+      "set_name": "compare_bake_output_to_shading_subdivs",
+      "input": "",
+      "mandatory": false,
+      "initial_state": true
+    },
+    {
       "name": "Homonyms",
       "tasks": ["Mod","Rig","Shading","Facial"],
       "category": "Nomenclature",

@@ -113,3 +113,33 @@ class MayaSceneDescription(SceneDescriptionJson):
             assetRoot,
             *transform
         )
+
+
+class MayaShadingSceneDescription(MayaSceneDescription):
+
+    def get_scene_info(self):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import cmds
+        scene_info = super().get_scene_info()        
+        mesh_attributes = {}
+        render_actor_contents = cmds.listRelatives('{}_render_actor'.format(self.asset.name()), allDescendents=True)
+
+        if not render_actor_contents:
+            print("No {asset}_render_actor group found in the shading scene, unable to author mesh attributes to scene description")
+            scene_info["mesh_attributes"] = mesh_attributes
+            return scene_info
+
+        for node in render_actor_contents:
+            # Check if node has a shape/mesh node attached 
+            child = cmds.listRelatives(node)
+            if child and len(child)==1:
+                if cmds.objectType(child[0]) == "mesh":
+                    # Try to get and store the subdiv level of the mesh and store this node 
+                    try:
+                        subdivision_level = cmds.getAttr("{}.subdivision_level".format(child[0]))
+                    except ValueError:
+                        print("Attribute doesn't exist on mesh shape {}, defaulting to 0".format(child[0]))
+                        subdivision_level = "n/a"
+                    mesh_attributes[node] = subdivision_level
+
+        scene_info["mesh_attributes"] = mesh_attributes
+        return scene_info
