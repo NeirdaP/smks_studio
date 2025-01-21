@@ -147,9 +147,9 @@ class Dispatcher(SmksObject):
         vs_system = self.root().project().versioning_system()
 
         if not version:
-            version = vs_system.get_head_version()
+            version = vs_system.get_hero_version()
 
-        if version == vs_system.get_valid_version() or version == vs_system.get_head_version():
+        if version == vs_system.get_prod_ready_version() or version == vs_system.get_hero_version():
             vs_system = self.root().project().versioning_system()
             revision = vs_system.get_version_revision(render_folder, version)
             actual_version = [
@@ -179,7 +179,7 @@ class Dispatcher(SmksObject):
         vs_system = self.root().project().versioning_system()
 
         if version:
-            if version == vs_system.get_valid_version() or version == vs_system.get_head_version():
+            if version == vs_system.get_prod_ready_version() or version == vs_system.get_hero_version():
                 vs_system = self.root().project().versioning_system()
                 revision = vs_system.get_version_revision(render_folder, version)
                 actual_version = [

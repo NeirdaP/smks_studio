@@ -27,7 +27,7 @@ class BuildHoudiniSceneJob(HoudiniLocalJob):
     _task = flow.Parent(4)
     _work = flow.Parent(2)
     do_publish = flow.Param()
-    do_validate = flow.Param()
+    make_prod_ready = flow.Param()
 
     def run_job(self, worker):
         self._work.get_work_file().add_to_versioning()
@@ -282,7 +282,7 @@ class PushCacheActionMirror(ActionMirror):
         self.set_mirrored_action(work.cache.push_cache)
 
 
-class ValidateHoudiniCacheAction(AbstractCopyFolderAction):
+class MakeHoudiniCacheProdReadyAction(AbstractCopyFolderAction):
     ICON = "validate"
     _folder = flow.Parent()
 
@@ -294,40 +294,27 @@ class ValidateHoudiniCacheAction(AbstractCopyFolderAction):
         source_folder_path = self.source_folder_path()
         if os.path.isdir(source_folder_path) and \
                 os.listdir(source_folder_path):
-            self.message.set("Choose files to validate to server")
+            self.message.set("Choose files to make prod ready to server")
             return ["Cancel", "Run"]
         else:
-            self.message.set("There is nothing to validate on server.\n"
-                             "Push your files first if you want to validate them.")
+            self.message.set("There is nothing to make prod ready on server.\n"
+                             "Push your files first if you want to make them prod ready.")
             return ["Cancel"]
 
     def destination_folder_path(self):
         return self._folder.get_valid_write_path()
 
     def run(self, button):
-        super(ValidateHoudiniCacheAction, self).run(button)
+        super(MakeHoudiniCacheProdReadyAction, self).run(button)
 
     def action_brief(self):
-        return "Validate files from server"
-
-
-class ValidateHoudiniCacheActionMirror(ActionMirror):
-    _parent = flow.Parent()
-    files = flow.Param([], PullCacheChoicesMirror)
-
-    def __init__(self, parent, name):
-        super(ValidateHoudiniCacheActionMirror, self).__init__(parent, name)
-        try:
-            work = self._parent.get_work()
-        except AttributeError:
-            work = self._parent
-        self.set_mirrored_action(work.cache.validate_cache)
+        return "Makes files from server prod ready"
 
 
 class HoudiniFxCache(Folder):
     """
     Houdini Fx Cache folder with push/pull/validate system
-    The location of the server where caches are pushed and validated is taken from
+    The location of the server where caches are pushed and made prod ready is taken from
     self.root().project().admin.server_settings
     """
     VALID_FOLDER_NAME = "VALID"
@@ -336,9 +323,7 @@ class HoudiniFxCache(Folder):
     valid_path = flow.Computed()
     pull_cache = flow.Child(PullCacheAction)
     push_cache = flow.Child(PushCacheAction)
-    # validate_cache = flow.Child(ValidateHoudiniCacheAction)
     explore_local_cache = flow.Child(ExploreLocalFolderEditAction)
-    # explore = flow.Child(ExploreEditAction).ui(label="Explore Server Cache")
     explore_valid_cache = flow.Child(ExploreServerValidFolderAction)
 
     def compute_child_value(self, child_value):
@@ -374,11 +359,12 @@ class HoudiniFxCache(Folder):
     def path_basename(self):
         return os.path.splitext(self._work.get_work_file().path_basename())[0]
 
-    def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
+    def do_publish(self, publish_message, make_prod_ready=False, trigger_on_prod_ready=True):
         """
         Skipping this as supa save tries to publish this folder, but it is not versioned
         """
         return
+
 
 class UpdateSceneAction(SmksAction):
     """
@@ -482,9 +468,7 @@ class HoudiniFxContext(HoudiniContext):
     update_scene = flow.Child(UpdateSceneAction)
     pull_cache = flow.Child(PullCacheActionMirror)
     push_cache = flow.Child(PushCacheActionMirror)
-    # validate_cache = flow.Child(ValidateHoudiniCacheActionMirror)
     explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror)
-    # explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror)
     explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror)
 
     def get_work(self):
@@ -513,21 +497,19 @@ class HoudiniWork(Work):
         file_path = file.path()
         utils.save_file(file_path)
         if job.do_publish.get():
-            file.do_publish("Initialized", job.do_validate.get())
+            file.do_publish("Initialized", job.make_prod_ready.get())
 
 
 class HoudiniFXWork(HoudiniWork):
     """
-    Contains a houdini cache system to pull/push/validate caches
+    Contains a houdini cache system to pull/push/make prod ready caches
     """
     _shot = flow.Parent(4)
     cache = flow.Child(HoudiniFxCache)
     tools = flow.Child(HoudiniFxContext).ui(hidden=True)
     pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
     push_cache = flow.Child(PushCacheActionMirror).ui(hidden=True)
-    # validate_cache = flow.Child(ValidateHoudiniCacheActionMirror).ui(hidden=True)
     explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror).ui(hidden=True)
-    # explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror).ui(hidden=True)
     explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror).ui(hidden=True)
 
     def __init__(self, parent, name):
@@ -605,7 +587,7 @@ class HoudiniFXWork(HoudiniWork):
         utils.save_file(file_path)
 
         if job.do_publish.get():
-            file.do_publish("Initialized", job.do_validate.get())
+            file.do_publish("Initialized", job.make_prod_ready.get())
 
         worker.set_progress(steps, steps, "Done !")
 

@@ -54,7 +54,7 @@ class MakeProductJob(PythonLocalJob):
     _product = flow.Parent(2)
 
     do_publish = flow.BoolParam(False)
-    do_validate = flow.BoolParam(False)
+    make_prod_ready = flow.BoolParam(False)
     publish_message = flow.Param()
 
     def run_job(self, worker):
@@ -103,7 +103,7 @@ class GenerateProductAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._product.generate(force=True, do_publish=True, do_validate=True)
+        self._product.generate(force=True, do_publish=True, make_prod_ready=True)
 
     def _fill_ui(self, ui):
         if ui.get("label") is None:
@@ -276,7 +276,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
                 edit_action = None
             return edit_action.oid() if edit_action else None
         elif relation is BaseProduct.validate_last_version:
-            return self.file.validate_last_version.oid()
+            return self.file.make_last_version_prod_ready_action.oid()
         elif relation is BaseProduct.steal_work:
             return self.file.steal_work.oid()
         elif relation is BaseProduct.open_history:
@@ -308,24 +308,24 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_version=False, version=""):
         """
         return path to use when using the product for reading (usage only and no writing).
-        It returns the "VALID" version
+        It returns the "PROD_READY" version
 
         :param revision_path: return the actual physical path rather than a named alias
         :param in_repo: this parameter is actually relevant only for Reversion system which
         has a mirrored folder which is connected to the actual repo (it is faster to read from the
         actual repo)
-        :param ensure_version: In current supa systems, read version is named "VALID", if ensure_version
-        is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
+        :param ensure_version: In current supa systems, read version is named "PROD_READY", if ensure_version
+        is True, ensure to get "PROD_READY" version and if not exists it raise an error, otherwise it
         returns the last available version
         :rtype: str
         """
         return self.file.get_direct_read_path(revision_path, in_repo, version=version)
 
     def do_publish(self, message, also_validate=False, trigger_on_validate=True):
-        self.file.do_publish(message, also_validate, trigger_on_validate=trigger_on_validate)
+        self.file.do_publish(message, also_validate, trigger_on_prod_ready=trigger_on_validate)
 
-    def do_validate_last_version(self):
-        return self.file.do_validate_last_version()
+    def make_last_version_prod_ready(self):
+        return self.file.make_last_version_prod_ready()
 
     def get_version_path(self, version, in_repo=True):
         return self.file.get_version_path(version, in_repo=in_repo)
@@ -337,8 +337,8 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         """
         return self.file.get_version_entry(version)
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     def file_path(self):
         return self.file.path()
@@ -432,7 +432,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         if not isinstance(source, basestring):
             if isinstance(source, ProductRefInput):
                 source = source.product.get()
-                versions = source.file.get_valid_versions()
+                versions = source.file.get_prod_ready_versions()
             if source is self:
                 return
             source = source.file_path()
@@ -443,12 +443,12 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
                 ", ".join(versions),
             )
         job = self.generate(
-            force=True, do_publish=True, publish_message=message, do_validate=True
+            force=True, do_publish=True, publish_message=message, make_prod_ready=True
         )
         if wait_timeout != 0:
             job.wait(wait_timeout)
 
-    def on_validate(self, file):
+    def on_prod_ready(self, file):
         import logging
 
         try:
@@ -480,7 +480,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
                     )
                     print("Cannot update ", oid, e)
         try:
-            self._task.on_validate(self)
+            self._task.on_prod_ready(self)
         except AttributeError as e:
             import traceback
 
@@ -507,9 +507,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             if not message:
                 main_source = self.main_source.get()
                 message = default_message or "Initialize Product From {}:{}".format(
-                    main_source, main_source.get_valid_versions()
+                    main_source, main_source.get_prod_ready_versions()
                 )
-            self.file.do_publish(message, job.do_validate.get())
+            self.file.do_publish(message, job.make_prod_ready.get())
             self.touch()
 
     def summary(self):
@@ -596,9 +596,9 @@ class ExploreProductAction(ExploreEditAction):
     _product = flow.Parent()
 
     def _get_edited_path(self, button):
-        head = self._product.folder.get_version_path("HEAD")
-        if head and os.path.isdir(head) and os.listdir(head):
-            return head
+        hero = self._product.folder.get_version_path(self.root().project().versioning_system().get_hero_version())
+        if hero and os.path.isdir(hero) and os.listdir(hero):
+            return hero
         return self._product.folder.path()
 
 
@@ -618,9 +618,9 @@ class FolderProduct(BaseProduct):
             return ReviewableFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
-    def on_validate(self, file):
+    def on_prod_ready(self, file):
         self.folder.update_products_list()
-        super(FolderProduct, self).on_validate(file)
+        super(FolderProduct, self).on_prod_ready(file)
 
 
 class AvailableWork(flow.values.ChoiceValue):

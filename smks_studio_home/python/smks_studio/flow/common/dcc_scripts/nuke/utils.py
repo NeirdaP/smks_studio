@@ -183,7 +183,7 @@ def import_template(template_path, shot=None, sequence=None, film=None, namespac
                 splitted_path[6] = sequence_name
                 splitted_path[7] = shot_name
 
-                # The folder will have this nomenclature : VALID=FV_401_S003_P130-lighting-Render_GOMBOC_ID
+                # The folder will have this nomenclature : PROD_READY=FV_401_S003_P130-lighting-Render_GOMBOC_ID
                 splitted_path[10] = splitted_path[10].replace(old_long_name, long_name)
                 # The file will have this nomenclature : FV_401_S003_P130-lighting-Render_GOMBOC_ID.%04d.exr'
                 splitted_path[11] = splitted_path[11].replace(old_long_name, long_name)

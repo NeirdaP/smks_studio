@@ -15,7 +15,7 @@ from smks_studio.utils.file import get_image_sequences_from_dir
 from smks_studio.flow.common.file.reviewable import ReviewableFolder, ExportSequenceAction
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer, RVPlayer
 from smks_studio.flow.common.action.nuke import NukePlayer
-from smks_studio.flow.common.file.versioning import ValidateLastVersionAction
+from smks_studio.flow.common.file.versioning import MakeLastVersionProdReadyAction
 
 
 class FolderChoice(flow.values.ChoiceValue):
@@ -241,7 +241,7 @@ class OpenRenderWith(SmksAction):
         if self.player.get() == PlayerProgramChoice.RV:
             return self._rv.run('')
 
-class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
+class ValidateLastVersionNoDialogAction(MakeLastVersionProdReadyAction):
     """
     Override of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
     """
@@ -255,7 +255,7 @@ class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
         if self._folder.can_publish()[0]:
             self._folder.do_publish("Publish from Validate", True)
         else:
-            self._folder.do_validate_last_version()
+            self._folder.make_last_version_prod_ready()
         self._folder.touch()
 
 
@@ -306,7 +306,7 @@ class CreateNewRenderVersionAction(SmksAction):
             )
         else:
             vs_system.add_version_to_version(
-                render_source, version, vs_system.get_valid_version()
+                render_source, version, vs_system.get_prod_ready_version()
             )
 
         logging.getLogger("kabaret.smks_studio.file").info(
@@ -347,7 +347,7 @@ class RenderFolder(ReviewableFolder):
 
     with flow.group('versioning'):
         # Override of the validate_last_version action of Versionable class
-        validate_last_version = flow.Child(ValidateLastVersionNoDialogAction)
+        make_last_version_prod_ready_action = flow.Child(ValidateLastVersionNoDialogAction)
 
     DEFAULT_PASS = ('rgb', 'rgba')
 

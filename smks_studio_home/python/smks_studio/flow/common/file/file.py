@@ -1186,7 +1186,7 @@ class File(Versionable, FileMixin):
         Gets the publish message from the valid version
         :return:
         """
-        version = self.get_history().get_valid_version_history_entry()
+        version = self.get_history().get_prod_ready_version_history_entry()
         if version:
             return version.message.get()
 
@@ -1377,10 +1377,10 @@ class File(Versionable, FileMixin):
                     return False, "Your file version is outdated or not modified"
         return super(File, self).can_publish()
 
-    def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
+    def do_publish(self, publish_message, make_prod_ready=False, trigger_on_prod_ready=True):
         if self.is_local():
             self.push_to_remote(remove_local=False)
-        return super(File, self).do_publish(publish_message, also_validate, trigger_on_validate=trigger_on_validate)
+        return super(File, self).do_publish(publish_message, make_prod_ready, trigger_on_prod_ready=trigger_on_prod_ready)
 
     def path(self):
         overridden = self._overridden_path.get()
@@ -1827,7 +1827,7 @@ class Folder(Versionable, FolderMixin):
         return self.path()
 
     def get_valid_dirname(self):
-        return self.get_valid_filename()
+        return self.get_prod_ready_file_name()
 
     def path_basename(self):
         _basename = self._basename.get()
@@ -1880,8 +1880,8 @@ class Folder(Versionable, FolderMixin):
             os.makedirs(path)
 
         vs_system = self.root().project().versioning_system()
-        head_version = vs_system.get_head_version()
-        valid_version = vs_system.get_valid_version()
+        head_version = vs_system.get_hero_version()
+        valid_version = vs_system.get_prod_ready_version()
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)

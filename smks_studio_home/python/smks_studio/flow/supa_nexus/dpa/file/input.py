@@ -135,7 +135,7 @@ class DiskInput(BaseInput):
 
 class ProductRefInput(BaseInput):
     product = SmksConnection(flow.Object)
-    version = flow.Param("VALID")
+    version = flow.Param("PROD_READY")
 
     def get_priority(self):
         if self.product.get():
@@ -173,10 +173,10 @@ class ProductRefInput(BaseInput):
                 return product.get_version_path(version)
         return ''
 
-    def get_valid_versions(self):
+    def get_prod_ready_versions(self):
         product = self.product.get()
         if product:
-            return product.file.get_valid_versions()
+            return product.file.get_prod_ready_versions()
         return []
 
     def _fill_ui(self, ui):
@@ -279,6 +279,8 @@ class RenderActorChoice(flow.values.ChoiceValue):
         asset = self._input.asset.get()
         task = asset.get_task_of_type(MayaShadingTask, create=True)
         basename = os.path.basename(path)
+        vs_system = self.root().project().versioning_system()
+
         if not self._choices:
             self.compute_choices()
 
@@ -291,19 +293,17 @@ class RenderActorChoice(flow.values.ChoiceValue):
                 return
             file = product.get_direct_read_path()
 
-            if os.path.basename(file).replace(".VALID", "") == basename.replace(".VALID", ""):
+            if (os.path.basename(file).replace(f".{vs_system.get_prod_ready_version()}", "") ==
+                    basename.replace(f".{vs_system.get_prod_ready_version()}", "")):
                 self.set(choice)
                 return
-
-
-
 
 
 class InitInputJob(PythonLocalJob):
     _input = flow.Parent(2)
 
     do_publish = flow.Param(False)
-    do_validate = flow.Param(False)
+    make_prod_ready = flow.Param(False)
 
     def run_job(self, worker):
         self._input.build(self, worker)
@@ -346,7 +346,7 @@ class InitializeAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._input.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
+        self._input.initialize(do_publish=self.publish.get(), make_prod_ready=self.validate.get())
 
 
 class CopyPathAction(SmksAction):
@@ -430,7 +430,7 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
         """
         Run a building job
         :param kwargs: values which configure the job flow.Parameters. The job type should have "do_publish" and
-        "do_validate" parameters
+        "make_prod_ready" parameters
         :return: the creating job, you can use job.wait() to wait for the job process ending
         """
         job = self.build_input_jobs.create_job(force=kwargs.get("force", False))
@@ -881,7 +881,7 @@ class RenderInput(ProductRefInput):
     asset = SmksConnection(flow.Object)
     namespace = flow.Param()
     actor = flow.Param("", RenderActorChoice)  # type: RenderActorChoice
-    version = flow.Param("VALID")
+    version = flow.Param("PROD_READY")
 
     def summary(self):
         if not self.asset.get():
@@ -913,7 +913,7 @@ class GpuRenderActorInput(BaseInput):
     asset = SmksConnection(flow.Object)
     namespace = flow.Param("")
     actor = flow.Param("", RenderActorChoice)
-    version = flow.Param("VALID")
+    version = flow.Param("PROD_READY")
 
     def path(self):
         if not self.asset.get():
@@ -1068,7 +1068,7 @@ class SetRenderActorInput(BaseInput):
     product = SmksConnection(flow.Object)
     asset = SmksConnection(flow.Object)
     namespace = flow.Param("")
-    version = flow.Param("VALID")
+    version = flow.Param("PROD_READY")
     actors = flow.Child(SetRenderActors)
 
     def path(self):

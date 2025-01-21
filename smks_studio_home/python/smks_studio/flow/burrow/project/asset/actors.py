@@ -82,48 +82,6 @@ class MayaActor(MayaProduct):
     def should_reap_references(self):
         return True
 
-    def repath_to_low(self, path):
-        path = path.replace('\\', '/')
-
-        if 'OUTPUTS' in path:  # Tweak to get valid folder, depend of versioning, should not be here
-            new_path = path
-            if 'VERSIONS' not in new_path:
-                new_path = new_path.replace('OUTPUTS', 'OUTPUTS/VERSIONS')
-            output_folder = new_path.split('VERSIONS/')[-1].split('/')[0]
-            if 'VALID' not in output_folder:
-                new_path = new_path.replace(output_folder, "%s.VALID" % output_folder)
-            if os.path.exists(os.path.dirname(new_path)):
-                path = new_path
-
-        new_path = path.replace("/{}/".format(TexturesFolder.HIGH_DIR),
-                                "/{}/".format(TexturesFolder.LOW_DIR))
-        if not os.path.exists(new_path):
-            dir_path = os.path.dirname(new_path)
-            if os.path.isdir(dir_path):
-                basename = os.path.splitext(os.path.basename(new_path))[0]
-                for element in os.listdir(dir_path):
-                    if os.path.splitext(element)[0] == basename:
-                        path = os.path.join(dir_path, element)
-        else:
-            path = new_path
-        return path
-
-    def repath_textures_to_low(self, worker):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import shading
-        from smks_studio.utils.file import compute_smart_path, make_smart_path
-
-        textures_path_cache = dict()
-        for texture_attr, path in shading.textures_path():
-            path = compute_smart_path(path)
-            if not os.path.exists(path):
-                try:
-                    path = self.find_texture_path(path, textures_path_cache, worker.message) or path
-                except ValueError as e:
-                    worker.message(str(e))
-            path = self.repath_to_low(path)
-            cmds.setAttr(texture_attr, make_smart_path(path), type="string")
-
     def find_texture_path(self, original_path, textures_path_cache, messager):
         """
         :param original_path:
@@ -203,11 +161,11 @@ class MayaActor(MayaProduct):
         if not texturing:
             return
         for output in texturing.outputs.mapped_items():
-            output_valid_path = output.get_direct_read_path()
-            if output_valid_path and os.path.isdir(output_valid_path):
-                for image in os.listdir(output_valid_path):
+            output_prod_ready_path = output.get_direct_read_path()
+            if output_prod_ready_path and os.path.isdir(output_prod_ready_path):
+                for image in os.listdir(output_prod_ready_path):
                     available_textures[image.rsplit('.', 1)[0].lower().replace('_', '')] = os.path.join(
-                        output_valid_path, image)
+                        output_prod_ready_path, image)
 
         for node in cmds.ls(type='file'):
             path = cmds.getAttr("%s.fileTextureName" % node)
@@ -301,8 +259,8 @@ class MayaActor(MayaProduct):
             except AttributeError:
                 message = ""
             if not message:
-                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
+                message = "Initialize Product From {}:{}".format(main_source, main_source.get_prod_ready_versions())
+            self.file.do_publish(message, job.make_prod_ready.get())
             self.file.touch()
 
     def export_set_name(self):
@@ -504,7 +462,7 @@ class GenerateActorsAction(SmksAction):
             if not self._thread:
                 break
             try:
-                actor.generate(do_publish=True, do_validate=True, force=force).wait(2)
+                actor.generate(do_publish=True, make_prod_ready=True, force=force).wait(2)
             except RuntimeError as e:
                 logger.error("Cannot Generate {}:{}".format(actor.name(), e))
 

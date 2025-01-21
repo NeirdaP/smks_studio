@@ -43,5 +43,5 @@ class MayaSetDressWork(MayaWork):
             if isinstance(i, AssetActorInput):
                 i.actor.set_actor_type(MayaGPUActor)
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()

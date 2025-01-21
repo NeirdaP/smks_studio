@@ -73,7 +73,7 @@ def repath_text_file(file_path, to_replace="P:", replacing="M:"):
     if sys.platform == "win32":
         path_matcher = re.compile(r"([a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin)
                              r"(\w[\w&=\-. \[\]]*[\\/]+)+"  # path parts loul/coucou
-                             r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
+                             r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename PROD_READY=coucou.txt
     else:
         raise NotImplementedError("Replacer for {} was not implemented".format(sys.platform))
 
@@ -192,7 +192,7 @@ def main(working_dir):
     for root, files in walk_files(working_dir):
         logger.info("Walking on {}".format(root))
         for file in files:
-            if '=' in file:  # skip version file VALID=yolo.ma
+            if '=' in file:  # skip version file PROD_READY=yolo.ma
                 continue
             if '.0' in file:  # skip incremented files yolo.001.ma
                 continue

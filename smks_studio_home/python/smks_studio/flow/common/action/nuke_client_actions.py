@@ -14,7 +14,7 @@ from smks_studio.flow.common.file.versioning import VersionChoice
 from smks_kabaret.flow import SmksAction
 
 
-def nuke_supa_save(publish_action, publish_message_value, also_validate):
+def nuke_supa_save(publish_action, publish_message_value, make_prod_ready):
     try:
         nuke = importlib.import_module("nuke")
     except ImportError:
@@ -31,9 +31,9 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
         return
 
     publish_message = publish_action.publish_message
-    validate = publish_action.validate
+    make_prod_ready_param = publish_action.make_prod_ready
     publish_message.set(publish_message_value)
-    validate.set(also_validate)
+    make_prod_ready_param.set(make_prod_ready)
 
     return publish_action.run('Publish')
 

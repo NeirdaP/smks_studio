@@ -117,7 +117,7 @@ class AssetDescriptionJson(Product):
             json.dump(sd, json_file, indent=4)
 
         if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
+            self.file.do_publish(job.publish_message.get() or "Json Generation", job.make_prod_ready.get())
 
     def read_sd(self, version=None):
         """

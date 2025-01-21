@@ -37,7 +37,7 @@ class WorkChoice(flow.values.ChoiceValue):
 class InitializeAssetTurnAction(InitializeWorkAction):
 
     publish = flow.SessionParam(True).ui(hidden=True, editable=False)
-    validate = flow.SessionParam(False).ui(hidden=True, editable=False)
+    make_prod_ready = flow.SessionParam(False).ui(hidden=True, editable=False)
 
     work_file = flow.Param("", WorkChoice)  # type: WorkChoice
     render_set = flow.Param(
@@ -160,7 +160,7 @@ class AddAssetTurnAction(SmksAction):
             turn.main_source.set(self.work_file.get_work())
 
         # Initialize the turn
-        turn.initialize(do_publish=True, do_validate=False)
+        turn.initialize(do_publish=True, make_prod_ready=False)
 
         self._turns.touch()
 

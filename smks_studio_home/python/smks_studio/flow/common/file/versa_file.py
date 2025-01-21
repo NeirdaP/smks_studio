@@ -161,7 +161,7 @@ class VersaSystem(VersioningSystem):
 
     def send_command(self, message, timeout=20):
         logger = logging.getLogger('kabaret.smks_studio.file')
-
+        logger.debug(f"sending command {message} to versa")
         if self.connection_attempts > 2:
             return None
 
@@ -236,7 +236,7 @@ class VersaSystem(VersioningSystem):
             self.send_command('add_file "%s"' % file.path())
         data = json.dumps({
             'author': self.root().session().cmds.Flow.current_user()["account_name"], 'message': "First Version",
-            'versions': [], 'from_head': not file.is_folder()
+            'versions': [], 'from_hero': not file.is_folder()
         })
         self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
 
@@ -309,29 +309,34 @@ class VersaSystem(VersioningSystem):
 
     def can_publish(self, file):
         file = file.path()
-        return self.send_command('can_publish "%s"' % file)
+        print(file)
+        result = self.send_command(f"can_publish '{file}'")
+        print(result)
+        return result
 
-    def publish(self, file, message, also_validate, version_name=""):
+    def publish(self, file, message, make_prod_ready, version_name=""):
         from subprocess import list2cmdline
 
         versions = []
         if version_name:
             versions.append(version_name)
-        if also_validate:
-            versions.append(self.get_valid_version())
+        if make_prod_ready:
+            versions.append(self.get_prod_ready_version())
         data = json.dumps(
             {
                 "author": self.root().session().cmds.Flow.current_user()["account_name"],
                 "message": message.replace("\\", "/").replace("\"", "'"),
                 "versions": versions,
-                "from_head": not file.is_folder()
+                "from_hero": not file.is_folder()
             }
         )
         self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
 
-    def revision_is_valid(self, file, rev_id):
+    def revision_is_prod_ready(self, file, rev_id):
         versions = dict(self.send_command("revision_versions %s" % rev_id))
-        return self.get_valid_version() in versions
+        print("revision_is_prod_ready")
+        print(versions)
+        return self.get_prod_ready_version() in versions
 
     def get_version_from_path(self, path):
         if os.path.isdir(path):
@@ -351,7 +356,7 @@ class VersaSystem(VersioningSystem):
         return self.send_command("add_version \"%s\" \"%s\"" % (revision_name, new_version))
 
     def trash_work(self, file):
-        return self.send_command('trash_work "%s"' % file.path())
+        return self.send_command(f"trash_work '{file.path()}'")
 
     def get_versions(self, file):
         '''
@@ -361,7 +366,7 @@ class VersaSystem(VersioningSystem):
         return list(reversed([
             entry[0] for entry in self.send_command("versions \"%s\"" % file)
             if entry[0] not in (
-                self.get_valid_version(), self.get_head_version(), self.get_work_version()
+                self.get_prod_ready_version(), self.get_hero_version(), self.get_work_version()
             )
         ]))
 

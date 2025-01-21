@@ -22,7 +22,7 @@ class BuildMayaWorkJob(MayaLocalJob):
 
     update = flow.BoolParam()
     do_publish = flow.BoolParam()
-    do_validate = flow.BoolParam()
+    make_prod_ready = flow.BoolParam()
     publish_message = flow.Param()
 
     def get_environment_namespace(self):
@@ -591,7 +591,7 @@ class MayaWork(Work):
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')
             message = job.publish_message.get() or ("Update Work" if is_update else "Build Work")
-            self.file.do_publish(message, job.do_validate.get())
+            self.file.do_publish(message, job.make_prod_ready.get())
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

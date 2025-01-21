@@ -100,7 +100,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
         basename = os.path.basename(path)
         if not self._choices:
             self.compute_choices()
-
+        vs_system = self.root().project().versioning_system()
         for choice, product_type in self._choices.items():
 
             product = task.get_product_of_type(product_type)
@@ -110,7 +110,8 @@ class ActorProductChoice(flow.values.ChoiceValue):
                 return
             file = product.get_direct_read_path()
 
-            if os.path.basename(file).replace(".VALID", "") == basename.replace(".VALID", ""):
+            if (os.path.basename(file).replace(f".{vs_system.get_prod_ready_version()}", "") ==
+                    basename.replace(f".{vs_system.get_prod_ready_version()}", "")):
                 self.set(choice)
                 return
 
@@ -124,7 +125,7 @@ class AssetActorInput(BaseInput):
     asset = SmksConnection(flow.Object)
     cast_id = flow.Param()
     actor = flow.Param("", ActorProductChoice)  # type: ActorProductChoice
-    version = flow.Param("VALID")
+    version = flow.Param("PROD_READY")
     overridable = flow.BoolParam(False)
 
     def get_priority(self):
@@ -163,9 +164,9 @@ class AssetActorInput(BaseInput):
             return ""
         actor = self.actor.get_actor()
         version = version or self.version.get()
-
+        vs_system = self.root().project().versioning_system()
         if actor:
-            if not version or version == "VALID":
+            if not version or version == vs_system.get_prod_ready_version():
                 path = actor.file.get_direct_read_path(revision_path, in_repo)
                 if os.path.exists(path):
                     return path

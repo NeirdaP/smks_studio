@@ -95,7 +95,7 @@ class InitializeWorkAction(SmksAction):
     _work = flow.Parent()  # type: Work
 
     publish = flow.BoolParam(True)
-    validate = flow.BoolParam(False)
+    make_prod_ready = flow.BoolParam(False)
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
@@ -137,7 +137,7 @@ class InitializeWorkAction(SmksAction):
             self._rerun_warn = True
             return self.get_result(close=False, refresh=True)
         self._work.initialize(
-            force=True, do_publish=self.publish.get(), do_validate=self.validate.get()
+            force=True, do_publish=self.publish.get(), make_prod_ready=self.make_prod_ready.get()
         )
 
 
@@ -146,7 +146,7 @@ class InitWorkJob(PythonLocalJob):
 
     update = flow.Param(False)
     do_publish = flow.Param(False)
-    do_validate = flow.Param(False)
+    make_prod_ready = flow.Param(False)
 
     def run_job(self, worker):
         self._work.build(self, worker)
@@ -243,7 +243,7 @@ class UpdateWorkAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._work.update(do_publish=self.publish.get(), do_validate=False)
+        self._work.update(do_publish=self.publish.get(), make_prod_ready=False)
 
 
 class NoQATest(QATest):
@@ -442,7 +442,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             edit_action = self.file.get_edit_action()
             return edit_action.oid() if edit_action else None
         elif relation is BaseWork.validate_last_version:
-            return self.file.validate_last_version.oid()
+            return self.file.make_last_version_prod_ready_action.oid()
         elif relation is BaseWork.steal_work:
             return self.file.steal_work.oid()
         elif relation is BaseWork.open_history:
@@ -511,7 +511,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                 self._apply_publish_hooks(work=self)
             except Exception as e:
                 self.logger.warning("Cannot apply hooks: {}".format(e))
-        return self.file.do_publish(message, also_validate, trigger_on_validate=trigger_on_validate)
+        return self.file.do_publish(message, also_validate, trigger_on_prod_ready=trigger_on_validate)
 
     def get_additional_publish_message(self):
         """
@@ -590,7 +590,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         Implement this by returning the BuildJob type which builds the work
         The job type should have the same parameters defined by the init action
-        By default it takes "do_publish" and "do_validate" parameters
+        By default it takes "do_publish" and "make_prod_ready" parameters
         """
         raise NotImplementedError()
 
@@ -621,7 +621,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         Run a building job
 
         :param kwargs: values which configure the job flow.Parameters. The job type should have "do_publish" and
-        "do_validate" parameters
+        "make_prod_ready" parameters
         :return: the creating job, you can use job.wait() to wait for the job process ending
         """
         job = self.build_work_jobs.create_job(force=force)
@@ -644,7 +644,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
         :param force:
         :param kwargs: values which configure the job flow.Parameters. For instance,
-        we can call it like work.initiliaze(do_publish=True, do_validate=True) and it
+        we can call it like work.initiliaze(do_publish=True, make_prod_ready=True) and it
         will set these two values into the corresponding parameters of the job because it is good,
         and i put more words for Anys because he like it
         :return: The creating job
@@ -707,7 +707,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         to_remove = []
         for oid in refs:
 
-            print("WORK: ON VALIDATE UPDATE REF", oid)
             try:
                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
             except:
@@ -723,13 +722,13 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                     logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
                     print("Cannot update ", parent_oid, e)
 
-    def on_validate(self, file):
+    def on_prod_ready(self, file):
         import threading
         import time
         threading.Thread(target=self._update_refs, args=[file]).start()
         time.sleep(0.5)
         try:
-            self._task.on_validate(self)
+            self._task.on_prod_ready(self)
         except AttributeError as e:
             import traceback
             logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
@@ -786,7 +785,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         self._apply_hooks(WhenToExecuteChoice.PUBLISH, **kwargs)
 
     def unit_test(self):
-        local_job = self.initialize(do_publish=True, do_validate=True)
+        local_job = self.initialize(do_publish=True, make_prod_ready=True)
         local_job.wait()
         if file_size(self.file_path()) == 0:
             raise RuntimeError("Work initialize goes wrong.")
@@ -860,7 +859,7 @@ class Works(SmksMap, FolderMixin):
         return super(Works, self).path_basename().upper()
 
     def columns(self):
-        return ['Name', 'Type', 'Summary', 'Last validation', 'Last saved']
+        return ["Name", "Type", "Summary", "Last prod ready", "Last saved"]
 
     def format_date(self, date):
         if date:
@@ -878,16 +877,16 @@ class Works(SmksMap, FolderMixin):
 
         row['Last saved'] = self.format_date(item.file.last_modification.get())
 
-        last_validation = "None"
-        valid_versions = None
+        last_prod_ready = "None"
+        prod_ready_versions = None
         if item.file.is_versioned():
-            valid_versions = item.file.get_valid_versions()
-        if valid_versions:
-            last_version = valid_versions[-1]
+            prod_ready_versions = item.file.get_prod_ready_versions()
+        if prod_ready_versions:
+            last_version = prod_ready_versions[-1]
 
-            last_validation = self.format_date(item.file.get_version_entry(last_version)[1])
+            last_prod_ready = self.format_date(item.file.get_version_entry(last_version)[1])
 
-        row['Last validation'] = last_validation
+        row['Last prod ready'] = last_prod_ready
 
     def _fill_row_style(self, style, item, row):
         item.file._fill_ui(style)

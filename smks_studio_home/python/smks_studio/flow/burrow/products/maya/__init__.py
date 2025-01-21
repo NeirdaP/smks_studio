@@ -50,7 +50,7 @@ class MakeMayaProductJob(MayaLocalJob):
     _product = flow.Parent(2)
 
     do_publish = flow.BoolParam()
-    do_validate = flow.BoolParam()
+    make_prod_ready = flow.BoolParam()
     publish_message = flow.Param()
 
     def run_job(self, worker):
@@ -161,7 +161,7 @@ class MayaProduct(Product):
                 message = ""
             if not message:
                 message = "Initialize Product"
-            self.file.do_publish(message, job.do_validate.get())
+            self.file.do_publish(message, job.make_prod_ready.get())
             self.file.touch()
 
     def pre_configure_scene(self, job, worker):

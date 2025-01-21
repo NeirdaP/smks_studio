@@ -421,7 +421,7 @@ class ProductTask(Task):
     def get_outputs(self):
         return self.outputs.mapped_items()
 
-    def on_validate(self, product):
+    def on_prod_ready(self, product):
         """
         Callback called when a product or a work has been validated
         """
@@ -451,7 +451,7 @@ class ProductTask(Task):
             overwritten = True
 
         if overwritten:
-            job = new_product.generate(force=True, do_publish=True, do_validate=True)
+            job = new_product.generate(force=True, do_publish=True, make_prod_ready=True)
             if wait_timeout != 0:
                 job.wait(wait_timeout)
             return job

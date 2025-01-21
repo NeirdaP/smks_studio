@@ -1556,7 +1556,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
         work_path = work.file.path()
         utils.export_scene(work_path, objects=objects)
 
-        work.do_publish("Created from {}".format(work.name()), True, trigger_on_validate=False)
+        work.do_publish("Created from {}".format(work.name()), True, trigger_on_prod_ready=False)
 
         # Inject alembic in mod alembic
         mod_alembic = mod_task.get_product_of_type(MayaModAlembic, create=True)
@@ -1569,7 +1569,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
         asset = self.assets.get_mapped(asset_name)
         mod_task = asset.get_task_of_type(ModTask, create=True)
         work = mod_task.get_default_work()
-        work.file.do_validate_last_version()
+        work.file.make_last_version_prod_ready()
 
         # Wait for mod alembic to be created
 
@@ -1582,7 +1582,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
         rig_work.initialize(
             force=True,
             do_publish=True,
-            do_validate=True
+            make_prod_ready=True
         )
 
         # Create shading
@@ -1592,7 +1592,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
         shading_work.initialize(
             force=True,
             do_publish=True,
-            do_validate=False
+            make_prod_ready=False
         )
 
 

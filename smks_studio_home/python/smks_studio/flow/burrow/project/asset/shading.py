@@ -76,17 +76,17 @@ class MayaShadingTask(AssetDispatcherTask):
             MayaRenderShader
         ]
 
-    def on_validate(self, validated):
-        super(MayaShadingTask, self).on_validate(validated)
-        if isinstance(validated, MayaShadingWork):
-            self.ensure_product_from_work(validated, MayaRenderActor)
-            self.ensure_product_from_work(validated, MayaAssActor)
-            self.ensure_product_from_work(validated, MayaBifrostActor)
-            self.ensure_product_from_work(validated, MayaDisplayShader)
-            self.ensure_product_from_work(validated, MayaRenderShader)
+    def on_prod_ready(self, prod_ready_object):
+        super(MayaShadingTask, self).on_prod_ready(prod_ready_object)
+        if isinstance(prod_ready_object, MayaShadingWork):
+            self.ensure_product_from_work(prod_ready_object, MayaRenderActor)
+            self.ensure_product_from_work(prod_ready_object, MayaAssActor)
+            self.ensure_product_from_work(prod_ready_object, MayaBifrostActor)
+            self.ensure_product_from_work(prod_ready_object, MayaDisplayShader)
+            self.ensure_product_from_work(prod_ready_object, MayaRenderShader)
 
-        if isinstance(validated, MayaAssActor):
-            self.ensure_product_from_work(validated, MayaProxyActor)
+        if isinstance(prod_ready_object, MayaAssActor):
+            self.ensure_product_from_work(prod_ready_object, MayaProxyActor)
 
 
 class SubdivTypeChoices(SmksChoiceValue):
@@ -146,8 +146,8 @@ class MayaAssActor(MayaActor):
             except AttributeError:
                 message = ""
             if not message:
-                message = "Initialize Product From %s:%s" % (source, source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
+                message = "Initialize Product From %s:%s" % (source, source.get_prod_ready_versions())
+            self.file.do_publish(message, job.make_prod_ready.get())
             self.file.touch()
 
     def post_configure_scene(self, job, worker):
@@ -385,8 +385,8 @@ class MayaShader(MayaProduct):
             except AttributeError:
                 message = ""
             if not message:
-                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
+                message = "Initialize Product From {}:{}".format(main_source, main_source.get_prod_ready_versions())
+            self.file.do_publish(message, job.make_prod_ready.get())
             self.file.touch()
 
     def get_export_content(self):
@@ -469,9 +469,9 @@ class MayaDisplayShader(MayaShader):
         gpu_cache_actor_product = rig.get_product_of_type(MayaGPUCacheActor, create=False)
 
         if gpu_cache_actor_product:
-            gpu_cache_actor_product.generate(do_publish=True, do_validate=True)
+            gpu_cache_actor_product.generate(do_publish=True, make_prod_ready=True)
         if anim_actor_product:
-            anim_actor_product.generate(do_publish=True, do_validate=True)
+            anim_actor_product.generate(do_publish=True, make_prod_ready=True)
     
     def pre_configure_scene(self, job, worker):
         import maya.cmds as cmds

@@ -17,6 +17,7 @@ from . import read_check
 from nukescripts import panels
 
 from kabaret.app.resources import get_icon
+from smks_studio.flow.common.file import versioning
 
 _THE_PANEL = None
 
@@ -328,9 +329,10 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
                 self.setText(col, str(text))
 
     def get_version(self):
+
         path = self.get_path()
         folder = os.path.dirname(path).split('/')[-1]
-        if folder.endswith(".VALID") or self.version_matcher.search(folder):
+        if folder.endswith(f".{versioning.PROD_READY}") or self.version_matcher.search(folder):
             return folder.split('.')[-1].split('_')[-1]
         return ''
 
@@ -340,15 +342,14 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         root = os.path.dirname(os.path.dirname(path))
         folder = os.path.dirname(path).split('/')[-1]
 
-        if not self.version_matcher.search(folder) and not folder.endswith(".VALID"):
+        if not self.version_matcher.search(folder) and not folder.endswith(f".{versioning.PROD_READY}"):
             print('No other version')
             return []
         base, version = folder.split('.')
         ret = []
         for name in sorted(os.listdir(root)):
-            if name == base + ".VALID":
-                v = "VALID"
-                # v = name.split('.')[-1]
+            if name == base + f".{versioning.PROD_READY}":
+                v = versioning.PROD_READY
                 if v == version:
                     v = '[' + v + ']'
                 ret.append(v)
@@ -382,7 +383,7 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         folder = os.path.basename(os.path.dirname(path))
         leaf = os.path.basename(path)
 
-        if not self.version_matcher.search(folder) and not folder.endswith(".VALID"):
+        if not self.version_matcher.search(folder) and not folder.endswith(f".{versioning.PROD_READY}"):
             return []
         base = folder.split('.')[0]
 
@@ -712,15 +713,15 @@ class ReadManagerPanel(QtWidgets.QWidget):
     def set_valid(self, items):
         for item in items:
             versions = item.list_versions()
-            if 'VALID' in versions:
-                item.set_item('VALID')
+            if versioning.PROD_READY in versions:
+                item.set_item(versioning.PROD_READY)
 
     def set_valid_all(self):
         for count in range(1,self.tree.topLevelItemCount()):
             item = self.tree.topLevelItem(count)
             versions = item.list_versions()
-            if 'VALID' in versions:
-                item.set_item('VALID')
+            if versioning.PROD_READY in versions:
+                item.set_item(versioning.PROD_READY)
 
     def set_editable(self, editable=True):
         if editable:
@@ -777,8 +778,8 @@ class ReadManagerPanel(QtWidgets.QWidget):
     def _on_item_context_menu(self, pos):
         items = self.tree.selectedItems()
         m = QtWidgets.QMenu(self)
-        m.addAction('Change selection versions to \'VALID\'', lambda il=items: self.set_valid(il))
-        m.addAction('Change all versions to \'VALID\'', self.set_valid_all)
+        m.addAction(f'Change selection versions to \'{versioning.PROD_READY}\'', lambda il=items: self.set_valid(il))
+        m.addAction(f'Change all versions to \'{versioning.PROD_READY}\'', self.set_valid_all)
         m.addSeparator()
         m.addAction('Reload all', self.reload_all)
         m.addAction('Reload selected', self.reload)

@@ -547,7 +547,7 @@ class DoPublishValue(flow.values.BoolValue):
     def get(self):
         vs_system = self.root().project().versioning_system()
         render_file = self._submit_group.get_render_file_object()
-        if not render_file.can_publish()[0] and vs_system.is_validated(render_file):
+        if not render_file.can_publish()[0] and vs_system.is_prod_ready(render_file):
             return False
         return super(DoPublishValue, self).get()
 
@@ -556,7 +556,7 @@ class DoPublishValue(flow.values.BoolValue):
         render_file = self._submit_group.get_render_file_object()
 
         ui["tooltip"] = "Publish and validate {} last save before submitting".format(render_file.path_basename())
-        if not render_file.can_publish()[0] and vs_system.is_validated(render_file):
+        if not render_file.can_publish()[0] and vs_system.is_prod_ready(render_file):
             ui["editable"] = False
             ui["tooltip"] += "\nIt's already published and validated"
 

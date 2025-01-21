@@ -54,7 +54,7 @@ class AddRenderSetAction(SmksAction):
             shutil.copy2(file_path, destination_path)
 
         file.add_to_versioning()
-        file.do_publish("init version", also_validate=True)
+        file.do_publish("init version", make_prod_ready=True)
 
         self._render_sets.touch()
 

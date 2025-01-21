@@ -435,8 +435,8 @@ class BaseMayaAnimWork(MayaWork):
             else:
                 return asset_input
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     def get_maya_settings(self):
         settings = self._task.get_settings().maya.as_dict()
@@ -540,6 +540,7 @@ class BaseMayaAnimWork(MayaWork):
         handled = False
         reference = ''
 
+        vs_system = self.root().project().versioning_system()
         if isinstance(input, ProductRefInput):
             return
 
@@ -557,14 +558,14 @@ class BaseMayaAnimWork(MayaWork):
                         if not enabled:
                             maya_utils.unload_reference(ref_node)
                         existing_path = maya_utils.reference_path(ref_node)
-                        if input.asset.get().name() not in existing_path or 'VALID' not in existing_path:
+                        if (input.asset.get().name() not in existing_path or
+                                vs_system.get_prod_ready_version() not in existing_path):
                             input_path = make_smart_path(input_path)
                             try:
                                 maya_utils.change_reference(namespace, input_path, messager=worker.message)
                             except RuntimeError as e:
                                 worker.warning("Error on asset %s due to %s" % (namespace, e))
-                                # maya_utils.change_reference(namespace, missing_asset_path.path(),
-                                #                             messager=worker.message)
+
                         else:
                             worker.message("%s is already loaded" % ref_node)
                     else:

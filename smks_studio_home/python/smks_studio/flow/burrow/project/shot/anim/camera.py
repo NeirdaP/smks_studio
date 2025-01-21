@@ -47,8 +47,8 @@ class ResetCamAction(SmksAction):
 
 class MayaCamWork(MayaAnimWork):
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     def pre_build_work(self):
         pass
@@ -81,7 +81,7 @@ class MayaCamWork(MayaAnimWork):
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')
             message = job.publish_message.get() or ("Update Work" if is_update else "Build Work")
-            self.file.do_publish(message, job.do_validate.get())
+            self.file.do_publish(message, job.make_prod_ready.get())
 
 
 class MayaAnimCamWork(MayaCamWork):
@@ -142,7 +142,7 @@ class CameraTask(BaseAnimTask):
         output = self.products.add_product_from(work, CameraMayaProduct)
         output.main_source.set(work)
 
-        job = work.initialize(force=True, do_publish=True, do_validate=True)
+        job = work.initialize(force=True, do_publish=True, make_prod_ready=True)
         if wait:
             job.wait()
             time.sleep(3.5)
@@ -150,7 +150,7 @@ class CameraTask(BaseAnimTask):
             if output_job:
                 output_job.wait()
             else:
-                output.generate(force=True, do_publish=True, do_validate=True).wait()
+                output.generate(force=True, do_publish=True, make_prod_ready=True).wait()
             time.sleep(3.5)
         return output
 
@@ -164,7 +164,7 @@ class CameraTask(BaseAnimTask):
     def enabled_casting_actor_types(cls):
         return []
 
-    def on_validate(self, product):
+    def on_prod_ready(self, product):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         if isinstance(product, MayaCamWork):
@@ -173,7 +173,7 @@ class CameraTask(BaseAnimTask):
             else:
                 new_product = self.get_product_of_type(CameraMayaProduct, create=True)
             new_product.main_source.set(product)
-            new_product.generate(force=True, do_publish=True, do_validate=True)
+            new_product.generate(force=True, do_publish=True, make_prod_ready=True)
 
         if isinstance(product, CameraBaked):
             task = self.get_shot().get_task_of_type(FXTask, strict=True)

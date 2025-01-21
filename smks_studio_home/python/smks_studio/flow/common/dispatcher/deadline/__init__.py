@@ -15,6 +15,7 @@ from smks_kabaret.flow.actors import SmksFlow
 from smks_kabaret.flow.cluster import ClusterWithCredentials
 from smks_studio.utils.file import copy_folder
 from .. import Dispatcher
+from smks_studio.flow.common.file import versioning
 
 
 class OpenMonitor(SmksAction):
@@ -274,9 +275,9 @@ class Deadline(Dispatcher):
 
         messager("Getting scene\nprogress:10")
         try:
-            valid_version = script_object.get_valid_versions()[1]  # first is HEAD
+            valid_version = script_object.get_prod_ready_versions()[1]  # first is HERO
         except IndexError:
-            logger.error("Cannot send this scene in Deadline, there is no VALID versions !")
+            logger.error(f"Cannot send this scene in Deadline, there is no {versioning.PROD_READY} versions !")
             return []
 
         scene_path = str(script_object.get_version_path(version=valid_version, in_repo=True))
@@ -520,12 +521,12 @@ class Deadline(Dispatcher):
         messager("Getting scene\nprogress:10")
 
         valid_versions = [
-            v for v in scene_object.get_valid_versions() if v != "HEAD"
+            v for v in scene_object.get_prod_ready_versions() if v != vs_system.get_hero_version()
         ]
         try:
             valid_version = valid_versions[0]
         except IndexError:
-            logger.error("Cannot send this scene in Deadline, there is no VALID versions !")
+            logger.error(f"Cannot send this scene in Deadline, there is no {versioning.PROD_READY} versions !")
             return []
 
         scene_path = str(scene_object.get_version_path(version=valid_version, in_repo=True))

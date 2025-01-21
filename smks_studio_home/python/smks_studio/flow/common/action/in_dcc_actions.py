@@ -28,8 +28,8 @@ class SupaSaveClientAction(PublishWorkAction):
     # reflect all publish parameters
     extra_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
     publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 3)
-    validate = indexed_relation(SmksRelative(default_type=flow.values.Value), 4)
-    on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 6)
+    make_prod_ready = indexed_relation(SmksRelative(default_type=flow.values.Value), 4)
+    on_prod_ready_options = indexed_relation(SmksRelative(default_type=flow.Object), 6)
     status = indexed_relation(SmksRelative(default_type=flow.values.Value), 7)
 
     CANCEL, OK = 'Cancel', 'Publish'
@@ -58,17 +58,17 @@ class SupaSaveClientAction(PublishWorkAction):
                 "Cannot find original publish action: {}".format(e)
             )
             return None
-        if relation is SupaSaveClientAction.on_validate_options:
+        if relation is SupaSaveClientAction.on_prod_ready_options:
             try:
-                return original_action.on_validate_options.oid()
+                return original_action.on_prod_ready_options.oid()
             except AttributeError:
                 return None
         if relation is SupaSaveClientAction.publish_message:
             return original_action.publish_message.oid()
         if relation is SupaSaveClientAction.extra_message:
             return original_action.extra_message.oid()
-        if relation is SupaSaveClientAction.validate:
-            return original_action.validate.oid()
+        if relation is SupaSaveClientAction.make_prod_ready:
+            return original_action.make_prod_ready.oid()
         if relation is SupaSaveClientAction.message:
             return original_action.message.oid()
 

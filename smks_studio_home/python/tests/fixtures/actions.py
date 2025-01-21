@@ -51,7 +51,7 @@ def run_initialize_action_for(work: Work, publish=False, validate=False) -> str:
     initialize_action = work.initialize_action
 
     initialize_action.publish.set(publish)
-    initialize_action.validate.set(validate)
+    initialize_action.make_prod_ready.set(validate)
 
     job = initialize_action.run("")
     job.wait()

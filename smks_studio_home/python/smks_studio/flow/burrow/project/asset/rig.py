@@ -64,7 +64,7 @@ class ForRigInput(VersionableInput):
         return self._task.get_settings().maya.as_dict()
 
     def update_from_source(self, source, wait_timeout=0):
-        self.initialize(do_publish=True, do_validate=True)
+        self.initialize(do_publish=True, make_prod_ready=True)
 
     def _ingest_source(self, worker, source, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -125,7 +125,7 @@ class ForRigInput(VersionableInput):
         maya_utils.save_scene(self.file.working_path(), worker.message)
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.make_prod_ready.get())
 
 
 class AddForRigInput(SmksAction):
@@ -151,7 +151,7 @@ class AddForRigInput(SmksAction):
             if isinstance(product, MayaAlembicBaked):
                 input.source.set(product)
                 break
-        input.initialize(do_publish=True, do_validate=True)
+        input.initialize(do_publish=True, make_prod_ready=True)
         self._inputs.touch()
 
 
@@ -215,7 +215,7 @@ class RigTask(AssetProductTask):
             path = actor.get_direct_read_path()
             if build or not os.path.exists(path):
                 try:
-                    actor.generate(do_publish=True, do_validate=True).wait()
+                    actor.generate(do_publish=True, make_prod_ready=True).wait()
                 except Exception as e:
                     print(e)
 
@@ -233,8 +233,8 @@ class RigTask(AssetProductTask):
         self._thread.start()
         self.outputs.touch()
 
-    def on_validate(self, product):
-        super(RigTask, self).on_validate(product)
+    def on_prod_ready(self, product):
+        super(RigTask, self).on_prod_ready(product)
 
         if isinstance(product, MayaRigWork):
             # TODO: What to do with the Maya Layout Actor?
@@ -577,6 +577,6 @@ class MayaGPUCacheActor(MayaActor):
             except AttributeError:
                 message = ""
             if not message:
-                message = "Initialize Product From %s:%s" % (source, source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
+                message = "Initialize Product From %s:%s" % (source, source.get_prod_ready_versions())
+            self.file.do_publish(message, job.make_prod_ready.get())
             self.file.touch()

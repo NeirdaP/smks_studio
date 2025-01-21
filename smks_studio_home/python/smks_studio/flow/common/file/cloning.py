@@ -74,7 +74,7 @@ class CloneAction(flow.Action):
         return [
             work
             for work in files
-            if os.path.exists(work.path()) and (not vs_system.is_validated(work) or work.can_publish()[0])
+            if os.path.exists(work.path()) and (not vs_system.is_prod_ready(work) or work.can_publish()[0])
         ]
 
     def make_sync_descriptor(self, replacements):
@@ -166,7 +166,7 @@ class CloneAction(flow.Action):
                     "Status:<br>\n" +
 
                     "<font color='orange'>WARNING: there are some unvalidated works</font color='orange'><br>"
-                    "<font color='orange'>Only VALIDATED works are used for cloning</font color='orange'><br>"
+                    "<font color='orange'>Only PROD READY works are used for cloning</font color='orange'><br>"
                     "Please check:<br>\n-%s<br>\nReClick in \"Grab\" if you want to clone anyway" % '<br>\n-'.join(
                         [os.path.basename(work.filename.get()) for work in unvalidated]
                     )

@@ -274,12 +274,12 @@ class RenderProduct(FolderProduct):
         self.logger.debug("Not Implemented Warning: {}.get_colorspace".format(self))
         return ""
 
-    def on_validate(self, file):
+    def on_prod_ready(self, file):
         import threading
         import time
 
         if file is self.folder:
-            super(RenderProduct, self).on_validate(file)
+            super(RenderProduct, self).on_prod_ready(file)
             threading.Thread(target=self.folder.update_products_list).start()
             time.sleep(2)
 
@@ -294,11 +294,11 @@ class RenderProduct(FolderProduct):
             return self.movie.get_direct_read_path(revision_path, in_repo, ensure_version, version=version)
         return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo, ensure_version, version=version)
 
-    def create_new_render_folder(self, also_validate=False):
+    def create_new_render_folder(self, make_prod_ready=False):
         vs_system = self.root().project().versioning_system()
         new_version = self.folder.compute_new_version()
 
-        self.folder.create_new_version(new_version, also_validate=also_validate)
+        self.folder.create_new_version(new_version, also_validate=make_prod_ready)
         path = vs_system.get_path(self.folder, version=new_version, in_repo=False)
 
         return new_version, path
