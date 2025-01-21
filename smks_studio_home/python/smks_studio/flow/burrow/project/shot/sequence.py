@@ -560,7 +560,7 @@ class Sequence(Entity):
 
 class CreateSequenceAction(SmksAction):
     ICON = 'add'
-
+    NAME_LIMIT = 16
     _sequences = flow.Parent()
 
     sequence_name = flow.Param('SEQ001')
@@ -584,6 +584,10 @@ class CreateSequenceAction(SmksAction):
             return
 
         seq_name = str(self.sequence_name.get())  # cannot use unicode in **kwargs :/
+        if len(seq_name) > self.NAME_LIMIT:
+            self.set_error_message(f"Sequence name can't have more than {self.NAME_LIMIT} characters")
+            return self.get_result(close=False)
+
         new_seq = self._sequences.add(seq_name)
         project = self.root().project()
 

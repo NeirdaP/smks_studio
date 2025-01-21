@@ -381,11 +381,12 @@ class CreateFilmAction(SmksAction):
     ICON = 'add'
     DEFAULT_MESSAGE = "Create new film:"
     CANCEL, OK = 'Cancel', 'Create'
+    NAME_LIMIT = 16
 
     _films = flow.Parent()
     project = flow.Parent(2)
 
-    film_name = flow.Param('Frouti_Vegui_Saison_05')
+    film_name = flow.Param("Film001")
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
 
     global_settings = flow.Child(GlobalSettings)
@@ -411,6 +412,9 @@ class CreateFilmAction(SmksAction):
 
         if button == self.OK:
             film_name = self.film_name.get()
+            if len(film_name) > self.NAME_LIMIT:
+                self.set_error_message(f"Film name can't have more than {self.NAME_LIMIT} characters")
+                return self.get_result(close=False)
             film = self._films.add(film_name, self.film_type.get_type())
             film.settings.global_settings.set_settings(self.global_settings)
             film.settings.sync_with_project_settings()

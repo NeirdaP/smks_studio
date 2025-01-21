@@ -1167,6 +1167,7 @@ class AddShot(AddTask):
     """
 
     ICON = 'add'
+    NAME_LIMIT = 16
     _shots = flow.Parent()
 
     CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add shot", "Add shot and keep going"
@@ -1198,11 +1199,16 @@ class AddShot(AddTask):
             return
         shots = self.get_shots()
         shot_names = self.task_name.get()  # Get the user input(s)
+
         if shot_names:
             shot_names = shot_names.replace(';', ' ').replace('\n', ' ').split(
                 ' ')  # Can be adapt to another arrangement
         else:
             shot_names = [self.task_type.get()]  # Default shot name
+
+        if any([len(shot_name) > self.NAME_LIMIT for shot_name in shot_names]):
+            self.set_error_message(f"Shot name can't have more than {self.NAME_LIMIT} characters")
+            return self.get_result(close=False)
 
         for shot_name in shot_names:
             if shots.has_mapped_name(shot_name):
