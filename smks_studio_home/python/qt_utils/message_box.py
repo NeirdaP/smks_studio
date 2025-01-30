@@ -298,39 +298,27 @@ class SmksMessageBox(QtWidgets.QDialog):
         self.update_buttons()
 
 
-def show_confirm_dialogue(text, informative_text="", window_title="", window_icon="", parent=None):
+def show_confirm_dialogue(text, informative_text="", scroll_text="", window_title="", window_icon="", parent=None):
     """
     Displays a confirm dialogue with the given texts, and two buttons, Yes or No
 
     :param str text: text displayed when confirm dialogue is showed
     :param str informative_text: text displayed under a line under the main text (optional)
+    :param str scroll_text: text to display in a scroll bar (optional)
     :param str window_title: title of the confirm dialogue window
     :param str window_icon: title of the icon from icons.flow
     :param QWidget parent: qt object to parent the confirm dialogue to
     :return: True if the save button is pressed, else False
     :rtype: bool
     """
-    from qtpy import QtWidgets
-    confirm_dialogue = QtWidgets.QMessageBox()
-
-    confirm_dialogue.setText("<font color='orange'><b>{}</b></font>".format(text))
-    confirm_dialogue.setInformativeText(informative_text)
-    confirm_dialogue.setParent(parent)
-    if window_title:
-        confirm_dialogue.setWindowTitle(window_title)
-    if window_icon:
-        confirm_dialogue.setWindowIcon(resources.get_icon(("icons.flow", window_icon)))
-    yes_button = QtWidgets.QPushButton("Yes")
-    no_button = QtWidgets.QPushButton("No")
-    yes_button.setStyleSheet("background-color:{}".format(color.VALID_COLOR))
-    yes_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
-    no_button.setStyleSheet("background-color:{}".format(color.ERROR_COLOR))
-    no_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
-
-    confirm_dialogue.addButton(no_button, QtWidgets.QMessageBox.RejectRole)
-    confirm_dialogue.addButton(yes_button, QtWidgets.QMessageBox.ApplyRole)
-
-    confirm_dialogue.setDefaultButton(yes_button)
+    confirm_dialogue = ScrollableMessageBox(
+        text=text,
+        informative_text=informative_text,
+        scroll_text=scroll_text,
+        title=window_title,
+        icon=window_icon,
+        parent=parent
+    )
 
     return confirm_dialogue.exec_()
 
@@ -359,3 +347,61 @@ def show_message_box(text, informative_text="", window_title="", parent=None):
     return message_box.exec_()
 
 
+class ScrollableMessageBox(QtWidgets.QDialog):
+    def __init__(self, text="", informative_text="", scroll_text="", title="", icon="", parent=None):
+        super().__init__(parent)
+
+        self.setWindowTitle(title)
+        if icon:
+            self.setWindowIcon(resources.get_icon(("icons.flow", icon)))
+        self.resize(400, 300)
+
+        # Main layout
+        layout = QtWidgets.QVBoxLayout(self)
+
+        # Add the main text
+        main_label = QtWidgets.QLabel(text)
+        main_label.setWordWrap(True)
+        main_label.setStyleSheet("font-weight: bold; font-size: 14px;")
+        layout.addWidget(main_label)
+
+        # Add the informative text
+        if informative_text:
+            informative_text_label = QtWidgets.QLabel(informative_text)
+            informative_text_label.setWordWrap(True)
+            informative_text_label.setStyleSheet("color: gray; font-size: 12px;")
+            layout.addWidget(informative_text_label)
+
+        # Scrollable area (for additional content, if needed)
+        scroll_area = QtWidgets.QScrollArea(self)
+        scroll_area.setWidgetResizable(True)
+
+        # Scrollable content
+        scrollable_content = QtWidgets.QWidget()
+        scroll_layout = QtWidgets.QVBoxLayout(scrollable_content)
+
+        scroll_label = QtWidgets.QLabel(
+            scroll_text
+        )
+        scroll_label.setWordWrap(True)
+        scroll_layout.addWidget(scroll_label)
+
+        scroll_area.setWidget(scrollable_content)
+        layout.addWidget(scroll_area)
+
+        # Buttons (OK and Cancel)
+        button_layout = QtWidgets.QHBoxLayout()
+        cancel_button = QtWidgets.QPushButton("Cancel")
+        ok_button = QtWidgets.QPushButton("OK")
+        cancel_button.setStyleSheet("background-color:{}".format(color.ERROR_COLOR))
+        cancel_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
+        ok_button.setStyleSheet("background-color:{}".format(color.VALID_COLOR))
+        ok_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
+        button_layout.addWidget(cancel_button)
+        button_layout.addWidget(ok_button)
+
+        layout.addLayout(button_layout)
+
+        # Connect button signals
+        ok_button.clicked.connect(self.accept)  # Close dialog with QDialog.Accepted
+        cancel_button.clicked.connect(self.reject)  # Close dialog with QDialog.Rejected
