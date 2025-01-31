@@ -1475,15 +1475,12 @@ class Shots(Tasks):
                 sequences[seq_name] = (sequence, [self.get_mapped(shot) for shot in shots])
         return sequences[seq_name]
 
-
     def import_timeline_file(self, file, nomenclature_template, update_prod_tracker=False):
         import opentimelineio as otio
         from smks_studio.flow.common.settings.timeline import parse_clip_nomenclature
         timeline = otio.adapters.read_from_file(
             filepath=file,
-            adapter_name="cmx_3600"
         )
-
         prod_tracker = None
         if update_prod_tracker:
             prod_tracker = self.root().project().production_tracker_client()
@@ -1495,10 +1492,16 @@ class Shots(Tasks):
         for track in timeline.video_tracks():
             for i, clip in enumerate(track):
                 if isinstance(clip, otio.schema.Clip):
-                    shot = self.get_sequence().ingest_clip(
+                    clip_name = clip.name.split(".")[0]
+                    try:
+                        nomenclature = parse_clip_nomenclature(nomenclature_template, clip_name)
+                    except RuntimeError:
+                        # Clip is not valid so we don't ingest it
+                        continue
+                    shot = self.ingest_clip(
                         timeline,
                         clip,
-                        parse_clip_nomenclature(nomenclature_template, clip.name.split(".")[0]),
+                        nomenclature,
                         update_prod_tracker
                     )
                     if shot:
@@ -1508,5 +1511,37 @@ class Shots(Tasks):
                 prod_tracker.update_shot_metadata(sequence_id, **{"2-shot-count": shot_count})
             self.touch()
 
+    def ingest_clip(self, timeline, clip, nomenclature, update_prod_tracker):
+        """
+        Ingests a clip from a .otio file to make it a shot and update kabaret data.
+        :param timeline: otio timeline
+        :param otio.schema.Clip clip: otio clip
+        :param dict{str} nomenclature: Dict containing project, film, sequence, and shot names
+        :param bool update_prod_tracker: If True, updates prod tracker with clip data
+        """
+        shot_name = nomenclature["shot_name"]
+
+        try:
+            shot = self.get_mapped(shot_name)
+        except flow.MappedNameError:
+            shot = self.add(shot_name)
+
+        shot_time_range = timeline.range_of_child(clip)
+        shot_range = (shot_time_range.start_time.value, shot_time_range.end_time_inclusive().value)
+        shot.montage.first.set(shot_range[0])
+        shot.montage.last.set(shot_range[1])
+        self.get_sequence().update_sequence_montage_from_shots()
+
+        if update_prod_tracker:
+            shot.connect_to_prod_tracker()
+
+        shot.touch()
+        self.touch()
+
+        return shot
+
     def get_sequence(self):
+        return self._sequence
+
+    def get_entity(self):
         return self._sequence

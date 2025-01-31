@@ -407,3 +407,28 @@ class BurrowProject(SmksProject):
 
     def get_shots_path(self):
         return self.shots.path()
+
+    def can_ingest_clip_from_nomenclature(self, nomenclature):
+        project_name = nomenclature["project_name"]
+        film_name = nomenclature["film_name"]
+        sequence_name = nomenclature["sequence_name"]
+        shot_name = nomenclature["shot_name"]
+
+        # Checking if clip is related to this film
+        if not project_name == self.name():
+            return (False,
+                    f"Project name " f"'{project_name}' is not matching '{self.root().project().name()}' "
+                    f"for clip '{shot_name}'")
+
+        if not film_name:
+            return False, f"Film name is empty for clip '{film_name}'"
+
+        if not sequence_name:
+            return False, f"Sequence name is empty for clip '{sequence_name}'"
+
+        if not shot_name:
+            return False, f"Shot name is empty for clip '{shot_name}'"
+
+        return True, ""
+
+

@@ -15,6 +15,7 @@ from smks_studio.flow.burrow.project.settings import LightingRenderSettings
 from smks_studio.flow.burrow.project.settings import CompoRenderSettings
 
 from smks_studio.flow.burrow.project.shot.sequence import Sequences
+from smks_studio.flow.common.settings.timeline import ImportTimelineFileAction
 from .edit import Edit
 
 
@@ -256,96 +257,6 @@ class Film(SmksObject, FolderMixin):
     def get_settings(self):
         return self.settings
 
-    def make_timelines(self):
-        from opentimelineio import schema, opentime, adapters
-        from smks_studio.utils.file import get_resolve_sequence_path, get_ffmpeg_sequence_pattern
-        from smks_studio.flow.common.dcc_scripts.resolve import utils
-        from smks_studio.flow.burrow.project.shot import AnimTask, CompTask
-        from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
-
-        frame_rate = self.settings.image.frame_rate.get()
-
-        tasks_types_by_folder = dict({
-            "/{}/BLAST/ANIM".format(self.name()): AnimTask,
-            "/{}/RENDER/LIGHTING".format(self.name()): BaseLightingTask,
-            "/{}/RENDER/COMPO".format(self.name()): CompTask,
-            # "/{}/RENDER/POLISH".format(self.name()): PolishTask,  # Not Yet Implemented
-        })
-
-        clips_per_tracks = dict()
-        for task_type in tasks_types_by_folder.values():
-            clips_per_tracks[task_type.TYPENAME] = []
-
-        for sequence in self.sequences.mapped_items():
-            for shot in sequence.shots.mapped_items():  # type: Shot
-                if not shot.name().startswith('P') and not shot.name().startswith('S'):
-                    continue
-                for folder, task_type in tasks_types_by_folder.items():
-                    # media_pool.SetCurrentFolder(folders[folder])
-                    task = shot.tasks.get_task_of_type(task_type)  # type: ProductTask
-                    if not task:
-                        continue
-                    images = task.default_images_product()
-                    if not images:
-                        continue
-                    image_products = images.folder.products(update=False, ensure_version=True)
-                    if not image_products:
-                        image_products = images.folder.products(update=True, ensure_version=True)
-
-                    medias = []
-                    for product_name, product in image_products.items():
-                        if not product:
-                            continue
-                        path = get_resolve_sequence_path(product[1], product[2], product[3])
-                        pattern = get_ffmpeg_sequence_pattern(product[1])
-                        media = {
-                            "FilePath": pattern.replace('\\', '/'),
-                            "ResolveFilePath": path.replace('\\', '/'),
-                            "StartIndex": product[2], "EndIndex": product[3],
-                            "Duration": product[3] - product[2]
-                        }
-                        medias.append(media)
-                    if medias:
-                        # clips = media_pool.ImportMedia(medias)
-                        for media in medias:
-                            clips_per_tracks[task_type.TYPENAME].append(dict(
-                                path=media["ResolveFilePath"],
-                                first=shot.montage.first.get(),
-                                last=shot.montage.last.get(),
-                                duration=shot.montage.nb_frames.get(),
-                                source_duration=media["Duration"]
-                            ))
-
-        timeline = schema.Timeline(
-            name=self.name(), global_start_time=opentime.from_frames(0, frame_rate)
-        )
-        for track, clips in clips_per_tracks.items():
-            track = schema.Track(name=track)
-            timeline.tracks.append(track)
-            last_end = 0
-            for clip in clips:
-                if clip["first"] > last_end + 1:
-                    track.append(schema.Gap(
-                        duration=opentime.from_frames(clip["first"] - last_end, frame_rate)
-                    ))
-                elif clip["first"] < last_end:
-                    continue  # make a new track
-                time_range = opentime.TimeRange(
-                    start_time=opentime.from_frames(0, frame_rate),
-                    duration=opentime.from_frames(clip["source_duration"], frame_rate)
-                )
-                ref = schema.ExternalReference(
-                    target_url=clip["path"],
-                    # available range is the content available for editing
-                    available_range=time_range
-                )
-                track.append(schema.Clip(
-                    name=clip["name"],
-                    media_reference=ref,
-                    source_range=time_range
-                ))
-                last_end = clip["last"]
-
 
 class FilmTypeChoice(flow.values.ChoiceValue):
     DEFAULT = "Normal"
@@ -458,7 +369,7 @@ class Films(SmksMap, FolderMixin):
     project = flow.Parent()
 
     create_film = flow.Child(CreateFilmAction)
-    # change_film_type = flow.Child(ChangeFilmTypeAction)
+    import_timeline_action = flow.Child(ImportTimelineFileAction).ui(label="Import Timeline File...")
 
     _sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
 
@@ -488,6 +399,61 @@ class Films(SmksMap, FolderMixin):
     def path_basename(self):
         return super(Films, self).path_basename().upper()
 
+    def import_timeline_file(self, file, nomenclature_template, update_prod_tracker=False):
+        import opentimelineio as otio
+        from smks_studio.flow.common.settings.timeline import parse_clip_nomenclature
+        timeline = otio.adapters.read_from_file(
+            filepath=file,
+        )
+
+        for track in timeline.video_tracks():
+            for i, item in enumerate(track):
+                if isinstance(item, otio.schema.Clip):
+                    clip_name = item.name
+                    clip_name = clip_name.split(".")[0]
+                    try:
+                        nomenclature = parse_clip_nomenclature(
+                            pattern=nomenclature_template,
+                            input_string=clip_name
+                        )
+                    except RuntimeError:
+                        # Clip is not valid so we dont ingest it
+                        continue
+
+                    film_name = nomenclature["sequence_name"]
+
+                    try:
+                        film = self.get_mapped(film_name)
+                    except flow.MappedNameError:
+                        film = self.add(film_name)
+                    self.ingest_clip(
+                        timeline,
+                        item,
+                        nomenclature,
+                        update_prod_tracker
+                    )
+
+            self.touch()
+
+    def ingest_clip(self, timeline, clip, nomenclature, update_prod_tracker):
+        """
+        Ingests a clip from a .otio file to make it a shot and update kabaret data.
+        :param timeline: otio timeline
+        :param otio.schema.Clip clip: otio clip
+        :param dict{str} nomenclature: Dict containing project, film, sequence, and shot names
+        :param bool update_prod_tracker: If True, updates prod tracker with clip data
+        """
+        film_name = nomenclature["film_name"]
+
+        try:
+            film = self.get_mapped(film_name)
+        except flow.MappedNameError:
+            film = self.add(film_name)
+
+        film.sequences.ingest_clip(timeline, clip, nomenclature, update_prod_tracker)
+        film.sequences.touch()
+        self.touch()
+
     def unit_test(self):
         # init new test film
         self.create_film.unit_test()
@@ -499,3 +465,7 @@ class Films(SmksMap, FolderMixin):
         # init new shot
         sequence = film.sequences.get_mapped("SEQ001")
         sequence.unit_test()
+
+    def get_entity(self):
+        return self.project
+
