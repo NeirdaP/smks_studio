@@ -1,4 +1,3 @@
-import opentimelineio as otio
 import re
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -139,6 +138,7 @@ def get_clips_results(file, nomenclature_template, entity):
     from smks_studio.flow.burrow.project.shot.sequence import Sequence
     from smks_studio.flow.burrow.project.shot.film import Film
     from smks_studio.flow.burrow.project import BurrowProject
+    import opentimelineio as otio
 
     timeline = otio.adapters.read_from_file(
         filepath=file,
