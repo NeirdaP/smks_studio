@@ -96,7 +96,7 @@ class TexturesFolder(ReviewableFolder):
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
             if make_prod_ready:
-                revision_name = vs_system.get_head_revision(self)
+                revision_name = vs_system.get_hero_revision(self)
                 vs_system.make_revision_prod_ready(self, revision_name)
         else:
             vs_system.publish(self, publish_message, make_prod_ready)

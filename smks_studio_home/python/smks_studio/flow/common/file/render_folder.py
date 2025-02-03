@@ -83,7 +83,7 @@ class RenderFolderPlayer(PDPlayer):
         if len(os.listdir(path)) > 1:
             return path
         vs_system = self.root().project().versioning_system()
-        rev_name = vs_system.get_head_revision(self._render_layer)
+        rev_name = vs_system.get_hero_revision(self._render_layer)
         head_path = vs_system.get_revision_path(self._render_layer, rev_name)
         if os.path.isdir(head_path) and len(os.listdir(head_path)) > 1:
             return head_path

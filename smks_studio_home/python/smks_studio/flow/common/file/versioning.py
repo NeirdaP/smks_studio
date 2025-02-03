@@ -513,7 +513,7 @@ class VersioningSystem(smks_flow.SmksObject):
             raise ValueError(f"Could not make version {version} prod ready (version not found).")
         return self.make_revision_prod_ready(file, revision_name)
 
-    def get_head_revision(self, file):
+    def get_hero_revision(self, file):
         '''
         Returns last revision
         '''
@@ -1789,7 +1789,7 @@ class Versionable(smks_flow.SmksObject):
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
             if make_prod_ready:
-                revision_name = vs_system.get_head_revision(self)
+                revision_name = vs_system.get_hero_revision(self)
                 vs_system.make_revision_prod_ready(self, revision_name)
         else:
             vs_system.publish(self, publish_message, make_prod_ready)
@@ -1814,7 +1814,7 @@ class Versionable(smks_flow.SmksObject):
 
     def make_last_version_prod_ready(self):
         vs_system = self.root().project().versioning_system()
-        revision_name = vs_system.get_head_revision(self)
+        revision_name = vs_system.get_hero_revision(self)
         vs_system.make_revision_prod_ready(self, revision_name)
         return self.trigger_on_prod_ready()
 
@@ -1944,6 +1944,7 @@ class Versionable(smks_flow.SmksObject):
             if not is_versioned:
                 image = resources.get('icons.flow', 'dead_file')
                 text[0] = "<font color='#C42'> Not reversioned%s</font>" % exception
+
             else:
                 locker, is_you = vs_system.get_locker(self)
                 if locker:
@@ -1955,8 +1956,10 @@ class Versionable(smks_flow.SmksObject):
                     text[0] = "<font color='%s'> %s</font>" % (owner[1], owner[2])
                 else:
                     image = resources.get('icons.flow', 'unlock')
-                    if self.can_publish()[0]:
-                        text[0] = "<font color='#FE7'>PATATE.</font>"
+                    if not vs_system.get_hero_revision(self):
+                        text[0] = "<font color='#FE7'> No Hero available</font>"
+                    elif self.can_publish()[0]:
+                        text[0] = "<font color='#FE7'>Modified.</font>"
                     else:
                         text[0] = "<font color='#9BA'> Available</font>"
                         if not vs_system.is_prod_ready(self):
