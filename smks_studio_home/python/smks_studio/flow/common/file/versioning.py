@@ -25,6 +25,7 @@ from smks_studio.flow.common.task.status import PublishTrackedTask
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 _TestFile = None
 PROD_READY = "PROD_READY"
+PROD_READY_SHORT_NAME = "PREADY"
 HERO = "HERO"
 WORK = "WORK"
 VERSION_PREFIX = "V"
@@ -410,7 +411,7 @@ class VersioningSystem(smks_flow.SmksObject):
         returns the prod ready version id
         :param file: smks_studio.flow.common.file.file.File object
         """
-        return PROD_READY
+        return PROD_READY_SHORT_NAME
 
     def revision_is_prod_ready(self, file, rev_id):
         """

@@ -332,7 +332,7 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
 
         path = self.get_path()
         folder = os.path.dirname(path).split('/')[-1]
-        if folder.endswith(f".{versioning.PROD_READY}") or self.version_matcher.search(folder):
+        if folder.endswith(f".{versioning.PROD_READY_SHORT_NAME}") or self.version_matcher.search(folder):
             return folder.split('.')[-1].split('_')[-1]
         return ''
 
@@ -342,13 +342,13 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         root = os.path.dirname(os.path.dirname(path))
         folder = os.path.dirname(path).split('/')[-1]
 
-        if not self.version_matcher.search(folder) and not folder.endswith(f".{versioning.PROD_READY}"):
+        if not self.version_matcher.search(folder) and not folder.endswith(f".{versioning.PROD_READY_SHORT_NAME}"):
             print('No other version')
             return []
         base, version = folder.split('.')
         ret = []
         for name in sorted(os.listdir(root)):
-            if name == base + f".{versioning.PROD_READY}":
+            if name == base + f".{versioning.PROD_READY_SHORT_NAME}":
                 v = versioning.PROD_READY
                 if v == version:
                     v = '[' + v + ']'
@@ -383,7 +383,7 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         folder = os.path.basename(os.path.dirname(path))
         leaf = os.path.basename(path)
 
-        if not self.version_matcher.search(folder) and not folder.endswith(f".{versioning.PROD_READY}"):
+        if not self.version_matcher.search(folder) and not folder.endswith(f".{versioning.PROD_READY_SHORT_NAME}"):
             return []
         base = folder.split('.')[0]
 
