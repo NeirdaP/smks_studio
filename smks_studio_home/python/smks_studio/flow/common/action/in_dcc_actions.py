@@ -116,3 +116,6 @@ class SupaSaveClientAction(PublishWorkAction):
     def run(self, button):
         publish_action = self._get_publish_action()
         return publish_action.run(button)
+
+    def get_file_object(self):
+        return self._work.file

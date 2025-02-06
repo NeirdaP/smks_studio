@@ -18,6 +18,7 @@ from smks_studio.utils.color import (
     LIGHT_ORANGE_BUTTON_COLOR
 )
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckSetList
+from smks_studio.flow.common.file.versioning import MakeLastVersionProdReadyAction
 # lib imports
 
 
@@ -684,6 +685,7 @@ class MayaContext(SmksObject):
 class MayaWorkContext(MayaContext):
 
     with flow.group("Publish"):
+        make_last_version_prod_ready_action = flow.Param().ui(hidden=True)
         sanity_checks = flow.Child(SanityChecksAction)
         check_supa_save = flow.Child(MayaCheckAndPublish).ui(label="Supa Save")
         supa_save = flow.Child(MayaSupaSaveClientAction).ui(hidden=True)  # type: SmksAction
@@ -693,15 +695,6 @@ class MayaWorkContext(MayaContext):
 
     def get_work(self):
         return self._parent
-
-
-class MakeProdReadyInDCC(SmksAction):
-    _work = flow.Parent(2)
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-        self._work.file.prout()
 
 
 class AddToSelectionSetAction(SmksAction):
