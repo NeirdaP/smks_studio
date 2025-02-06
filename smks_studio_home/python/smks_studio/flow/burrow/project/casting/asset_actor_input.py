@@ -125,7 +125,6 @@ class AssetActorInput(BaseInput):
     asset = SmksConnection(flow.Object)
     cast_id = flow.Param()
     actor = flow.Param("", ActorProductChoice)  # type: ActorProductChoice
-    version = flow.Param("PROD_READY")
     overridable = flow.BoolParam(False)
 
     def get_priority(self):

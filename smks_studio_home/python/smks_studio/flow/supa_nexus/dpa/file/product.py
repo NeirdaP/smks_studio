@@ -30,7 +30,7 @@ from smks_studio.flow.common.jobs.local_job import (
 from smks_kabaret import flow as smks_flow
 
 from smks_studio.utils.flow_utils import ActionMirror
-
+from smks_studio.flow.common.file.versioning import MakeProdReadyValue
 
 class Bank(flow.Map):
     @classmethod
@@ -86,7 +86,7 @@ class GenerateProductAction(SmksAction):
     ICON = "build"
 
     _product = flow.Parent()
-
+    make_prod_ready = flow.BoolParam(False, MakeProdReadyValue)
     DEFAULT_MESSAGE = "Initialize:"
     OK, FORCE = "Initialize", "Override"
 
@@ -103,7 +103,11 @@ class GenerateProductAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._product.generate(force=True, do_publish=True, make_prod_ready=True)
+        self._product.generate(
+            force=True,
+            do_publish=True,
+            make_prod_ready=self.make_prod_ready.get()
+        )
 
     def _fill_ui(self, ui):
         if ui.get("label") is None:
@@ -232,16 +236,16 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     main_source = SmksConnection(flow.Object)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
     edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
-
+    generated_from_version = flow.Param("").ui(editable=False)
     generate_action = flow.Child(GenerateProductAction)
-
+    publish = SmksRelative(default_type=flow.Action)
     with flow.group("File"):
         explore = smks_flow.SmksRelative(default_type=flow.Action)
         inject_file = smks_flow.SmksRelative(default_type=flow.Action)
         copy_read_path = flow.Child(CopyReadPath)
 
     with flow.group("Versioning"):
-        validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)
+        make_prod_ready = smks_flow.SmksRelative(default_type=flow.Action)
         steal_work = smks_flow.SmksRelative(default_type=flow.Action)
         open_history = smks_flow.SmksRelative(default_type=flow.Action)
         trash_work = smks_flow.SmksRelative(default_type=flow.Action)
@@ -275,7 +279,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             except AttributeError:
                 edit_action = None
             return edit_action.oid() if edit_action else None
-        elif relation is BaseProduct.validate_last_version:
+        elif relation is BaseProduct.publish:
+            return self.file.publish.oid()
+        elif relation is BaseProduct.make_prod_ready:
             return self.file.make_last_version_prod_ready_action.oid()
         elif relation is BaseProduct.steal_work:
             return self.file.steal_work.oid()
@@ -321,8 +327,8 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         """
         return self.file.get_direct_read_path(revision_path, in_repo, version=version)
 
-    def do_publish(self, message, also_validate=False, trigger_on_validate=True):
-        self.file.do_publish(message, also_validate, trigger_on_prod_ready=trigger_on_validate)
+    def do_publish(self, message, make_prod_ready=False, trigger_on_prod_ready=True):
+        self.file.do_publish(message, make_prod_ready, trigger_on_prod_ready=trigger_on_prod_ready)
 
     def make_last_version_prod_ready(self):
         return self.file.make_last_version_prod_ready()
@@ -378,6 +384,14 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         except OSError:
             pass
         self.file.add_to_versioning()
+        source = self.main_source.get()
+        source_last_version = None
+        if source:
+            source_versions = source.file.get_versions()
+            if source_versions:
+                source_last_version = source_versions[0]
+        self.generated_from_version.set(source_last_version)
+
         with open(self.file.working_path(), "w"):
             pass
 
@@ -685,9 +699,10 @@ class Products(SmksMap, FolderMixin):
         return BaseProduct
 
     def columns(self):
-        return ["Name", "Type", "Summary", "Date"]
+        return ["Name", "Type", "Summary", "Date", "Generated from", "Last version", "Last prod ready"]
 
     def _fill_row_cells(self, row, item):
+        from smks_studio.flow.common.file import versioning
         import datetime
 
         try:
@@ -703,6 +718,22 @@ class Products(SmksMap, FolderMixin):
             )
         else:
             row["Date"] = "?"
+        row["Generated from"] = item.generated_from_version.get()
+        prod_ready_version_entry = item.file.get_history().get_prod_ready_version_history_entry()
+        prod_ready_version = None
+        if prod_ready_version_entry:
+            versions = prod_ready_version_entry.versions.get()
+            versions = [version for version in versions if version.startswith(versioning.VERSION_PREFIX)]
+            if versions:
+                prod_ready_version = versions[0]
+        row["Last prod ready"] = prod_ready_version
+        versions = item.file.get_versions()
+
+        last_version = None
+        if versions:
+            last_version = versions[0]
+
+        row["Last version"] = last_version
 
     def path_basename(self):
         return "OUTPUTS"

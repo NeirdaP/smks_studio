@@ -23,6 +23,7 @@ class BuildMayaWorkJob(MayaLocalJob):
     update = flow.BoolParam()
     do_publish = flow.BoolParam()
     make_prod_ready = flow.BoolParam()
+    generate_products = flow.BoolParam()
     publish_message = flow.Param()
 
     def get_environment_namespace(self):
@@ -55,7 +56,7 @@ class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
     _revision = flow.Parent(2)
 
     def get_work_scene(self):
-        return self._revision._file
+        return self._revision._work
 
 
 class MayaContextForRevision(MayaContext):
@@ -70,7 +71,7 @@ class MayaContextForRevision(MayaContext):
     use_this_version_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
 
     def get_edited_object(self):
-        return self._revision._file
+        return self._revision._work
 
     def compute_child_value(self, child_value):
         import time
@@ -591,7 +592,10 @@ class MayaWork(Work):
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')
             message = job.publish_message.get() or ("Update Work" if is_update else "Build Work")
-            self.file.do_publish(message, job.make_prod_ready.get())
+            self.file.do_publish(
+                publish_message=message,
+                make_prod_ready=False,
+                trigger_on_prod_ready=job.generate_products.get())
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

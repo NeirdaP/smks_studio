@@ -5,7 +5,7 @@ from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.work_files.houdini import HoudiniWork, HoudiniContext
 from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import MayaContext, AddToSelectionSetAction, RemoveFromSetAction
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, AddToSelectionSetAction, RemoveFromSetAction
 
 
 class GroomAssetTaskTracker(TaskTracker):
@@ -29,17 +29,19 @@ class HoudiniGroomAssetWork(HoudiniWork):
 
 class AddToGroomOutputAction(AddToSelectionSetAction):
     _context = flow.Parent()
+
     def get_selection_set_name(self):
         return self._context.get_task().get_asset().get_groom_output_set_name()
 
 
 class RemoveFromOutputAction(RemoveFromSetAction):
     _context = flow.Parent()
+
     def get_selection_set_name(self):
         return self._context.get_task().get_asset().get_groom_output_set_name()
 
 
-class MayaGroomAssetContext(MayaContext):
+class MayaGroomAssetContext(MayaWorkContext):
     add_to_groom_output = flow.Child(AddToGroomOutputAction)
     remove_from_groom_output = flow.Child(RemoveFromOutputAction)
 

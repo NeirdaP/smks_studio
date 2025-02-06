@@ -13,7 +13,6 @@ from smks_studio.flow.common.file.alembic import AlembicArchive
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.versioning import Versionable
-from smks_studio.flow.common.file import versioning
 from kabaret.app import resources
 from smks_studio.flow.burrow.products.maya import MakeMayaProductJob
 
@@ -360,8 +359,7 @@ class SetAlembicFolder(Folder):
 
             prod_ready_list = [i.file.can_publish() for i in alembics]
             if all(exists) and all(prod_ready_list):
-                text[0] = "<font color='#9CA'>Available.</font>"
-                text[0] += f"<br/><font color='#5F8'> {versioning.PROD_READY}.</font>"
+                text[0] = "<font color='#9CA'>Published.</font>"
 
             else:
                 text[0] = "<font color='#FD9'>Modified.</font>"

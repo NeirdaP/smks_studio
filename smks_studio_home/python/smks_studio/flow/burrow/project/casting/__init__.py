@@ -228,54 +228,6 @@ class CastingItem(SmksObject):
                 break
         return added
 
-    def sub_casting_modified(self, items, type):
-        if type == 'add':
-            casted = self.casted.get()
-            enabled = False
-            existing = dict((name, None) for name in self._casting.mapped_names())
-
-            to_cast = []
-            for sub_item in items:
-                asset_name, cast_id = casted.casting.split_namespace(sub_item.name())
-                sub_id = int(cast_id)
-                matching_items = [existing_item for existing_item in existing.keys() if asset_name in existing_item]
-
-                if not self.update_existing_items(asset_name, sub_id, enabled, existing, matching_items):
-                    asset = sub_item.casted.get()
-                    if not asset:
-                        continue
-                    cast_id = len(matching_items) + 1
-                    to_cast.append(dict(asset=asset, cast_id=cast_id, child_id=sub_id,
-                                        enabled=enabled and sub_item.enabled.get()))
-                    existing[self._casting.make_namespace(asset.name(), cast_id)] = 'TMP'
-
-            if to_cast:
-                if self._casting.enable_auto_casting_update():
-                    self._casting.add_assets(to_cast,
-                                             origin="%s Casting" % self.name(),
-                                             parent=self, enabled=enabled)
-                else:
-                    pending_update = self.pending_update.get() or dict()
-                    for sub_item in to_cast:
-                        pending_update[sub_item[0].name()] = [type, sub_item[0].name(), sub_item[1]]
-                    self.pending_update.set(pending_update)
-            self._casting.touch()
-        elif type == 'remove':
-            to_remove = []
-            for sub_item in items:
-                if self._casting.has_mapped_name(sub_item):
-                    to_remove.append(sub_item)
-
-            if to_remove:
-                if self._casting.enable_auto_casting_update():
-                    self._casting.remove_assets(to_remove)
-                else:
-                    pending_update = self.pending_update.get() or dict()
-                    for sub_item in to_remove:
-                        pending_update[sub_item] = [type, sub_item, 0]
-                    self.pending_update.set(pending_update)
-            self._casting.touch()
-
     def import_pending_update(self):
         pending_update = self.pending_update.get()
         self.pending_update.set(dict())

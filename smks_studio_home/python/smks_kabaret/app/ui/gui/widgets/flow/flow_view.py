@@ -380,7 +380,10 @@ class SmksDialogPage(SmksFlowPage):
                 )
                 if view:
                     view.ensure_visible()
-                    view.refresh()
+                    try:
+                        view.refresh()
+                    except AttributeError:
+                        pass  # MayaFlowContextView does have a refresh function, not sure if it's supposed to have one
         elif result.get("refresh", False):
             self.refresh()
         else:

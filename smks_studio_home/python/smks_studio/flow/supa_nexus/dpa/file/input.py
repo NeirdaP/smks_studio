@@ -13,6 +13,7 @@ from smks_studio.flow.common.file.file import File, Folder
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
+from smks_studio.flow.supa_nexus.dpa.file.work_file import InputsVersionsChoice
 from kabaret.app import resources
 
 class SetPriorityAction(SmksAction):
@@ -74,6 +75,7 @@ class BaseInput(SmksObject):
     enabled = flow.BoolParam(True)
     priority = flow.Param(0)
     namespace = flow.Param('')
+    version = flow.Param(InputsVersionsChoice.DEFAULT)
     set_priority = flow.Child(SetPriorityAction)
     remove_input = flow.Child(RemoveInputAction)
 
@@ -135,7 +137,6 @@ class DiskInput(BaseInput):
 
 class ProductRefInput(BaseInput):
     product = SmksConnection(flow.Object)
-    version = flow.Param("PROD_READY")
 
     def get_priority(self):
         if self.product.get():
@@ -881,7 +882,6 @@ class RenderInput(ProductRefInput):
     asset = SmksConnection(flow.Object)
     namespace = flow.Param()
     actor = flow.Param("", RenderActorChoice)  # type: RenderActorChoice
-    version = flow.Param("PROD_READY")
 
     def summary(self):
         if not self.asset.get():
@@ -913,7 +913,6 @@ class GpuRenderActorInput(BaseInput):
     asset = SmksConnection(flow.Object)
     namespace = flow.Param("")
     actor = flow.Param("", RenderActorChoice)
-    version = flow.Param("PROD_READY")
 
     def path(self):
         if not self.asset.get():
@@ -1068,7 +1067,6 @@ class SetRenderActorInput(BaseInput):
     product = SmksConnection(flow.Object)
     asset = SmksConnection(flow.Object)
     namespace = flow.Param("")
-    version = flow.Param("PROD_READY")
     actors = flow.Child(SetRenderActors)
 
     def path(self):

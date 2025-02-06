@@ -5,7 +5,7 @@ import logging
 
 from kabaret import flow
 from smks_kabaret.flow import SmksRelative, indexed_relation
-from ..file.versioning import PublishWorkAction
+from smks_studio.flow.common.file.versioning import PublishWorkAction
 
 
 class SupaSaveClientAction(PublishWorkAction):
@@ -13,7 +13,7 @@ class SupaSaveClientAction(PublishWorkAction):
     Supa Save Action, it reflects the task publish action to allow publishing in
     the dcc
 
-    .. seealso: :py:class:`smks_studio.flow.common.file.versioning.PublishAll`
+    .. seealso: :py:class:`smks_studio.flow.common.file.versioning.PublishFile`
     """
 
     ICON = 'rvs_publish'
@@ -28,7 +28,8 @@ class SupaSaveClientAction(PublishWorkAction):
     # reflect all publish parameters
     extra_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
     publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 3)
-    make_prod_ready = indexed_relation(SmksRelative(default_type=flow.values.Value), 4)
+    generate_products = indexed_relation(SmksRelative(default_type=flow.values.Value), 4)
+    make_products_prod_ready = indexed_relation(SmksRelative(default_type=flow.values.Value), 5)
     on_prod_ready_options = indexed_relation(SmksRelative(default_type=flow.Object), 6)
     status = indexed_relation(SmksRelative(default_type=flow.values.Value), 7)
 
@@ -67,8 +68,10 @@ class SupaSaveClientAction(PublishWorkAction):
             return original_action.publish_message.oid()
         if relation is SupaSaveClientAction.extra_message:
             return original_action.extra_message.oid()
-        if relation is SupaSaveClientAction.make_prod_ready:
-            return original_action.make_prod_ready.oid()
+        if relation is SupaSaveClientAction.generate_products:
+            return original_action.generate_products.oid()
+        if relation is SupaSaveClientAction.make_products_prod_ready:
+            return original_action.make_products_prod_ready.oid()
         if relation is SupaSaveClientAction.message:
             return original_action.message.oid()
 

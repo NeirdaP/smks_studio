@@ -22,12 +22,12 @@ from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.utils.file import file_modification_date
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task.status import PublishTrackedTask
-
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 _TestFile = None
 PROD_READY = "PROD_READY"
 HERO = "HERO"
 WORK = "WORK"
+VERSION_PREFIX = "V"
 
 
 def TestFile():
@@ -427,7 +427,7 @@ class VersioningSystem(smks_flow.SmksObject):
         """
         raise NotImplementedError()
 
-    def get_next_version(self, file, default_prefix='V'):
+    def get_next_version(self, file, default_prefix=VERSION_PREFIX):
         '''
         Returns the next version following the given ones.
         (incremetal_versions must be ordered like the return value of get_versions())
@@ -542,11 +542,8 @@ class VersioningSystem(smks_flow.SmksObject):
                 if self.can_publish(file)[0]:
                     text[0] = "<font color='#FE7'>Modified.</font>"
                 else:
-                    text[0] = "<font color='#9BA'> Available</font>"
-                    if not self.is_prod_ready(file):
-                        text[0] += "<br/><font color='#F85'> Last version not prod ready.</font>"
-                    else:
-                        text[0] += "<br/><font color='#5F8'> Prod ready.</font>"
+                    text[0] = "<font color='#5F8'> Published</font>"
+
         sum_up = '<table><tr>'
 
         if image:
@@ -602,13 +599,11 @@ class MakeProdReadyAction(smks_flow.SmksAction):
 
         vs_system = self.root().project().versioning_system()
 
-        vs_system.make_revision_prod_ready(self._history._file, self._entry._id)
+        vs_system.make_revision_prod_ready(self._history.get_file(), self._entry._id)
 
-        self._history._file.touch()  # update parent summary
+        self._history.get_file().touch()  # update parent summary
         self._history.touch()
-        result = self._history._file.trigger_on_prod_ready() or dict()
-        result["refresh"] = True
-        return result
+        return self.get_result(refresh=True)
 
 
 class UseThisVersionAsWorkAction(smks_flow.SmksAction):
@@ -744,7 +739,7 @@ class VersionHistoryEntry(flow.Object):
         vs_system = self.root().project().versioning_system()
         if isinstance(self._id, basestring) and len(os.path.split(self._id)[0]) > 0:  # is a path
             return self._id
-        return vs_system.get_path(self._history._file, revision=self._id)
+        return vs_system.get_path(self._history.get_file(), revision=self._id)
 
     def get_dirname(self):
         vs_system = self.root().project().versioning_system()
@@ -873,6 +868,9 @@ class FileHistory(flow.DynamicMap):
     def rows(self):
         self.refresh_cache()
         return super().rows()
+
+    def get_file(self):
+        return self._file
 
 
 class HistoryGroup(flow.Object):
@@ -1082,16 +1080,30 @@ class MakeProdReadyValue(flow.values.BoolValue):
     _publish_action = flow.Parent()  # type: PublishWorkAction
 
     def _fill_ui(self, ui):
-        can_make_prod_ready, why = self._publish_action.can_make_prod_ready_and_why()
+        try:
+            can_make_prod_ready, why = self._publish_action.can_make_prod_ready_and_why()
+        except (NotImplementedError, AttributeError):
+            can_make_prod_ready, why = True, ""
         ui["editable"] = ui.get("editable", True) and can_make_prod_ready
         if not can_make_prod_ready:
             ui["tooltip"] = "{}<br/>" \
                             "<font color=\"red\">{}</font>".format(ui.get("tooltip", ""), why)
 
     def get(self):
-        if not self._publish_action.can_make_prod_ready_and_why()[0]:
+        try:
+            can_make_prod_ready, why = self._publish_action.can_make_prod_ready_and_why()
+        except (NotImplementedError, AttributeError):
+            can_make_prod_ready, why = True, ""
+        if not can_make_prod_ready:
             return False
         return super(MakeProdReadyValue, self).get()
+
+
+class MakeProductsProdReady(flow.values.BoolValue):
+    _publish_action = flow.Parent()  # type: PublishWorkAction
+
+    def _fill_ui(self, ui):
+        ui["editable"] = ui.get("editable", True) and self._publish_action.generate_products.get()
 
 
 class ExtraMessageValue(flow.values.ComputedValue):
@@ -1110,125 +1122,6 @@ class ExtraMessageValue(flow.values.ComputedValue):
         ui["editor"] = "label"
         if not self.get():
             ui["hidden"] = True
-
-
-class PublishWorkAction(VersioningAction):
-    """
-    Release the lock and Make your work available for everyone
-    """
-    ICON = 'rvs_publish'
-    _file = flow.Parent()
-
-    publish_message = flow.Param('')
-
-    thumbnail = flow.Param("").ui(hidden=True)
-    extra_message = flow.Computed(computed_value_type=ExtraMessageValue).ui(
-        tooltip="Automatic extra comment from pipe", editor="label", format="markdown",
-        label="Extra Comment", icon="message"
-    )
-    make_prod_ready = flow.Param(True, MakeProdReadyValue).ui(
-        editor='bool', icon="validate",
-        tooltip="Add special flag which make the published version usable in the "
-                "following steps"
-    )
-
-    on_prod_ready_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
-
-    _PUBLISH_BUTTON = 'Publish'
-    _CANCEL_BUTTON = 'Cancel'
-
-    DEFAULT_MESSAGE = 'Make your work available:'
-    CANCEL, OK = _CANCEL_BUTTON, _PUBLISH_BUTTON
-
-    def _file_object(self):
-        return self._file
-
-    def get_child_relative_oid(self, relation):
-        """
-        :param kabaret.flow.object._Relation relation:
-        """
-        # find on_prod_ready_options from parents
-        if relation is PublishWorkAction.on_prod_ready_options:
-            relative = None
-            try:
-                relative = self._file.on_prod_ready_options
-            except AttributeError:
-                options_getter = find_attr_in_parents(self, "get_on_prod_ready_options", 2)
-                if options_getter:
-                    relative = options_getter()
-            return relative.oid() if relative else None
-        return None
-
-    def get_additional_publish_message(self):
-        """
-        some info which can add in a publishing message given the state of the work.
-        Can especially be used to give the last sanity check result.
-        """
-        parent = self._file
-        while parent:
-            try:
-                message = parent.get_additional_publish_message()
-            except NotImplementedError:
-                message = ""
-            if message:
-                return message
-            parent = parent._mng.parent
-        return ""
-
-    def can_make_prod_ready_and_why(self):
-        """
-        :return: a tuple (bool, str) which tell if we can make work prod ready. First value
-        is True if it is possible otherwise False. The second one tell why.
-        For example if a sanity check returns some errors, it can return (False, "The sanity check
-        failed !")
-        """
-        parent = self._file
-        while parent:
-            try:
-                can_make_prod_ready = parent.can_make_prod_ready_and_why()
-            except (NotImplementedError, AttributeError):
-                can_make_prod_ready = None
-            if can_make_prod_ready is not None:
-                return can_make_prod_ready
-            parent = parent._mng.parent
-        return True, ""
-
-    def get_buttons(self):
-        file = self._file_object()
-
-        ok, why = file.can_publish()
-        if not ok:
-            self.set_error_message('Sorry, you cannot publish this.\n%s' % why)
-            return [self._CANCEL_BUTTON]
-        else:
-            self.set_error_message("")
-
-        return super(PublishWorkAction, self).get_buttons()
-
-    def run(self, button):
-        import string
-
-        if button is self.CANCEL:
-            return
-
-        publish_message = str(self.publish_message.get())
-        make_prod_ready = self.make_prod_ready.get()
-
-        if not publish_message:
-            self.set_error_message('Please Enter a Publish Message!')
-            return self.get_result(close=False)
-
-        printable = set(string.printable)
-        for x in publish_message:
-            if x not in printable:
-                self.message.set("<font color='#F05656'>You cannot use %r in your message !</font>" % x)
-                self.publish_message.set('')
-                return self.get_result(close=False)
-
-        result = self._file.do_publish(publish_message, make_prod_ready)
-        self._file.touch()
-        self._file._mng.parent.touch()
-        return result
 
 
 class MakeLastVersionProdReadyAction(VersioningAction):
@@ -1259,7 +1152,6 @@ class MakeLastVersionProdReadyAction(VersioningAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        vs_system = self.get_versioning_system()
 
         if button == self.PUBLISH:
             return self._file.do_publish("Publish and make Prod Ready", True)
@@ -1341,7 +1233,7 @@ class PublishFilesAction(flow.Action):
         return self.get_result()
 
 
-class PublishAll(smks_flow.SmksAction):
+class PublishFileAction(smks_flow.SmksAction):
     ICON = 'rvs_publish'
 
     _parent = flow.Parent()
@@ -1358,14 +1250,8 @@ class PublishAll(smks_flow.SmksAction):
         tooltip="Automatic extra comment from pipe", editor="label", format="markdown",
         label="Extra Comment", icon="message"
     )
+    make_prod_ready = flow.BoolParam(False).ui(icon="validate")
 
-    status = flow.Param("", PublishTrackedTask)
-    make_prod_ready = flow.BoolParam(False, MakeProdReadyValue).ui(
-        label="Make Prod Ready after publish",
-        editor='bool', icon="validate",
-        tooltip="Add special flag which make the published version usable in the "
-                "following steps"
-    )
     on_prod_ready_options = smks_flow.SmksRelative("")
 
     thumbnail = flow.SessionParam("").ui(hidden=True)
@@ -1374,21 +1260,20 @@ class PublishAll(smks_flow.SmksAction):
     """can be filled programmatically to add some additional message in versioning
      and prod tracker"""
 
-    _PUBLISH_BUTTON = 'Publish'
-    _CANCEL_BUTTON = 'Cancel'
+    _PUBLISH_BUTTON = "Publish"
+    _CANCEL_BUTTON = "Cancel"
 
     CANCEL, OK = _CANCEL_BUTTON, _PUBLISH_BUTTON
 
     def __init__(self, parent, name):
-        super(PublishAll, self).__init__(parent, name)
-        self._files_to_publish = []
+        super(PublishFileAction, self).__init__(parent, name)
 
     def get_child_relative_oid(self, relation):
         # find on_prod_ready_options from parents
-        if relation is PublishAll.on_prod_ready_options:
+        if relation is PublishFileAction.on_prod_ready_options:
             relative = None
             try:
-                relative = self._parent.on_prod_ready_options
+                relative = self.get_file_object().on_prod_ready_options
             except AttributeError:
                 options_getter = find_attr_in_parents(self, "get_on_prod_ready_options", 2)
                 if options_getter:
@@ -1397,38 +1282,18 @@ class PublishAll(smks_flow.SmksAction):
         return None
 
     def action_brief(self):
-        if self._files_to_publish:
-            return "Publish %s and make it/them available" % \
-                   ', '.join((os.path.basename(file.path()) for file in self._files_to_publish))
-        return "Not available !"
-
-    def update_targets(self):
-        from smks_studio.flow.common.file.file import Versionable
-
-        if not self._files_to_publish:
-            for child in self._parent._relations:
-                if isinstance(child, flow.Child):
-                    if issubclass(child.related_type, Versionable):
-                        self._files_to_publish.append(getattr(self._parent, child.name))
+        return f"Publish {os.path.basename(self.get_file_object().path())} and make it/them available"
 
     def get_additional_publish_message(self):
         """
         some info which can add in a publishing message given the state of the work.
         Can especially be used to give the last sanity check result.
         """
-        messages = []
-        for file in self._files_to_publish:
-            parent = file
-            while parent:
-                try:
-                    message = parent.get_additional_publish_message()
-                except (NotImplementedError, AttributeError):
-                    message = ""
-                if message:
-                    messages.append(message)
-                    break
-                parent = parent._mng.parent
-        return "\n\n".join(messages)
+        try:
+            message = self.get_file_object().get_additional_publish_message()
+        except (NotImplementedError, AttributeError):
+            message = ""
+        return message
 
     def can_make_prod_ready_and_why(self):
         """
@@ -1437,28 +1302,20 @@ class PublishAll(smks_flow.SmksAction):
         For example if a sanity check returns some errors, it can return (False, "The sanity check
         failed !")
         """
-        can_make_prod_ready_list = []
-        for file in self._files_to_publish:
-            parent = file
-            while parent:
-                try:
-                    can_make_prod_ready = parent.can_make_prod_ready_and_why()
-                except (NotImplementedError, AttributeError):
-                    can_make_prod_ready = None
-                if can_make_prod_ready is not None:
-                    can_make_prod_ready_list.append(can_make_prod_ready)
-                    break
-                parent = parent._mng.parent
-        return all(cv[0] for cv in can_make_prod_ready_list), "\n".join(cv[1] for cv in can_make_prod_ready_list if cv[1])
+        try:
+            can_make_prod_ready_and_why = self.get_file_object().can_make_prod_ready_and_why()
+        except (NotImplementedError, AttributeError) as e:
+            can_make_prod_ready_and_why = False, str(e)
+
+        return can_make_prod_ready_and_why
 
     def allow_context(self, context):
         self.thumbnail.set("")
         self.additional_message.set("")
 
-        if not super(PublishAll, self).allow_context(context):
+        if not super(PublishFileAction, self).allow_context(context):
             return False
-        self.update_targets()
-        return len(self._files_to_publish) > 0
+        return True
 
     def needs_dialog(self):
         return True
@@ -1467,17 +1324,15 @@ class PublishAll(smks_flow.SmksAction):
         vs_system = self.root().project().versioning_system()
         messages = []
         can_publish = False
+        file = self.get_file_object()
+        if not vs_system.is_versioned(file):
+            can_publish = True
 
-        self.update_targets()
-        for file in self._files_to_publish:
-            if not vs_system.is_versioned(file):
-                can_publish = True
-                continue
-            ok, message = file.can_publish()
-            if not ok:
-                messages.append("%s: %s" % (file.path_basename(), message))
-            else:
-                can_publish = True
+        ok, message = file.can_publish()
+        if not ok:
+            messages.append("%s: %s" % (file.path_basename(), message))
+        else:
+            can_publish = True
 
         if not can_publish:
             self.set_error_message('Sorry, you cannot publish this.<br/>%s' % '<br/>'.join(messages))
@@ -1488,7 +1343,64 @@ class PublishAll(smks_flow.SmksAction):
         return [PublishWorkAction.CANCEL, PublishWorkAction.OK]
 
     def get_task(self):
-        return self._parent.get_task()
+        return self.get_file_object().get_task()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        result = self.get_result(refresh=True)
+
+        message = self.publish_message.get()
+        additional_message = self.additional_message.get()
+        if additional_message:
+            message = "{}\n\n{}".format(message, additional_message)
+        file = self.get_file_object()
+        try:
+            task_info = file.get_additional_publish_message()
+        except AttributeError as e:
+            print(e)
+        else:
+            if task_info:
+                message = "{}\n\n---\n\n{}".format(message, task_info.replace("\n", "\n> "))
+
+        if file.can_publish()[0]:
+
+            try:
+                sub_result = file.do_publish(
+                    publish_message=message,
+                    make_prod_ready=self.make_prod_ready.get(),
+                    trigger_on_prod_ready=False,
+                    allow_hooks=True)
+            except TypeError as e:
+                # handle case where allow_hooks is not a valid arguments
+                if "argument" not in str(e):
+                    raise
+                sub_result = file.do_publish(
+                    publish_message=message,
+                    make_prod_ready=self.make_prod_ready.get(),
+                    trigger_on_prod_ready=False
+                )
+            if sub_result:
+                for key, value in sub_result.items():
+                    if value is not None:
+                        result[key] = value
+        file.touch()
+
+        return result
+
+    def get_file_object(self):
+        return self._parent
+
+
+class PublishWorkAction(PublishFileAction):
+    make_prod_ready = flow.BoolParam(False, MakeProdReadyValue).ui(hidden=True)
+    generate_products = flow.BoolParam(False).watched()
+    make_products_prod_ready = flow.BoolParam(False, MakeProductsProdReady).ui(
+        editor='bool', icon="validate",
+        tooltip="Makes generated products prod ready automatically (generate products needs to be checked)"
+    )
+    status = flow.Param("", PublishTrackedTask)
 
     def apply_status(self, comment="", attachments=None):
         task = self._parent.get_task()
@@ -1498,45 +1410,56 @@ class PublishAll(smks_flow.SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        self.update_targets()
+
+        generate_products = self.generate_products.get()
 
         result = self.get_result(refresh=True)
 
-        make_prod_ready = self.make_prod_ready.get()
         message = self.publish_message.get()
         additional_message = self.additional_message.get()
         if additional_message:
             message = "{}\n\n{}".format(message, additional_message)
 
+        file = self.get_file_object()
         try:
-            task_info = self._parent.get_additional_publish_message()
+            task_info = file.get_additional_publish_message()
         except AttributeError as e:
             print(e)
         else:
             if task_info:
                 message = "{}\n\n---\n\n{}".format(message, task_info.replace("\n", "\n> "))
 
-        for file in self._files_to_publish:
-            if not file.can_publish()[0]:
-                continue
+        if file.can_publish()[0]:
+
             try:
-                sub_result = file.do_publish(message, make_prod_ready, allow_hooks=True)
+                sub_result = file.do_publish(
+                    publish_message=message,
+                    make_prod_ready=False,
+                    trigger_on_prod_ready=generate_products,
+                    allow_hooks=True)
             except TypeError as e:
                 # handle case where allow_hooks is not a valid arguments
                 if "argument" not in str(e):
                     raise
-                sub_result = file.do_publish(message, make_prod_ready)
+                sub_result = file.do_publish(
+                    publish_message=message,
+                    make_prod_ready=False,
+                    trigger_on_prod_ready=generate_products
+                )
             if sub_result:
                 for key, value in sub_result.items():
                     if value is not None:
                         result[key] = value
-            file.touch()
+        file.touch()
 
         attachments = [self.thumbnail.get()]
         self.apply_status(
             message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
         )
         return result
+
+    def get_file_object(self):
+        return self._parent.file
 
 
 class VersionChoice(flow.values.ChoiceValue):
@@ -1645,7 +1568,7 @@ class Versionable(smks_flow.SmksObject):
     VersioningSystem to make backup, to lock the file and get information about
     it such as versions history.
     """
-
+    _task = flow.Parent(3)
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 
     with flow.group('versioning'):
@@ -1654,7 +1577,7 @@ class Versionable(smks_flow.SmksObject):
         trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
         open_history = flow.Child(OpenHistoryAction)
 
-        publish = flow.Child(PublishWorkAction)
+        publish = flow.Child(PublishFileAction)
         make_last_version_prod_ready_action = flow.Child(MakeLastVersionProdReadyAction)
 
     with flow.group('Meta-Data'):
@@ -1708,11 +1631,8 @@ class Versionable(smks_flow.SmksObject):
                         if self.can_publish()[0]:
                             sum_up = "<font color='#FD9'>Modified.</font>"
                         else:
-                            sum_up = "<font color='#9CA'>Available.</font>"
-                            if not vs_system.is_prod_ready(self):
-                                sum_up += "<br/>\n<font color='#F85'>Last version not prod ready.</font>"
-                            else:
-                                sum_up += "<br/>\n<font color='#5F8'> Prod ready.</font>"
+                            sum_up = "<font color='#9CA'>Published.</font>"
+
             self.sum_up.set("<h4>%s</h4>" % sum_up)
         else:
             super(Versionable, self).compute_child_value(child_value)
@@ -1738,7 +1658,7 @@ class Versionable(smks_flow.SmksObject):
             return []
         return vs_system.get_versions(self)
 
-    def compute_new_version(self, default_prefix='V'):
+    def compute_new_version(self, default_prefix=VERSION_PREFIX):
         import re
         versions = self.get_versions()
 
@@ -1794,7 +1714,7 @@ class Versionable(smks_flow.SmksObject):
         else:
             vs_system.publish(self, publish_message, make_prod_ready)
 
-        if make_prod_ready and trigger_on_prod_ready:
+        if trigger_on_prod_ready:
             return self.trigger_on_prod_ready()
         return dict()
 
@@ -1944,7 +1864,6 @@ class Versionable(smks_flow.SmksObject):
             if not is_versioned:
                 image = resources.get('icons.flow', 'dead_file')
                 text[0] = "<font color='#C42'> Not reversioned%s</font>" % exception
-
             else:
                 locker, is_you = vs_system.get_locker(self)
                 if locker:
@@ -1961,11 +1880,7 @@ class Versionable(smks_flow.SmksObject):
                     elif self.can_publish()[0]:
                         text[0] = "<font color='#FE7'>Modified.</font>"
                     else:
-                        text[0] = "<font color='#9BA'> Available</font>"
-                        if not vs_system.is_prod_ready(self):
-                            text[0] += "<br/><font color='#F85'> Last version not prod ready.</font>"
-                        else:
-                            text[0] += "<br/><font color='#5F8'> Prod ready.</font>"
+                        text[0] = "<font color='#5F8'> Published</font>"
         sum_up = '<table><tr>'
 
         if image:
@@ -1976,3 +1891,6 @@ class Versionable(smks_flow.SmksObject):
 
         sum_up += "</table>"
         return sum_up
+
+    def get_task(self):
+        return self._task

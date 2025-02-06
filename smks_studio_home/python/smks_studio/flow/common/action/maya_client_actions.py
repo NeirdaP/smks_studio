@@ -4,10 +4,8 @@ import logging
 import os
 import time
 
-import kabaret.flow as flow
 from kabaret import flow
 
-import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from kabaret.app import resources
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.flow import SmksRelative
@@ -15,13 +13,13 @@ from .images import PDPlayer
 from .in_dcc_actions import SupaSaveClientAction
 from .video import QuickTime
 from smks_studio.resources import json  # do dot remove this import
-
 from smks_studio.utils.color import (
     GREEN_BUTTON_COLOR, GRAY_BUTTON_COLOR, ORANGE_BUTTON_COLOR, RED_BUTTON_COLOR,
     LIGHT_ORANGE_BUTTON_COLOR
 )
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckSetList
 # lib imports
+
 
 def _do_add_selection_to_set(name):
     import sys
@@ -34,457 +32,11 @@ def _do_remove_selection_from_set(name):
     maya_assets_module.remove_selection_from_set(name)
 
 
-class MayaToolActionScript(flow.Action):
-    """
-    WARNING: OBSOLETE CLASS
-    """
-
-    def __init__(self, parent, name):
-        import logging
-
-        super(MayaToolActionScript, self).__init__(parent, name)
-        logging.getLogger('kabaret.smks_studio.maya').debug(
-            "WARNING: MayaToolActionScript should not be used anymore")
-
-
-class ExportSelectionAction(flow.Action):
-    _library = flow.Parent()
-    _context = flow.Parent(2)  # type: MayaContext
-
-    def __init__(self, parent, name):
-        super(ExportSelectionAction, self).__init__(parent, name)
-
-    def category(self):
-        raise NotImplementedError()
-
-    def allow_context(self, context):
-        try:
-            import maya.cmds as cmds
-        except ImportError:
-            return False
-        return True
-
-    @classmethod
-    def export_dependencies(cls, destination_folder, files_dependencies):
-        import os
-        import shutil
-        import maya.cmds as cmds
-
-        transfers = []
-        if files_dependencies:
-            try:
-                os.makedirs(destination_folder)
-            except OSError:
-                pass
-            for file_dep in files_dependencies:
-                texture = cmds.getAttr(file_dep + '.fileTextureName')
-                if not os.path.exists(texture):
-                    continue
-
-                new_path = os.path.join(destination_folder, os.path.basename(texture))
-                shutil.copyfile(texture, new_path)
-                transfers.append((file_dep, new_path))
-
-            cmds.undoInfo(openChunk=True)
-            try:
-                for file_dep, new_path in transfers:
-                    cmds.setAttr(file_dep + '.fileTextureName', new_path, type='string')
-            finally:
-                cmds.undoInfo(closeChunk=True)
-        return transfers
-
-    @classmethod
-    def to_export(cls):
-        import maya.cmds as cmds
-        return cmds.ls(selection=True)
-
-    @classmethod
-    def validate_import(cls, data):
-        exported = cls.to_export()
-        if not exported:
-            return False, 'Please select something'
-        return True, ''
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from smks_studio.flow.supalib.browser.file_dialog import ImportDialog
-
-        main_window = self._context.get_main_window()
-        dialog = ImportDialog(self._library, main_window, self.validate_import)
-        dialog.accepted.connect(lambda _dialog=dialog: self.handle_export(_dialog))
-        self.configure_dialog(dialog)
-
-    def configure_dialog(self, dialog):
-        import maya.cmds as cmds
-
-        dialog.file_edit.setEnabled(False)
-        dialog.file_browse_btn.setEnabled(False)
-        dialog.file_edit.setText(cmds.file(q=True, sn=True) or "Untitled.ma")
-        dialog.fill_data()
-        dialog.file_form.category_box.setItemText(dialog.file_form.category_box.currentIndex(),
-                                                  "Shaders")
-        dialog.show()
-        info = cmds.fileInfo(query=True)
-        editor = None
-        for i, item in enumerate(info):
-            if item == 'version':
-                editor = 'Maya ' + info[i + 1]
-                break
-        if editor:
-            index = dialog.file_form.editor_box.findData(editor)
-            if index < 0:
-                dialog.file_form.editor_box.insertItem(0, editor, editor)
-                index = 0
-            dialog.file_form.editor_box.setCurrentIndex(index)
-
-        index = dialog.file_form.category_box.findData(self.category())
-        dialog.file_form.category_box.setCurrentIndex(index)
-
-    def export_selected(self, destination_file, namespace, **kwargs):
-        import maya.cmds as cmds
-        return cmds.file(destination_file, force=True, exportSelected=True,
-                         relativeNamespace=namespace, shader=True, constraints=False,
-                         constructionHistory=False, type="mayaAscii")
-
-    def export(self, destination_folder, destination_name, maya_objects, **kwargs):
-        import os
-
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        maya_objects = maya_objects + (cmds.listRelatives(maya_objects) or [])
-        objects, relativeNamespace = maya_utils.ls(maya_objects, showNamespace=True)
-        relativeNamespace = ':' + relativeNamespace
-
-        if not objects:
-            raise RuntimeError("Cannot export %r", maya_objects)
-
-        shaders = maya_utils.get_shaders_from_objects(maya_objects)
-
-        dependencies = maya_utils.dependencies_of(shaders)
-        to_export = objects + shaders + dependencies
-
-        files_dependencies = [dependency for dependency in dependencies if
-                              'file' in cmds.nodeType(dependency).lower()]
-
-        if files_dependencies:
-            dep_folder = os.path.join(destination_folder, destination_name + '.dependencies')
-            self.export_dependencies(dep_folder, files_dependencies)
-
-        if not destination_name.endswith('.ma'):
-            destination_name = destination_name + '.ma'
-        destination_file = os.path.join(destination_folder, destination_name)
-
-        cmds.select(to_export)
-        result = self.export_selected(destination_file, relativeNamespace)
-
-        if files_dependencies:
-            cmds.undo()
-        return result, to_export
-
-    def handle_export(self, dialog):
-        import maya.cmds as cmds
-        import tempfile
-        import os
-
-        current_selection = self.to_export()
-
-        data = dialog.get_data()
-        path = data.pop('path')
-        category = data.pop('category')
-        thumbnail = data.pop('thumbnail')
-        data['tags'] += ' ' + self.root().project().name()
-
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
-        category, file = self._library.add_file(tmp_file, category, data)
-        self._library.get_file(category, file).original_path.set(path)
-        os.remove(tmp_file)
-
-        destination_dir, destination_name = os.path.split(file)
-        self.export(destination_dir, destination_name, current_selection)
-        cmds.select(current_selection)
-
-        data['_original_path'] = cmds.file(q=True, sn=True)
-        if thumbnail:
-            self._library.update_file_thumbnail(category, file, thumbnail)
-        self._library.get_library().touch()
-
-    def set_thumbnail_from_playblast(self, dialog):
-        import tempfile
-        import shutil
-        import os
-        import maya.cmds as cmds
-
-        from ..dcc_scripts.playblast import playblast_manager
-
-        frame = cmds.currentTime(q=True)
-        tmp_thumb_folder = tempfile.mkdtemp()
-        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(
-            None, None,
-            None, None, '',
-            tmp_thumb_folder,
-            cmds.file(
-                sn=True,
-                q=True))
-
-        to_export = self.to_export()
-        hidden = cmds.ls(visible=True, geometry=True)
-        cmds.hide(hidden)
-        cmds.showHidden(to_export)
-        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame,
-                              end=frame,
-                              width=512, height=512,
-                              scale=1, bg_color=None,
-                              display_types='', display_options=[], hud_options=None)
-        cmds.showHidden(hidden)
-        cmds.select(to_export)
-        dialog.file_form.set_thumbnail(
-            os.path.join(blast.seq_path(), os.listdir(blast.seq_path())[0]))
-        cmds.currentTime(frame)
-        shutil.rmtree(tmp_thumb_folder)
-
-
-class ExportSelectionAsModelAction(ExportSelectionAction):
-    ICON = 'import_model_into_lib'
-
-    @classmethod
-    def to_export(cls):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya.utils import get_selection
-        selection = get_selection()
-
-        return cmds.ls(selection, shapes=True, geometry=True, materials=True, transforms=True)
-
-    @classmethod
-    def validate_import(cls, data):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya.utils import get_selection
-        selection = get_selection()
-
-        if not selection:
-            return False, 'Please select something'
-
-        selected = cmds.ls(selection, shapes=True, geometry=True, materials=True, transforms=True)
-        if not selected:
-            return False, 'Please select a geom'
-        return True, ''
-
-    def category(self):
-        return ModelsList.CATEGORY
-
-    def configure_dialog(self, dialog):
-        from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
-
-        super(ExportSelectionAsModelAction, self).configure_dialog(dialog)
-        thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(
-            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
-        dialog.file_form.thumbnail_label.addAction(thumbnail_action)
-
-
-class ExportSelectionAsSceneAction(ExportSelectionAction):
-    ICON = 'import_actor_into_lib'
-
-    @classmethod
-    def to_export(cls):
-        import maya.cmds as cmds
-        return cmds.ls(selection=True)
-
-    def export_selected(self, destination_file, namespace):
-        import maya.cmds as cmds
-        return cmds.file(destination_file, force=True, exportSelected=True,
-                         relativeNamespace=namespace, shader=True, constraints=True,
-                         constructionHistory=True, type="mayaAscii")
-
-    def category(self):
-        return ActorsList.CATEGORY
-
-    def configure_dialog(self, dialog):
-        from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
-
-        super(ExportSelectionAsSceneAction, self).configure_dialog(dialog)
-        thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(
-            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
-        dialog.file_form.thumbnail_label.addAction(thumbnail_action)
-
-
-class ExportSelectionAsLightAction(ExportSelectionAction):
-    ICON = 'import_light_into_lib'
-
-    @classmethod
-    def to_export(cls):
-        import maya.cmds as cmds
-        return cmds.ls(selection=True, lights=True, transforms=True)
-
-    @classmethod
-    def validate_import(cls, data):
-        import maya.cmds as cmds
-
-        selected = cmds.ls(selection=True)
-        if not selected:
-            return False, 'Please select something'
-
-        selected = selected + (cmds.listRelatives(selected, children=True) or [])
-        selected = cmds.ls(selected, lights=True)
-        if not selected:
-            return False, 'Please select a light'
-        return True, ''
-
-    def category(self):
-        return LightsList.CATEGORY
-
-    def configure_dialog(self, dialog):
-        from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
-
-        super(ExportSelectionAsLightAction, self).configure_dialog(dialog)
-        thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(
-            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
-        dialog.file_form.thumbnail_label.addAction(thumbnail_action)
-
-
-class ImportIntoSceneAction(flow.Action):
-    ICON = 'import_in_maya'
-
-    _file = flow.Parent()
-
-    def allow_context(self, context):
-        try:
-            import maya.cmds as cmds
-        except ImportError:
-            return False
-        else:
-            return True
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        self._file.import_in_maya()
-
-
-class SelectInMayaAction(flow.Action):
-    ICON = 'maya_select'
-
-    _file = flow.Parent()
-
-    CANCEL = 'Cancel'
-
-    def allow_context(self, context):
-        try:
-            import maya.cmds as cmds
-        except ImportError:
-            return False
-        return True
-
-    def needs_dialog(self):
-        return not self._file.exists_in_current_scene()
-
-    def get_buttons(self):
-        self.message.set("This resource was not imported or has been moved")
-        return [self.CANCEL]
-
-    def run(self, button):
-        import maya.cmds as cmds
-
-        if button == self.CANCEL:
-            return
-
-        objects = self._file.matching_maya_objects()
-        cmds.select(objects)
-
-
-class AssignInMayaAction(flow.Action):
-    ICON = 'assign_material'
-
-    _file = flow.Parent()
-
-    CANCEL = 'Cancel'
-
-    def allow_context(self, context):
-        try:
-            import maya.cmds as cmds
-        except ImportError:
-            return False
-        return isinstance(self._file._files, ShadersList)
-
-    def needs_dialog(self):
-        import maya.cmds as cmds
-        return not cmds.ls(sl=True)
-
-    def get_buttons(self):
-        self.message.set("Please select the target to which you want to assign material")
-        return [self.CANCEL]
-
-    def run(self, button):
-        import maya.cmds as cmds
-
-        if button == self.CANCEL:
-            return
-        objects = cmds.ls(sl=True, l=True)
-        if not self._file.exists_in_current_scene():
-            self._file.import_in_maya()
-        shaders = cmds.ls(self._file.matching_maya_objects())
-        for shader in shaders:
-            shader = cmds.ls(shader, materials=True)
-            if not shader:
-                continue
-            shader = shader[0]
-            cmds.select(shader)
-            for object in objects:
-                object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
-                                             noSurfaceShader=True)
-                try:
-                    shapes = cmds.listRelatives(object, shapes=True, fullPath=True)
-                    if shapes:
-                        for shape in shapes:
-                            cmds.sets(shape, e=True, forceElement=object_shd_group)
-                    cmds.sets(object, e=True, forceElement=object_shd_group)
-                except ValueError as e:
-                    print("Error when assign matertials: %r" % str(e))
-                cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % object_shd_group)
-                try:
-                    cmds.connectAttr('%s.displacement' % shader,
-                                     '%s.displacementShader' % object_shd_group)
-                except RuntimeError:
-                    pass
-            break
-
-
-class InitMayaSettings(flow.Action):
-    ICON = 'settings'
-
-    _task = flow.Parent(4)
-    _maya_edit = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya.utils import apply_maya_settings
-
-        def messager(message):
-            print(message)
-
-        apply_maya_settings(self._task.get_maya_settings(), messager)
-
-
 class MayaSupaSaveClientAction(SupaSaveClientAction):
     _task = flow.Parent(4)
     make_thumbnail = flow.BoolParam(False).ui(
         tooltip="Take an auto snapshot from viewport", icon="thumbnail"
     )
-
-    def _save_before_publish(self):
-        # NOTE: It is made by the MayaCheckAndPublish now
-        # import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
-        # modifications = maya_utils.cmds.dgmodified() or []
-        # if modifications and len(modifications) > 1:
-        #     maya_utils.save_scene()
-        return
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -522,20 +74,6 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
                 print(e)
 
         return super(MayaSupaSaveClientAction, self).run(button)
-
-
-class SetStatusToWipAction(SmksAction):
-    ICON = "safety_helmet"
-    _context = flow.Parent()
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-        self._context.status.set(
-            self.root().project().admin.task_statuses.work_in_progress.get().upper())
 
 
 class SanityChecksAction(SmksAction):
@@ -857,13 +395,9 @@ class MayaCheckAndPublish(SmksAction):
     def _save_before_publish(self):
         from qtpy import QtCore
 
-        import maya.utils
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
-        from smks_studio.utils.file import file_modification_date
         time.sleep(0.25)
 
-        # modifications = maya_utils.cmds.dgmodified() or []
-        # if modifications and len(modifications) > 1:
         maya_utils.save_scene()
 
         time.sleep(0.25)
@@ -874,13 +408,6 @@ class MayaCheckAndPublish(SmksAction):
         if len(buttons) <= 1:  # error
             QtCore.QTimer.singleShot(500, self._run_publish)
             return
-
-        current_sanity_result = self._context.get_work().get_sanity_result()
-        current_scene_date = file_modification_date(maya_utils.current_scene_path())
-        # if int(current_sanity_result.get("timestamp", 0)) + 5 >= current_scene_date\
-        #         and not current_sanity_result.get(logging.CRITICAL):
-        #     maya.utils.executeDeferred(self._run_publish)
-        #     return
 
         QtCore.QTimer.singleShot(500, self.check_and_publish)
 
@@ -949,8 +476,7 @@ class MayaCheckAndPublish(SmksAction):
 
     def run_sanity_check(self):
         from kabaret.app import resources
-        from qtpy import QtWidgets, QtGui, QtCore
-        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
+        from qtpy import QtCore
         from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
 
         self.sanity_ui = MainWindow(self.sanity_check_model, True)
@@ -996,26 +522,6 @@ class MayaCheckAndPublish(SmksAction):
         self.sanity_ui.show()
         self._update_validate_button()
 
-        # self.sanity_ui.setStyleSheet(
-        #     """
-        #     QPushButton {{
-        #         background-color: palette(button);
-        #         border-radius: 5px;
-        #         padding: 5px;
-        #         border: 1px solid {border_color};
-        #     }}
-        #     QPushButton:hover {{
-        #         background-color: {hover_color};
-        #     }}
-        #     QPushButton:pressed {{
-        #         background-color: {pressed_color};
-        #     }}
-        #     """.format(
-        #         border_color=UIColors.dark_gray,
-        #         hover_color=UIColors.light_gray,
-        #         pressed_color=UIColors.mid_gray
-        #     )
-        # )
         QtCore.QTimer.singleShot(500, self.sanity_ui.check)
 
     def _run_publish(self):
@@ -1051,7 +557,6 @@ class MayaCheckAndPublish(SmksAction):
         self.run_sanity_check()
 
     def run(self, button):
-        import maya.utils
         from qtpy import QtWidgets, QtCore
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
 
@@ -1076,14 +581,17 @@ class MayaContext(SmksObject):
     status = SmksRelative().ui(hidden=True)
 
     with flow.group("Publish"):
-        sanity_checks = flow.Child(SanityChecksAction)
-        check_supa_save = flow.Child(MayaCheckAndPublish).ui(label="Supa Save")
-        supa_save = flow.Child(MayaSupaSaveClientAction).ui(hidden=True)  # type: SmksAction
+        supa_save = SmksRelative(default_type=flow.Action)  # type: SmksAction
+        make_last_version_prod_ready_action = SmksRelative(default_type=flow.Action).ui(label="Make Prod Ready")
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
             task = self.get_task()
             return task.status.oid() if task else None
+        elif relation is MayaContext.supa_save:
+            return self._work.file.publish.oid()
+        elif relation is MayaContext.make_last_version_prod_ready_action:
+            return self._work.file.make_last_version_prod_ready_action.oid()
 
     def get_main_window(self):
         try:
@@ -1098,9 +606,6 @@ class MayaContext(SmksObject):
             return self._parent.scene
         except AttributeError:
             return self._parent
-
-    def get_library(self):
-        return self.library
 
     def sanity_check(self):
         """
@@ -1136,7 +641,7 @@ class MayaContext(SmksObject):
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        work = self.get_work()
+        work = self.get_parent()
 
         current_scene = maya_utils.current_scene_name()
         if not current_scene or current_scene.endswith("untitled.ma"):
@@ -1168,18 +673,35 @@ class MayaContext(SmksObject):
         :rtype: smks_studio.flow.common.task.Task|None
         """
         try:
-            return self._work.get_task()
+            return self._parent.get_task()
         except AttributeError:
             return None
 
-    def get_work(self):
-        return self._work
+    def get_parent(self):
+        return self._parent
 
 
 class MayaWorkContext(MayaContext):
 
+    with flow.group("Publish"):
+        sanity_checks = flow.Child(SanityChecksAction)
+        check_supa_save = flow.Child(MayaCheckAndPublish).ui(label="Supa Save")
+        supa_save = flow.Child(MayaSupaSaveClientAction).ui(hidden=True)  # type: SmksAction
+
     with flow.group("Inputs"):
         update_inputs = flow.Child(UpdateInputsAction)
+
+    def get_work(self):
+        return self._parent
+
+
+class MakeProdReadyInDCC(SmksAction):
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._work.file.prout()
 
 
 class AddToSelectionSetAction(SmksAction):

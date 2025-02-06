@@ -42,9 +42,6 @@ class Launchers(SmksObject):
     nuke = flow.Child(OpenEmptyNukeAction).ui(group="Comp")
     nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group="Comp")
 
-    def get_library(self):
-        return get_default_library(self.root())
-
     def get_child_relative_oid(self, relation):
         if relation is Launchers.dispatcher:
             try:
