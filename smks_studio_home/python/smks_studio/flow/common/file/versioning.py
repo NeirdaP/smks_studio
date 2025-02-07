@@ -1100,13 +1100,6 @@ class MakeProdReadyValue(flow.values.BoolValue):
         return super(MakeProdReadyValue, self).get()
 
 
-class MakeProductsProdReady(flow.values.BoolValue):
-    _publish_action = flow.Parent()  # type: PublishWorkAction
-
-    def _fill_ui(self, ui):
-        ui["editable"] = ui.get("editable", True) and self._publish_action.generate_products.get()
-
-
 class ExtraMessageValue(flow.values.ComputedValue):
 
     _publish_action = flow.Parent()  # type: PublishWorkAction
@@ -1395,9 +1388,10 @@ class PublishFileAction(smks_flow.SmksAction):
 
 
 class PublishWorkAction(PublishFileAction):
+    _work = flow.Parent()
     make_prod_ready = flow.BoolParam(False, MakeProdReadyValue).ui(hidden=True)
-    generate_products = flow.BoolParam(False).watched()
-    make_products_prod_ready = flow.BoolParam(False, MakeProductsProdReady).ui(
+    generate_products = flow.BoolParam(False).ui(icon="gears").watched()
+    make_products_prod_ready = flow.BoolParam(False).ui(
         editor='bool', icon="validate",
         tooltip="Makes generated products prod ready automatically (generate products needs to be checked)"
     )
@@ -1447,10 +1441,12 @@ class PublishWorkAction(PublishFileAction):
                     make_prod_ready=False,
                     trigger_on_prod_ready=generate_products
                 )
+
             if sub_result:
                 for key, value in sub_result.items():
                     if value is not None:
                         result[key] = value
+            self._work.products_generated.set(generate_products)
         file.touch()
 
         attachments = [self.thumbnail.get()]

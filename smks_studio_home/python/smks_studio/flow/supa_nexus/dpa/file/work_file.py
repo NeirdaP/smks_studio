@@ -101,9 +101,9 @@ class InitializeWorkAction(SmksAction):
     ICON = 'build'
 
     _work = flow.Parent()  # type: Work
-    inputs_version = flow.Param(InputsVersionsChoice.DEFAULT, InputsVersionsChoice)
-    publish = flow.BoolParam(True)
-    generate_products = flow.BoolParam(False)
+    inputs_version = flow.Param(InputsVersionsChoice.DEFAULT, InputsVersionsChoice).ui(icon="input")
+    publish = flow.BoolParam(True).ui(icon="rvs_publish")
+    generate_products = flow.BoolParam(False).ui(icon="gears")
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
@@ -291,6 +291,17 @@ class ChangeWorkTypeAction(flow.Action):
         self._map.touch()
 
 
+class GenerateProductsAction(SmksAction):
+    _work = flow.Parent()
+    ICON = "gears"
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._work.file.trigger_on_prod_ready()
+        self._work.products_generated.set(True)
+
+
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     """
     Base class for all Work object, it is a wrapper of File object (which is referenced in
@@ -316,7 +327,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     _asset = flow.Parent(4)
 
     main_source = SmksConnection(flow.Object)
-    products_generated = flow.Param(False)
+    products_generated = flow.BoolParam(False)
     basename = flow.Param("").ui(hidden=True).watched()
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
@@ -331,6 +342,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     """
 
     publish = flow.Child(PublishWorkAction)
+    generate_products = flow.Child(GenerateProductsAction)
+
     update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
 
     with flow.group("Versioning"):
