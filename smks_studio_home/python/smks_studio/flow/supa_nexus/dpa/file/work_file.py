@@ -901,7 +901,7 @@ class Works(SmksMap, FolderMixin):
         return super(Works, self).path_basename().upper()
 
     def columns(self):
-        return ["Name", "Type", "Summary", "Last saved", "Last version", "Products"]
+        return ["Name", "Type", "Summary", "Last saved", "Hero", "Products"]
 
     def format_date(self, date):
         if date:
@@ -922,7 +922,7 @@ class Works(SmksMap, FolderMixin):
         last_version = None
         if versions:
             last_version = versions[0]
-        row["Last version"] = last_version
+        row["Hero"] = last_version
         generated = "Not generated"
         if item.products_generated.get():
             generated = "Generated"

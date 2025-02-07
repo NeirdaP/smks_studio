@@ -794,7 +794,7 @@ class FileHistory(flow.DynamicMap):
         """
         for i in self.mapped_items():
             versions = i.versions.get()
-            if PROD_READY in versions:
+            if PROD_READY_SHORT_NAME in versions:
                 return i
 
     def refresh_cache(self):

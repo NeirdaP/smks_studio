@@ -14,7 +14,9 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 from smks_studio.flow.supa_nexus.dpa.file.work_file import InputsVersionsChoice
+from smks_studio.flow.common.file import versioning
 from kabaret.app import resources
+
 
 class SetPriorityAction(SmksAction):
     _input = flow.Parent()
@@ -689,7 +691,6 @@ class Inputs(SmksMap, FolderMixin):
     import_directory = flow.Child(ImportDirectory)
     clear_inputs = flow.Child(ClearInputs)
     clean_dirty_inputs = flow.Child(CleanDirtyInputs)
-    # import_products = flow.Child(ImportProductsAction)
 
     _add_file_connect_action = flow.Child(AddFileConnectAction)
     _add_product_connect_action = flow.Child(AddProductConnectAction)
@@ -700,18 +701,18 @@ class Inputs(SmksMap, FolderMixin):
         return BaseInput
 
     def columns(self):
-        return ['Input', 'Path', 'Date']
+        return ["Input", "Path", "Date", "Version", "Hero", "Prod ready"]
 
     def _fill_row_cells(self, row, item):
         import os
         from smks_studio.utils.file import file_modification_date
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         import datetime
         project_path = self.root().project().path()
         asset_path = self._task.path()
         row['Input'] = item.summary()
         file = item.get_file()
 
-        date = 0
         if file:
             path = item.get_file().path_dirname()
             date = file.last_modification.get()
@@ -735,9 +736,31 @@ class Inputs(SmksMap, FolderMixin):
             row["Path"] = "?"
 
         if date:
-            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+            row["Date"] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
         else:
-            row['Date'] = "?"
+            row["Date"] = "?"
+        row["Version"] = item.version.get()
+        product = None
+        if isinstance(item, ProductRefInput):
+            product = item.product.get()
+        if isinstance(item, AssetActorInput):
+            product = item.actor.get_actor()
+
+        prod_ready_version = None
+        if product:
+            prod_ready_version_entry = product.file.get_history().get_prod_ready_version_history_entry()
+            if prod_ready_version_entry:
+                versions = prod_ready_version_entry.versions.get()
+                versions = [version for version in versions if version.startswith(versioning.VERSION_PREFIX)]
+                if versions:
+                    prod_ready_version = versions[0]
+        row["Prod ready"] = prod_ready_version
+
+        versions = product.file.get_versions()
+        last_version = None
+        if versions:
+            last_version = versions[0]
+        row["Hero"] = last_version
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)
