@@ -362,12 +362,20 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         if child_value is self.basename:
             self.file._basename.set(self.basename.get())
 
-    def configure_product_job(self, job, **kwargs):
+    def configure_product(self, job, **kwargs):
         for key, value in kwargs.items():
             try:
                 getattr(job, key).set(value)
             except AttributeError:
                 pass
+
+        source = self.main_source.get()
+        source_last_version = None
+        if source:
+            source_versions = source.file.get_versions()
+            if source_versions:
+                source_last_version = source_versions[0]
+        self.generated_from_version.set(source_last_version)
 
     def get_make_product_job_type(self, for_source):
         raise NotImplementedError()
@@ -384,16 +392,6 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         except OSError:
             pass
         self.file.add_to_versioning()
-        source = self.main_source.get()
-        source_last_version = None
-        if source:
-            source_versions = source.file.get_versions()
-            if source_versions:
-                source_last_version = source_versions[0]
-        self.generated_from_version.set(source_last_version)
-
-        with open(self.file.working_path(), "w"):
-            pass
 
     def _update_main_source(self):
         source = None
@@ -405,6 +403,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         else:
             source = source.file
         self.main_source.set(source)
+
+        with open(self.file.working_path(), "w"):
+            pass
 
     def pre_make_product(self):
         """
@@ -418,7 +419,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
         job_type = self.get_make_product_job_type(self.main_source.get())
         job = self.make_product_jobs.create_job(force=force, job_type=job_type)
-        self.configure_product_job(job, **kwargs)
+        self.configure_product(job, **kwargs)
         job.submit()
         self.make_product_jobs.touch()
         self.touch()
