@@ -233,7 +233,7 @@ class RigTask(AssetProductTask):
         self._thread.start()
         self.outputs.touch()
 
-    def on_prod_ready(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         super(RigTask, self).on_prod_ready(product)
 
         if isinstance(product, MayaRigWork):

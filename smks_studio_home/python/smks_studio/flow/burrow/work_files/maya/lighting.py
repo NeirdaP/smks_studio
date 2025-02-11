@@ -762,7 +762,7 @@ class MayaLightingWork(MayaConfoRenderWork):
         else:
             super()._ingest_input(worker, main_source_path, input, is_update)
 
-    def on_prod_ready(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         super(MayaLightingWork, self).on_prod_ready(file)
         return dict(next_action=self.dispatcher.submit.oid())
 

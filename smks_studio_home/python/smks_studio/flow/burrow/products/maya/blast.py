@@ -508,7 +508,7 @@ class MayaAnimBlastProduct(MayaProduct):
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
-    def on_prod_ready(self, rvs_file):
+    def on_prod_ready(self, rvs_file, *args, **kwargs):
         import threading
         import time
 

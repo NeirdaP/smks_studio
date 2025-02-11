@@ -421,7 +421,7 @@ class ProductTask(Task):
     def get_outputs(self):
         return self.outputs.mapped_items()
 
-    def on_prod_ready(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         """
         Callback called when a product or a work has been validated
         """

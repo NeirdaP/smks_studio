@@ -492,7 +492,7 @@ class NukeWork(Work):
         self.default_width = 80  # cannot get real width due to batch mode
         self.default_height = 80  # cannot get real height due to batch mode
 
-    def on_prod_ready(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         super(NukeWork, self).on_prod_ready(file)
         time.sleep(2)  # wait for script to be readable
         return dict(next_action=self.dispatcher.submit.oid())

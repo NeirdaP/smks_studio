@@ -1377,10 +1377,20 @@ class File(Versionable, FileMixin):
                     return False, "Your file version is outdated or not modified"
         return super(File, self).can_publish()
 
-    def do_publish(self, publish_message, make_prod_ready=False, trigger_on_prod_ready=True):
+    def do_publish(
+            self,
+            publish_message,
+            make_prod_ready=False,
+            trigger_on_prod_ready=True,
+            trigger_makes_prod_ready=False):
         if self.is_local():
             self.push_to_remote(remove_local=False)
-        return super(File, self).do_publish(publish_message, make_prod_ready, trigger_on_prod_ready=trigger_on_prod_ready)
+        return super(File, self).do_publish(
+            publish_message=publish_message,
+            make_prod_ready=make_prod_ready,
+            trigger_on_prod_ready=trigger_on_prod_ready,
+            trigger_makes_prod_ready=trigger_makes_prod_ready
+        )
 
     def path(self):
         overridden = self._overridden_path.get()

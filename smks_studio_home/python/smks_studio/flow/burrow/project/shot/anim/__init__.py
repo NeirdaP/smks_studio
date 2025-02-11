@@ -160,7 +160,7 @@ class AnimTask(BaseAnimTask):
             cam_work.main_source.set(anim_input)
             cam_work.initialize(force=True, do_publish=True, make_prod_ready=True, is_anim=True).wait()
 
-    def on_prod_ready(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         """
         Process run when task is prod ready
         :param  product: object on which you process prod readying (work or product)

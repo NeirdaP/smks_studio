@@ -170,7 +170,7 @@ class SetDressTask(SetProductTask):
     def get_shot(self):
         return self._group
 
-    def on_prod_ready(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         if isinstance(product, MayaSetDressWork):
             self.ensure_product_from_work(product, MayaSetActor)
             self.export_set_dress_data.generate_bakes()

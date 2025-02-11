@@ -443,7 +443,7 @@ class PlayBlastGroup(SmksObject, FolderMixin):
     def update_products(self):
         self.folder.update_products_list()
 
-    def on_prod_ready(self, rvs_file):
+    def on_prod_ready(self, rvs_file, *args, **kwargs):
         import threading
         import time
 

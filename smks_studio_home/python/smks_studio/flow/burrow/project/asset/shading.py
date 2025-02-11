@@ -76,7 +76,7 @@ class MayaShadingTask(AssetDispatcherTask):
             MayaRenderShader
         ]
 
-    def on_prod_ready(self, prod_ready_object):
+    def on_prod_ready(self, prod_ready_object, *args, **kwargs):
         super(MayaShadingTask, self).on_prod_ready(prod_ready_object)
         if isinstance(prod_ready_object, MayaShadingWork):
             self.ensure_product_from_work(prod_ready_object, MayaRenderActor)

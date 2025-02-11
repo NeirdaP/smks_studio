@@ -37,7 +37,7 @@ class PolishRenderProduct(RenderProduct):
 
     create_new_version = flow.Child(CreateNewRenderVersionAction)
 
-    def on_prod_ready(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         if file is self.file:
             self.movie.type.set('mp4')
         if not file.path().endswith('EXR') and '_Output' in file.path():

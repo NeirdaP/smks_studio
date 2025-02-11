@@ -409,7 +409,7 @@ class ModTask(AssetDispatcherTask):
     def get_default_product_type(self):
         return MayaModAlembic
 
-    def on_prod_ready(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         super(ModTask, self).on_prod_ready(product)
 
         if isinstance(product, MayaWork):

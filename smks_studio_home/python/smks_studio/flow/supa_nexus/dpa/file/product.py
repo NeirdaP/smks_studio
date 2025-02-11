@@ -327,8 +327,17 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         """
         return self.file.get_direct_read_path(revision_path, in_repo, version=version)
 
-    def do_publish(self, message, make_prod_ready=False, trigger_on_prod_ready=True):
-        self.file.do_publish(message, make_prod_ready, trigger_on_prod_ready=trigger_on_prod_ready)
+    def do_publish(
+            self,
+            message,
+            make_prod_ready=False,
+            trigger_on_prod_ready=True,
+            trigger_makes_prod_ready=False):
+        self.file.do_publish(
+            message=message,
+            make_prod_ready=make_prod_ready,
+            trigger_on_prod_ready=trigger_on_prod_ready,
+            trigger_makes_prod_ready=trigger_makes_prod_ready)
 
     def make_last_version_prod_ready(self):
         return self.file.make_last_version_prod_ready()
@@ -463,7 +472,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         if wait_timeout != 0:
             job.wait(wait_timeout)
 
-    def on_prod_ready(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         import logging
 
         try:
@@ -633,7 +642,7 @@ class FolderProduct(BaseProduct):
             return ReviewableFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
-    def on_prod_ready(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         self.folder.update_products_list()
         super(FolderProduct, self).on_prod_ready(file)
 

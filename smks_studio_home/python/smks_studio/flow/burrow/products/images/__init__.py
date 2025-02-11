@@ -80,7 +80,12 @@ class TexturesFolder(ReviewableFolder):
 
             logger.debug('Copied folder : {} to {}'.format(old_version_folder, self.path()))
 
-    def do_publish(self, publish_message, make_prod_ready=False, trigger_on_prod_ready=True):
+    def do_publish(
+            self,
+            publish_message,
+            make_prod_ready=False,
+            trigger_on_prod_ready=True,
+            trigger_makes_prod_ready=False):
         """
         Publish and get the current textures into the new work folder
         :return: an action result which define what to do after publishing
@@ -111,7 +116,7 @@ class TexturesFolder(ReviewableFolder):
             logger.debug('Copied folder : {} to {}'.format(old_work_path, new_work_path))
 
         if make_prod_ready and trigger_on_prod_ready:
-            return self.trigger_on_prod_ready()
+            return self.trigger_on_prod_ready(make_prod_ready=trigger_makes_prod_ready)
         return dict()
 
     def make_folder_prod_ready(self):
@@ -264,7 +269,7 @@ class TexturesFolderProduct(FolderProduct):
     def generate(self, force=False, **kwargs):
         self.file.add_to_versioning()
 
-    def on_prod_ready(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         super(TexturesFolderProduct, self).on_prod_ready(file)
 
         if os.path.isdir(self.folder.get_direct_read_path()):

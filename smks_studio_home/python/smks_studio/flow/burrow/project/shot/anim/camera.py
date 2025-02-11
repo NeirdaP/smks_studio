@@ -164,7 +164,7 @@ class CameraTask(BaseAnimTask):
     def enabled_casting_actor_types(cls):
         return []
 
-    def on_prod_ready(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         if isinstance(product, MayaCamWork):

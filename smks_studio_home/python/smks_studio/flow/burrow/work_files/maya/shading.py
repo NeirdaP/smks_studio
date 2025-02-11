@@ -224,7 +224,7 @@ class MayaShadingWork(MayaWork):
 
         return maya_utils.make_transforms("|".join(group))
 
-    def on_prod_ready(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         super(MayaShadingWork, self).on_prod_ready(file)
         try:
             import maya.cmds

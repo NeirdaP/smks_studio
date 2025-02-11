@@ -23,7 +23,7 @@ class SendCompToProdTracker(SendShotToProdTracker):
 class CompRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendCompToProdTracker)
 
-    def on_prod_ready(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         if file is self.file:
             self.movie.type.set('mp4')
         if not file.path().endswith('EXR') and '_Output' in file.path():

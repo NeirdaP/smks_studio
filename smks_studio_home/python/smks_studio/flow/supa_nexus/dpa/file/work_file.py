@@ -527,13 +527,24 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         return self.file.on_before_publish()
 
-    def do_publish(self, message, make_prod_ready, allow_hooks=False, trigger_on_prod_ready=True):
+    def do_publish(
+            self,
+            message,
+            make_prod_ready,
+            allow_hooks=False,
+            trigger_on_prod_ready=True,
+            trigger_makes_prod_ready=False):
+
         if allow_hooks:
             try:
                 self._apply_publish_hooks(work=self)
             except Exception as e:
                 self.logger.warning("Cannot apply hooks: {}".format(e))
-        return self.file.do_publish(message, make_prod_ready, trigger_on_prod_ready=trigger_on_prod_ready)
+        return self.file.do_publish(
+            message=message,
+            make_prod_ready=make_prod_ready,
+            trigger_on_prod_ready=trigger_on_prod_ready,
+            trigger_makes_prod_ready=trigger_makes_prod_ready)
 
     def get_additional_publish_message(self):
         """
@@ -764,7 +775,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                     logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
                     print("Cannot update ", parent_oid, e)
 
-    def on_prod_ready(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         import threading
         import time
         threading.Thread(target=self._update_refs, args=[file]).start()

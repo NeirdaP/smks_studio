@@ -274,7 +274,7 @@ class RenderProduct(FolderProduct):
         self.logger.debug("Not Implemented Warning: {}.get_colorspace".format(self))
         return ""
 
-    def on_prod_ready(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         import threading
         import time
 

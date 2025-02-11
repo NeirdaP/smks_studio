@@ -1412,6 +1412,8 @@ class PublishWorkAction(PublishFileAction):
 
         message = self.publish_message.get()
         additional_message = self.additional_message.get()
+        make_products_prod_ready = self.make_products_prod_ready.get()
+
         if additional_message:
             message = "{}\n\n{}".format(message, additional_message)
 
@@ -1431,6 +1433,7 @@ class PublishWorkAction(PublishFileAction):
                     publish_message=message,
                     make_prod_ready=False,
                     trigger_on_prod_ready=generate_products,
+                    trigger_makes_prod_ready=make_products_prod_ready,
                     allow_hooks=True)
             except TypeError as e:
                 # handle case where allow_hooks is not a valid arguments
@@ -1439,7 +1442,8 @@ class PublishWorkAction(PublishFileAction):
                 sub_result = file.do_publish(
                     publish_message=message,
                     make_prod_ready=False,
-                    trigger_on_prod_ready=generate_products
+                    trigger_on_prod_ready=generate_products,
+                    trigger_makes_prod_ready=make_products_prod_ready
                 )
 
             if sub_result:
@@ -1692,7 +1696,13 @@ class Versionable(smks_flow.SmksObject):
         """
         raise NotImplementedError()
 
-    def do_publish(self, publish_message, make_prod_ready=False, trigger_on_prod_ready=True):
+    def do_publish(
+            self,
+            publish_message,
+            make_prod_ready=False,
+            trigger_on_prod_ready=True,
+            trigger_makes_prod_ready=False
+    ):
         """
         Publish the work (make a public version)
         :return: an action result which define what to do after publishing
@@ -1712,7 +1722,9 @@ class Versionable(smks_flow.SmksObject):
             vs_system.publish(self, publish_message, make_prod_ready)
 
         if trigger_on_prod_ready:
-            return self.trigger_on_prod_ready()
+            return self.trigger_on_prod_ready(
+                make_prod_ready=trigger_makes_prod_ready
+            )
         return dict()
 
     def lock(self):
@@ -1725,7 +1737,7 @@ class Versionable(smks_flow.SmksObject):
 
         revision_name = vs_system.get_version_revision(self, version)
         if revision_name is None:
-            raise ValueError('Could not make version %r prod ready (version not found).' % (version,))
+            raise ValueError(f"Could not make version {version} prod ready (version not found).")
         vs_system.make_revision_prod_ready(revision_name)
         return self.trigger_on_prod_ready()
 
@@ -1735,21 +1747,14 @@ class Versionable(smks_flow.SmksObject):
         vs_system.make_revision_prod_ready(self, revision_name)
         return self.trigger_on_prod_ready()
 
-    def do_add_version_to_version(self, new_version, target_version):
-        vs_system = self.root().project().versioning_system()
-
-        vs_system.add_version_to_version(self, new_version, target_version)
-        if new_version == vs_system.get_prod_ready_version():
-            return self.trigger_on_prod_ready()
-        return None
-
     def make_prod_ready(self, revision_name):
         self.root().project().versioning_system().make_revision_prod_ready(self, revision_name)
         return self.trigger_on_prod_ready()
 
-    def trigger_on_prod_ready(self):
+    def trigger_on_prod_ready(self, make_prod_ready=False):
         from smks_studio.utils.file import file_modification_date
         self.last_modification.set(file_modification_date(self.path()))
+        on_prod_ready_params = {"make_prod_ready": make_prod_ready}
 
         refs = self._mng.refs()
         session = self.root().session()
@@ -1776,11 +1781,11 @@ class Versionable(smks_flow.SmksObject):
         except AttributeError:
             on_prod_ready_func = find_attr_in_parents(self._mng.parent, "on_prod_ready")
             if on_prod_ready_func:
-                return on_prod_ready_func(self)
+                return on_prod_ready_func(self, on_prod_ready_params)
             else:
                 return None
         else:
-            return self._mng.parent.on_prod_ready(self)
+            return self._mng.parent.on_prod_ready(self, on_prod_ready_params)
 
     def get_version_path(self, version=None, revision=None, in_repo=True):
         return self.versioning_system().get_path(self, version=version, revision=revision, in_repo=in_repo)

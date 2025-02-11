@@ -153,5 +153,5 @@ class FacialTask(AssetProductTask):
     def get_default_product_type(self):
         return None
 
-    def on_prod_ready(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         pass
