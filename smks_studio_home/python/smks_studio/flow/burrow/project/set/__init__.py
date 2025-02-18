@@ -15,7 +15,9 @@ from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.entity import Entity, EntityWithCastingAndMontage
 from smks_studio.flow.common.task.tasks import AddTask
+from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.burrow.project.casting import CastInShots, CastInSequences
+from smks_kabaret.flow import indexed_relation
 
 
 class SetTasks(Tasks):
@@ -63,6 +65,13 @@ class ChangePack(SmksAction):
             self._set.root().project().sets.touch()
 
 
+class SetSourcesFolder(Browser):
+    set = flow.Parent()
+
+    def get_root_path(self):
+        return self.set.path() + '/' + self.name()
+
+
 class Set(EntityWithCastingAndMontage):
     ICON = "set"
     TYPENAME = "Set"
@@ -74,6 +83,7 @@ class Set(EntityWithCastingAndMontage):
         MayaSetLightingTask: 60,
     }
 
+    sources = indexed_relation(flow.Child(SetSourcesFolder), 1)
     casting = flow.Child(SetCasting).ui(show_filter=True)
     pack = flow.Param("").ui(hidden=True)
     tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
