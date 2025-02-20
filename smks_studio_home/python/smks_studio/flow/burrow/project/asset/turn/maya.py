@@ -317,28 +317,31 @@ class MayaTurn(AssetTurn):
 
         maya_utils.apply_maya_settings(self.get_maya_settings(), worker.message)
 
-        source = self.main_source.get()  # type: None|MayaWork
+        source = self.main_source.get()
 
-        maya_utils.remove_ref_edits(self.WORK_NAMESPACE, edit_filter="visibility")
+        if isinstance(source, MayaWork):
+            maya_utils.remove_ref_edits(self.WORK_NAMESPACE, edit_filter="visibility")
 
-        output_set = "{}:{}".format(self.WORK_NAMESPACE, source.get_main_output_set_name())
-        objects = maya_utils.list_set_content(output_set, all_descendants=True)
-        if not objects:
-            worker.warning("There is no objects in selection set \"{}\"".format(output_set))
-            objects = maya_utils.cmds.ls("{}::*".format(self.WORK_NAMESPACE), type="mesh", v=True)
-            print(len(objects))
-            objects = maya_utils.cmds.listRelatives(objects, p=True) or []
+            output_set = "{}:{}".format(self.WORK_NAMESPACE, source.get_main_output_set_name())
+            objects = maya_utils.list_set_content(output_set, all_descendants=True)
             if not objects:
-                worker.warning("Cannot get meshes !")
+                worker.warning("There is no objects in selection set \"{}\"".format(output_set))
+                objects = maya_utils.cmds.ls("{}::*".format(self.WORK_NAMESPACE), type="mesh", v=True)
+                objects = maya_utils.cmds.listRelatives(objects, p=True) or []
+                if not objects:
+                    worker.warning("Cannot get meshes !")
+                    return
+
+            objects = maya_utils.cmds.ls(objects, l=True, visible=True)
+
+            if not objects:
+                worker.warning("Cannot find visible meshs from {}".format(output_set))
                 return
 
-        objects = maya_utils.cmds.ls(objects, l=True, visible=True)
-
-        if not objects:
-            worker.warning("Cannot find visible meshs from {}".format(output_set))
-            return
-
-        worker.message("Isolate meshes from {} ({} objects)".format(output_set, len(objects)))
+        else:
+            objects = maya_utils.cmds.ls(type="shape")
+            objects = [maya_utils.cmds.listRelatives(obj, parent=True)[0] for obj in objects]
+        worker.message(f"Isolate meshes ({len(objects)} objects)")
         maya_utils.show_only(objects + ["{}::*".format(self.RENDER_SET_NAMESPACE)])
 
         scale_controller = self.find_scale_control()

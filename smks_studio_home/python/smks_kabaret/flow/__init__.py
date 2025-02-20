@@ -755,6 +755,17 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             message = "%s<br/><b>%s</b>" % (success_message(message), solution)
         self._post_action_message.set(message)
 
+    def get_child_relative_oid(self, relation):
+        """
+        Used in combination with :py:class:`smks_kabaret.flow.SmksRelative`, it allows to
+        reference another existing flow object as a child of this one
+
+        :param relation: the relation which will reference to the object
+        :return: the oid of the referenced object
+        :rtype: None|str
+        """
+        raise NotImplementedError()
+
 
 class AddItemAction(flow.Action):
     _map = flow.Parent()
