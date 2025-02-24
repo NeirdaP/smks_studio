@@ -267,7 +267,6 @@ class VersaSystem(VersioningSystem):
         if locker == self.root().session().cmds.Flow.current_user()["account_name"]:
             return True, ''
         return False, '%s has the lock' % locker
-        return False, '%s has the lock' % locker
 
     def on_edit(self, file, process):
         if file.oid() not in self.threads or not self.threads[file.oid()].is_alive():
@@ -309,7 +308,7 @@ class VersaSystem(VersioningSystem):
 
     def can_publish(self, file):
         file = file.path()
-        return self.send_command('can_publish "%s"' % file)
+        return self.send_command(f"can_publish '{file}' {self.get_head_version()}")
 
     def publish(self, file, message, also_validate, version_name=""):
         from subprocess import list2cmdline
@@ -324,7 +323,8 @@ class VersaSystem(VersioningSystem):
                 "author": self.root().session().cmds.Flow.current_user()["account_name"],
                 "message": message.replace("\\", "/").replace("\"", "'"),
                 "versions": versions,
-                "from_head": not file.is_folder()
+                "from_last_version": not file.is_folder(),
+                "last_version_name": self.get_head_version()
             }
         )
         self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
@@ -351,7 +351,7 @@ class VersaSystem(VersioningSystem):
         return self.send_command("add_version \"%s\" \"%s\"" % (revision_name, new_version))
 
     def trash_work(self, file):
-        return self.send_command('trash_work "%s"' % file.path())
+        return self.send_command(f"trash_work '{file.path()}' {self.get_head_version()}")
 
     def get_versions(self, file):
         '''
