@@ -175,7 +175,7 @@ class MayaTurnRenderSubmitGroup(MayaRenderSubmitGroup):
 class MayaTurn(AssetTurn):
 
     RENDER_SET_NAMESPACE = "render_set"
-    WORK_NAMESPACE = "work"
+    SOURCE_NAMESPACE = "source"
 
     submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
     submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
@@ -257,11 +257,11 @@ class MayaTurn(AssetTurn):
                 maya_utils.open_new_scene(turn_file, self.get_maya_settings(), messager=worker.message)
 
             worker.set_progress(20, max, 'Add Work')
-            maya_utils.add_reference(source_path, namespace=self.WORK_NAMESPACE)
+            maya_utils.add_reference(source_path, namespace=self.SOURCE_NAMESPACE)
         else:
             worker.set_progress(10, max, 'Open {}'.format(turn_file))
             maya_utils.open_scene(turn_file, messager=worker.message)
-            if not maya_utils.cmds.ls("{}::*".format(self.WORK_NAMESPACE), type="mesh"):
+            if not maya_utils.cmds.ls("{}::*".format(self.SOURCE_NAMESPACE), type="mesh"):
                 job.update.set(False)
                 return self.build(job, worker)
 
@@ -320,13 +320,13 @@ class MayaTurn(AssetTurn):
         source = self.main_source.get()
 
         if isinstance(source, MayaWork):
-            maya_utils.remove_ref_edits(self.WORK_NAMESPACE, edit_filter="visibility")
+            maya_utils.remove_ref_edits(self.SOURCE_NAMESPACE, edit_filter="visibility")
 
-            output_set = "{}:{}".format(self.WORK_NAMESPACE, source.get_main_output_set_name())
+            output_set = "{}:{}".format(self.SOURCE_NAMESPACE, source.get_main_output_set_name())
             objects = maya_utils.list_set_content(output_set, all_descendants=True)
             if not objects:
                 worker.warning("There is no objects in selection set \"{}\"".format(output_set))
-                objects = maya_utils.cmds.ls("{}::*".format(self.WORK_NAMESPACE), type="mesh", v=True)
+                objects = maya_utils.cmds.ls("{}::*".format(self.SOURCE_NAMESPACE), type="mesh", v=True)
                 objects = maya_utils.cmds.listRelatives(objects, p=True) or []
                 if not objects:
                     worker.warning("Cannot get meshes !")
@@ -339,10 +339,12 @@ class MayaTurn(AssetTurn):
                 return
 
         else:
-            objects = maya_utils.cmds.ls(type="shape")
-            objects = [maya_utils.cmds.listRelatives(obj, parent=True)[0] for obj in objects]
-        worker.message(f"Isolate meshes ({len(objects)} objects)")
-        maya_utils.show_only(objects + ["{}::*".format(self.RENDER_SET_NAMESPACE)])
+            objects = maya_utils.cmds.ls(f"{self.SOURCE_NAMESPACE}::*", v=True)
+            objects = [obj for obj in objects if maya_utils.cmds.objectType(obj) in ["mesh", "gpuCache"]]
+            objects = [maya_utils.cmds.listRelatives(obj, p=True)[0] for obj in objects]
+            if not objects:
+                worker.warning("Cannot get meshes !")
+                return
 
         scale_controller = self.find_scale_control()
 
@@ -387,7 +389,9 @@ class MayaTurn(AssetTurn):
         camera = self.find_camera()
         for i in range(3):
             maya_utils.cmds.currentTime(1)
-            print("Fit", len(objects), "objects")
+
+            print(f"Fit {len(objects)} objects")
+            print(objects)
 
             bounding_box = maya_utils.cmds.exactWorldBoundingBox(objects)
             p1 = bounding_box[:3]

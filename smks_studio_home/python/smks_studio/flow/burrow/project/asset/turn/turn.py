@@ -266,6 +266,7 @@ class CreateTurnAction(SmksAction):
     CREATE_N_SUBMIT = "Create & Submit Rendering"
     CREATE_N_OPEN = "Create & Open Turn"
 
+    source = SmksRelative()
     render_set = flow.Param("", MayaRenderSetChoice).ui(placeholder="If empty, the default set will be used")
     override_existing = flow.BoolParam(False).ui(
         tooltip="If checked, the turn scene will be reinitialized, otherwise it update the existing scene"
@@ -316,15 +317,17 @@ class CreateTurnAction(SmksAction):
             return self.get_turn().submit_group.oid()
         if relation is CreateTurnAction.sequence_settings:
             return self.get_turn().submit_group.submit.sequence_settings.oid()
+        if relation is CreateTurnAction.source:
+            return self.get_task().turns.add_turn.source.oid()
 
     def init_n_submit(self, button=""):
         time.sleep(2)
 
         turn = self._task.turns.get_mapped("intern")
+        turn.main_source.set(self.source.get_source())
         update = os.path.isfile(turn.file_path()) and not self.override_existing.get()
         self._current_job = turn.initialize(update=update, force=True)
         self._current_job.do_publish.set(True)
-
         self._current_job.wait(timeout=-1 if not os.path.isfile(turn.file_path()) else 12)
 
         if button == self.CREATE_N_OPEN:
