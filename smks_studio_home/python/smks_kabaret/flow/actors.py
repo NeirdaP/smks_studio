@@ -562,7 +562,8 @@ class CreateBurrowProjectAction(SmksAction):
     Create a Burrow project according to some parameters
     It can also init Kitsu and Versa
     """
-    NAME_LIMIT = 5
+    CHARACTER_LIMIT = 5
+    DEFAULT_MESSAGE = f"Create Project\nCharacter limit: {CHARACTER_LIMIT}"
     ICON = ('icons.gui', 'plus-sign-in-a-black-circle')
 
     _parent = flow.Parent()
@@ -652,15 +653,11 @@ class CreateBurrowProjectAction(SmksAction):
             traceback.print_exc()
             return False
 
-    def get_buttons(self):
-        self.message.set("Create a new Project of type \"Burrow\"")
-        return [self.CANCEL, self.OK]
-
     def run(self, button):
         if button == self.CANCEL:
             return
-        if len(self.project_name.get()) > self.NAME_LIMIT:
-            self.set_error_message(f"Project name can't have more than {self.NAME_LIMIT} characters")
+        if len(self.project_name.get()) > self.CHARACTER_LIMIT:
+            self.set_error_message(f"Project name can't have more than {self.CHARACTER_LIMIT} characters")
             return self.get_result(close=False)
 
         logger = logging.getLogger("kabaret.smks_studio.project")

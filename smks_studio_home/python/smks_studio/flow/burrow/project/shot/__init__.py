@@ -1167,7 +1167,8 @@ class AddShot(AddTask):
     """
 
     ICON = 'add'
-    NAME_LIMIT = 16
+    CHARACTER_LIMIT = 16
+    DEFAULT_MESSAGE = f"Create shot\nCharacter limit: {CHARACTER_LIMIT}"
     _shots = flow.Parent()
 
     CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add shot", "Add shot and keep going"
@@ -1206,8 +1207,8 @@ class AddShot(AddTask):
         else:
             shot_names = [self.task_type.get()]  # Default shot name
 
-        if any([len(shot_name) > self.NAME_LIMIT for shot_name in shot_names]):
-            self.set_error_message(f"Shot name can't have more than {self.NAME_LIMIT} characters")
+        if any([len(shot_name) > self.CHARACTER_LIMIT for shot_name in shot_names]):
+            self.set_error_message(f"Shot name can't have more than {self.CHARACTER_LIMIT} characters")
             return self.get_result(close=False)
 
         for shot_name in shot_names:

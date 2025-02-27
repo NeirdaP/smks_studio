@@ -196,7 +196,8 @@ class Set(EntityWithCastingAndMontage):
 class AddSet(AddTask):
     ICON = "add"
     CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add set", "Add set and keep going"
-
+    CHARACTER_LIMIT = 16
+    DEFAULT_MESSAGE = f"Create Set\nCharacter limit: {CHARACTER_LIMIT}"
     _sets = flow.Parent()
     task_type = flow.Param("").ui(hidden=True)
     task_name = flow.Param("beach").ui(label="Set Name")
@@ -208,13 +209,13 @@ class AddSet(AddTask):
     def get_label(self):
         return "set"
 
-    def get_buttons(self):
-        self.message.set("Create a new set")
-        return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
-
     def run(self, button):
         if button is self.CANCEL:
             return
+        if len(self.task_name.get()) > self.CHARACTER_LIMIT:
+            self.set_error_message(f"Set name can't have more than {self.CHARACTER_LIMIT} characters")
+            return self.get_result(close=False)
+
         added_set = self._sets.add(self.task_name.get())
         added_set.montage.set_montage_range(1, 1)
         added_set.montage.simulation_preroll.set(0)
