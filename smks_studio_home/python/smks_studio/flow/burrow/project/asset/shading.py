@@ -572,7 +572,11 @@ def import_and_assign_render_shader(asset, namespace=""):
 
     for shading_engine in shading_engines:
         shading_engine_namespace = shading_engine.split(":")[0]
-        assignation = utils.cmds.getAttr(f"{shading_engine}.{MayaShader.SHADER_ATTRIBUTE}")
+        try:
+            assignation = utils.cmds.getAttr(f"{shading_engine}.{MayaShader.SHADER_ATTRIBUTE}")
+        except ValueError:
+            logger.warning(f"No {MayaShader.SHADER_ATTRIBUTE} attribute found for shader group {shading_engine}")
+            continue
         for obj in assignation.split(";"):
             shapes = utils.cmds.ls("*" + obj.split(":")[-1], recursive=True)
             for shape in shapes:
@@ -620,9 +624,9 @@ def import_and_assign_display_shader(asset, namespace="MayaDisplayShader"):
     shading_engines = [obj for obj in imported_objects if utils.cmds.objectType(obj) == "shadingEngine"]
     for shading_engine in shading_engines:
         try:
-            assignation = utils.cmds.getAttr(f"{shading_engine}.shader_assignation")
+            assignation = utils.cmds.getAttr(f"{shading_engine}.{MayaShader.SHADER_ATTRIBUTE}")
         except ValueError:
-            logger.warning(f"No display shader attribute found for shader group {shading_engine}")
+            logger.warning(f"No {MayaShader.SHADER_ATTRIBUTE} attribute found for shader group {shading_engine}")
             continue
         for obj in assignation.split(";"):
             shapes = utils.cmds.ls("*" + obj.split(":")[-1], recursive=True)
