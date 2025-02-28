@@ -128,16 +128,12 @@ class MayaShadingWork(MayaWork):
         aov_map = project.common_resources.aov_library
         render = project.common_resources.render_settings
 
-        aov = aov_map.get_default()
-        if aov:
-            path = aov.get_direct_read_path()
-            if os.path.isfile(path):
-                maya_utils.import_aovs(aov.get_direct_read_path())
-                maya_engine = self.root().project().settings.rendering.maya_engine
-                if maya_engine.get() == maya_engine.ARNOLD:
-                    from smks_studio.flow.common.dcc_scripts.maya import arnold
-                    arnold.connect_cryptomattes()
+        # Import AOVs
+        default_aov = aov_map.get_default()
+        if default_aov:
+            self.get_context_node().import_aovs.import_and_apply(default_aov)
 
+        # Import render settings
         render_settings = render.get_default()
         if render_settings:
             path = render_settings.get_direct_read_path()

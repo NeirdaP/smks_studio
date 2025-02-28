@@ -1,3 +1,5 @@
+import logging
+
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
@@ -38,14 +40,8 @@ class ImportFromJson(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        json = self.get_json_object()
-        json_path = self.get_json_path()
-        self.pre_configure_scene(json)
-        self.import_json(json_path)
-        self.post_configure_scene(json)
-
-    def get_json_path(self):
-        return self.get_json_object().get_direct_read_path()
+        json_object = self.get_json_object()
+        self.import_and_apply(json_object)
 
     def get_json_object(self):
         return self.json_map().get_mapped(self.json_name.get())
@@ -65,6 +61,13 @@ class ImportFromJson(SmksAction):
 
     def post_configure_scene(self, json):
         return
+
+    def import_and_apply(self, json_object):
+        json_path = json_object.get_direct_read_path()
+
+        self.pre_configure_scene(json_object)
+        self.import_json(json_path)
+        self.post_configure_scene(json_object)
 
 
 class ExportJson(SmksAction):
@@ -146,6 +149,13 @@ class ImportAovs(ImportFromJson):
 
         if maya_engine.get() == maya_engine.ARNOLD:
             from smks_studio.flow.common.dcc_scripts.maya import arnold
+            # Create defaultArnoldDriver and defaultArnoldRenderOptions as they are needed when importing Aovs
+            # When executing this in batch in a new scene they can be missing
+            if not maya_utils.cmds.objExists("defaultArnoldDriver"):
+                maya_utils.cmds.createNode("aiAOVDriver", name="defaultArnoldDriver")
+            if not maya_utils.cmds.objExists("defaultArnoldRenderOptions"):
+                maya_utils.cmds.createNode("aiOptions", name="defaultArnoldRenderOptions")
+
             arnold.remove_aovs()
             maya_file = json_object.maya_file.get_direct_read_path()
             maya_utils.import_file(maya_file)
@@ -188,7 +198,10 @@ class ImportAovs(ImportFromJson):
                     for name, attributes_data in data.items():
                         node = maya_utils.cmds.createNode(node_type, name=name)
                         for attribute, value in attributes_data.items():
-                            attribute_type = maya_utils.cmds.getAttr(attribute, type=True)
+                            try:
+                                attribute_type = maya_utils.cmds.getAttr(attribute, type=True)
+                            except ValueError:
+                                continue  # Attribute does not exist
                             if attribute_type == "message":
                                 if not value:
                                     continue
@@ -202,7 +215,6 @@ class ImportAovs(ImportFromJson):
                                 maya_utils.cmds.setAttr(attribute, value)
             outputs = json_data["arnold"]["outputs"]
             for outputs_data in outputs:
-                print(outputs_data)
                 for aov_name, output_list in outputs_data.items():
                     for i, attributes_data in enumerate(output_list):
                         for attribute_name, value in attributes_data.items():

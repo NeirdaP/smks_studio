@@ -718,17 +718,12 @@ class MayaLightingWork(MayaConfoRenderWork):
         aov_map = project.common_resources.aov_library
         render = project.common_resources.render_settings
 
+        # Import AOVs
         default_aov = aov_map.get_default()
         if default_aov:
-            aov_path = aov_map.get_default().get_direct_read_path()
-            if not os.path.exists(aov_path):
-                worker.warning("Cannot load AOV settings from {}".format(aov_path))
-            else:
-                maya_utils.import_aovs(aov_path)
-                maya_engine = self.root().project().settings.rendering.maya_engine
-                if maya_engine.get() == maya_engine.ARNOLD:
-                    from smks_studio.flow.common.dcc_scripts.maya import arnold
-                    arnold.connect_cryptomattes()
+            self.get_context_node().import_aovs.import_and_apply(default_aov)
+
+        # Import render settings
         default_render_settings = render.get_default()
         if default_render_settings:
             render_settings_path = render.get_default().get_direct_read_path()
