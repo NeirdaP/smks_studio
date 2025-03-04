@@ -423,7 +423,6 @@ class AddSetToCasting(flow.ConnectAction):
 
     def run(self, objects, urls):
         from smks_studio.flow.burrow.project.set import Set
-        super().run(objects, urls)
         for o in objects:
             set = None
             cast_id = None
@@ -435,9 +434,6 @@ class AddSetToCasting(flow.ConnectAction):
                     set = o
                 if set:
                     self._casting.add_asset(set, cast_id=cast_id, origin="User DnD")
-                    # Add parent entity to the cast_in_assets map of the added asset
-                    if not o.cast_in_sets.has_mapped_name(o.name()):
-                        o.cast_in_sets.add(o.name())
         self._casting.touch()
 
 
