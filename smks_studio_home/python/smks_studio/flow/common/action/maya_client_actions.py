@@ -1250,20 +1250,40 @@ class AddToBifrostOutputAction(AddToSelectionSetAction):
 
 
 class AddToModOutputAction(AddToSelectionSetAction):
+    MAX_SMOOTH_VALUE = 4
     def get_selection_set_name(self):
         return self._scene.asset.get_mod_output_set_name()
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+
         super().run(button)
+        default_smooth_level_from_kabaret = self.root().project().settings.asset.default_smooth_level.get()
+        default_smooth_level = self._validate_values(self, default_smooth_level_from_kabaret)
         try:
             utils.cmds.addAttr(
-                self.get_selection_set_name(), ln="smooth", at="long",
-                min=0, max=4, dv=1, k=1
+                self.get_selection_set_name(),
+                longName="smooth",
+                attributeType="long",
+                minValue=0,
+                maxValue=self.MAX_SMOOTH_VALUE,
+                defaultValue=default_smooth_level,
+                keyable=1
             )
         except RuntimeError:
             # Attribute already exists
             pass
+
+    def _validate_values(self, default_smooth_level):
+        if default_smooth_level is None:
+            default_smooth_level = 1
+            logging.getLogger("kabaret.smks_studio.maya").info(f"Default Smooth Level not found in Kabaret. Used {default_smooth_level} as default value.")
+        
+        if default_smooth_level > self.MAX_VALUE:
+            default_smooth_level = self.MAX_VALUE
+            logging.getLogger("kabaret.smks_studio.maya").warning(f"Default Smooth Level setted to a value bigger than maximum value of {self.MAX_VALUE}. Used {self.MAX_VALUE} instead.")
+
+        return default_smooth_level
 
 
 class AddToModFacialOutputAction(AddToSelectionSetAction):

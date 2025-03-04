@@ -131,6 +131,7 @@ class BurrowImageSettings(ImageSettings):
 class AssetSettings(SmksObject):
     ICON = "settings"
     roles = flow.Child(AssetSettingsByRole).ui(expanded=True)
+    default_smooth_level = flow.IntParam(default_value=1).ui(tooltip="Define default level of smooth when a mod_output set is created (Min : 0 - Max : 4)")
 
 
 class NamingConventionChoices(flow.values.ChoiceValue):
