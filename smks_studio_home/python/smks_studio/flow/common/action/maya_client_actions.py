@@ -1277,11 +1277,11 @@ class AddToModOutputAction(AddToSelectionSetAction):
     def _validate_values(self, default_smooth_level):
         if default_smooth_level is None:
             default_smooth_level = 1
-            logging.getLogger("kabaret.smks_studio.maya").info(f"Default Smooth Level not found in Kabaret. Used {default_smooth_level} as default value.")
+            logging.getLogger("kabaret.smks_studio.maya").debug(f"Default Smooth Level not found in Kabaret. Used {default_smooth_level} as default value.")
         
         if default_smooth_level > self.MAX_SMOOTH_VALUE:
             default_smooth_level = self.MAX_SMOOTH_VALUE
-            logging.getLogger("kabaret.smks_studio.maya").warning(f"Default Smooth Level setted to a value bigger than maximum value of {self.MAX_SMOOTH_VALUE}. Used {self.MAX_SMOOTH_VALUE} instead.")
+            logging.getLogger("kabaret.smks_studio.maya").debug(f"Default Smooth Level setted to a value bigger than maximum value of {self.MAX_SMOOTH_VALUE}. Used {self.MAX_SMOOTH_VALUE} instead.")
 
         return default_smooth_level
 
