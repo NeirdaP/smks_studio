@@ -671,7 +671,7 @@ class CastIn(SmksMap):
         return self._entity
 
     def add_to_cast_in(self, entity):
-        # For the name of the cast in item, we take the oid and replace "\" bt "_",
+        # For the name of the cast in item, we take the oid and replace "\" by "_",
         # and remove the first character as it starts with "\"
         # We also remove all intermediary object names (like "assets", "shots etc")
         name = (entity.oid().
