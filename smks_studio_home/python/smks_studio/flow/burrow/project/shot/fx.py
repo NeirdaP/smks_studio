@@ -47,6 +47,11 @@ class FXTask(BaseLightingTask):
     TYPENAME = "FX"
     TASK_SHORT_TYPE = "FXS"
     ICON = "fxs"
+    AVAILABLE_PRODUCT_TYPES = {
+        HoudiniProduct,
+        HoudiniFxBlastProduct,
+        FXRenderProduct
+    }
     task_tracker = indexed_relation(flow.Child(FxTaskTracker), 1)
 
     @classmethod
@@ -64,7 +69,7 @@ class FXTask(BaseLightingTask):
         return [MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor]
 
     def available_product_types(self):
-        return [HoudiniProduct, HoudiniFxBlastProduct, FXRenderProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return HoudiniProduct

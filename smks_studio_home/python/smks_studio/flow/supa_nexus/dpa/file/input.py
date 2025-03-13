@@ -15,6 +15,7 @@ from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 from kabaret.app import resources
 
+
 class SetPriorityAction(SmksAction):
     _input = flow.Parent()
     _inputs = flow.Parent(2)
