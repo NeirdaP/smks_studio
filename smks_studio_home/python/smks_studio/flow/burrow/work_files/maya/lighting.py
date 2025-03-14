@@ -720,11 +720,14 @@ class MayaLightingWork(MayaConfoRenderWork):
 
         default_aov = aov_map.get_default()
         if default_aov:
-            aov_path = aov_map.get_default().get_direct_read_path()
-            if not os.path.exists(aov_path):
-                worker.warning("Cannot load AOV settings from {}".format(aov_path))
-            else:
-                maya_utils.import_aovs(aov_path)
+            aov = aov_map.get_default()
+            if aov:
+                aov_path = aov.get_direct_read_path()
+                if not os.path.exists(aov_path):
+                    worker.warning("Cannot load AOV settings from {}".format(aov_path))
+                else:
+                    maya_utils.import_aovs(aov_path)
+
         default_render_settings = render.get_default()
         if default_render_settings:
             render_settings_path = render.get_default().get_direct_read_path()
