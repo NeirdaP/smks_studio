@@ -158,8 +158,6 @@ class MayaRenderSettingsMap(JsonMap):
         for i in self.mapped_items():
             if i.is_default.get():
                 return i
-        if self.mapped_items():
-            return self.mapped_items()[0]
 
 
 class DropMayaAov(flow.ConnectAction):
