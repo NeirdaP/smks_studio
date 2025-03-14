@@ -94,6 +94,7 @@ class LightingTaskTracker(TaskTracker):
 
 class BaseLightingTask(ShotDispatcherTask):
     TASK_SHORT_TYPE = "LGT"
+    DEFAULT_ENV = "Lighting"
 
     inputs = copy_child(ShotProductTask.inputs, BaseLightingInputs).ui(show_filter=True)
     task_tracker = indexed_relation(flow.Child(LightingTaskTracker), 1)
