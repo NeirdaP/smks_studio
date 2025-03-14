@@ -1,5 +1,6 @@
 from kabaret import flow
 from smks_studio.flow.burrow.project import BurrowProject
+from smks_studio.flow.burrow.project.asset import Asset
 from . import project
 from . exception import AssetNotFoundException
 
@@ -12,7 +13,7 @@ def get_asset(kabaret_project, asset_name):
         asset_name (str): name of the asset
 
     Returns:
-        (smks_studio.flow.burrow.project.asset.Asset): asset object
+        (Asset): asset object
 
     """
     if not type(kabaret_project) is BurrowProject:
@@ -23,21 +24,27 @@ def get_asset(kabaret_project, asset_name):
         raise AssetNotFoundException(f"Asset '{asset_name}' was not found in project {kabaret_project.name()}")
 
 
+def get_sources_path(asset):
+    return asset.sources.get_root_path()
+
+
 def get_all_assets(kabaret_project):
     """
     Args:
-        kabaret_project:
+        kabaret_project (str|BurrowProject):
     Returns:
+        (list[Asset]): all assets objects of the project
     """
+    if type(kabaret_project) is str:
+        kabaret_project = project.get_project(kabaret_project)
+    return kabaret_project.assets.mapped_items()
 
 
 def get_asset_type(asset):
     """
-
     Args:
-        asset (smks_studio.flow.burrow.project.asset.Asset): asset object
+        asset (Asset): asset object
 
     Returns:
-
     """
     pass

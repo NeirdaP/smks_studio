@@ -58,3 +58,21 @@ def get_available_product_types_for_task(task_type):
 
     return task_type.AVAILABLE_PRODUCT_TYPES
 
+
+def get_product_default_name(task_object, product_type):
+    """
+
+    Args:
+        task_object (ProductTask):
+        product_type (type or str): Product type
+
+    Returns:
+        (str): Default name for the given product type and task
+
+    """
+    if type(product_type) is str:
+        product_type = get_product_type(product_type)
+    base_name = task_object.get_default_product_name()
+    return task_object.products.get_product_basename(base_name, product_type)
+
+
