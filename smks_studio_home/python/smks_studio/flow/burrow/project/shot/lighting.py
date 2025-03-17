@@ -97,6 +97,8 @@ class BaseLightingTask(ShotDispatcherTask):
     AVAILABLE_PRODUCT_TYPES = {
         MayaLightingRenderProduct
     }
+    DEFAULT_ENV = "Lighting"
+
     inputs = copy_child(ShotProductTask.inputs, BaseLightingInputs).ui(show_filter=True)
     task_tracker = indexed_relation(flow.Child(LightingTaskTracker), 1)
     maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
