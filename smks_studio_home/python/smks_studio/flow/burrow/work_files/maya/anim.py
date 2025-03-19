@@ -15,6 +15,7 @@ from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClien
     CreateTexturePreviewAction
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.flow.supa_nexus.dpa.file.work_file import InitializeWorkAction
 
 
 class AnimSupaSave(MayaSupaSaveClientAction):
@@ -320,9 +321,29 @@ class BaseMayaContextTools(MayaWorkContext):
         super(BaseMayaContextTools, self).on_maya_load()
 
 
+class DefaultActorTypeChoice(SmksChoiceValue):
+
+    CHOICES_DICT = {
+        MayaAnimActor.TYPENAME: MayaAnimActor,
+        MayaGPUActor.TYPENAME: MayaGPUActor}
+    CHOICES = list(CHOICES_DICT.keys())
+    DEFAULT = CHOICES[0]
+
+    def get_actor_type(self):
+        return self.CHOICES_DICT.get(self.get())
+
+
+class InitializeAnimWorkAction(InitializeWorkAction):
+    default_actor_types = flow.Param(
+        DefaultActorTypeChoice.DEFAULT,
+        DefaultActorTypeChoice)  # type: DefaultActorTypeChoice
+
+
 class BaseMayaAnimWork(MayaWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _maya_context = flow.Child(BaseMayaContextTools)
+
+    initialize_action = flow.Child(InitializeAnimWorkAction)  # type: InitializeAnimWorkAction
 
     def on_maya_load(self):
         """
@@ -447,6 +468,9 @@ class BaseMayaAnimWork(MayaWork):
 
     def pre_build_work(self):
         self._task.inputs.update_from_casting()
+        for ipt in self._task.inputs.mapped_items():
+            if type(ipt) is AssetActorInput:
+                ipt.actor.set_actor_type(self.initialize_action.default_actor_types.get_actor_type())
 
     def build(self, job, worker):
 
