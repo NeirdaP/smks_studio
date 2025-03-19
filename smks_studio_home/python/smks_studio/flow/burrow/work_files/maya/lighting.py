@@ -588,6 +588,16 @@ class MayaConfoRenderWork(MayaWork):
 
         return maya_utils.make_transforms("|".join(group))
 
+    def post_configure_scene(self, worker, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        super().post_configure_scene(worker, is_update)
+
+        # Hide SHADERS group
+        try:
+            maya_utils.cmds.hide("SHADERS")
+        except ValueError:
+            pass  # Group does not exist
+
 
 class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
     _work = flow.Parent()
