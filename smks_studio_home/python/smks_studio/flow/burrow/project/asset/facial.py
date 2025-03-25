@@ -148,7 +148,7 @@ class FacialTask(AssetProductTask):
         return MayaFacialWork
 
     def available_product_types(self):
-        return []
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return None

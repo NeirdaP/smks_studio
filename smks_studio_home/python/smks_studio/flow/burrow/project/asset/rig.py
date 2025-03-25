@@ -168,87 +168,6 @@ class RigTaskTracker(TaskTracker):
         return [rig]
 
 
-class RigTask(AssetProductTask):
-    TYPENAME = 'Rig'
-    TASK_SHORT_TYPE = "RIG"
-    DEFAULT_ENV = "Anim"
-    ICON = 'rig'
-    task_tracker = indexed_relation(flow.Child(RigTaskTracker), 1)
-
-    inputs = copy_child(AssetProductTask.inputs, RigInputs)
-
-    def __init__(self, parent, name):
-        super(RigTask, self).__init__(parent, name)
-
-        self._thread = None
-
-    @classmethod
-    def enabled_casting_actor_types(cls):
-        return [
-            MayaAnimActor, MayaGeoActor,
-            MayaLayoutActor, MayaGPUActor
-        ]
-
-    def available_work_types(self):
-        return [MayaRigWork]
-
-    def get_default_work_type(self, for_basename=''):
-        return MayaRigWork
-
-    def available_product_types(self):
-        return [RigModAlembic,
-                MayaAnimActor,
-                MayaGPUActor,
-                MayaGPUCacheActor,
-                MayaPosingOutputAlembic,
-                MayaAdditionalOutputAlembic]
-
-    def get_default_product_type(self):
-        return None
-
-    def process_actors(self, actors, build=True):
-        import time
-        for actor in actors:
-            time.sleep(1)
-            if not self._thread:
-                break
-            path = actor.get_direct_read_path()
-            if build or not os.path.exists(path):
-                try:
-                    actor.generate(do_publish=True, do_validate=True).wait()
-                except Exception as e:
-                    print(e)
-
-    def build_actors(self):
-        import threading
-
-        actor_types = [MayaAnimActor, MayaGPUCacheActor]
-        actors = []
-
-        for actor_type in actor_types:
-            actor = self.outputs.get_product_of_type(actor_type, create=True)
-            actor.pre_make_product()
-            actors.append(actor)
-        self._thread = threading.Thread(target=self.process_actors, args=[actors, True])
-        self._thread.start()
-        self.outputs.touch()
-
-    def on_validate(self, product):
-        super(RigTask, self).on_validate(product)
-
-        if isinstance(product, MayaRigWork):
-            # TODO: What to do with the Maya Layout Actor?
-            self.ensure_product_from_work(product, MayaAnimActor)
-            self.ensure_product_from_work(product, MayaGPUCacheActor)
-            self.ensure_product_from_work(product, MayaPosingOutputAlembic)
-            self.ensure_product_from_work(product, MayaAdditionalOutputAlembic)
-
-        if isinstance(product, MayaGPUCacheActor):
-            self.ensure_product_from_work(product, MayaGPUActor)
-
-        self.works.touch()
-
-
 class MayaLayoutActor(MayaActor):
     """
     Maya actor which import RigProduct but clean it to get the less controllers and rig stuff
@@ -580,3 +499,87 @@ class MayaGPUCacheActor(MayaActor):
                 message = "Initialize Product From %s:%s" % (source, source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
+
+
+class RigTask(AssetProductTask):
+    TYPENAME = 'Rig'
+    TASK_SHORT_TYPE = "RIG"
+    DEFAULT_ENV = "Anim"
+    ICON = 'rig'
+    AVAILABLE_PRODUCT_TYPES = {
+        RigModAlembic,
+        MayaAnimActor,
+        MayaGPUActor,
+        MayaGPUCacheActor,
+        MayaPosingOutputAlembic,
+        MayaAdditionalOutputAlembic
+    }
+    task_tracker = indexed_relation(flow.Child(RigTaskTracker), 1)
+
+    inputs = copy_child(AssetProductTask.inputs, RigInputs)
+
+    def __init__(self, parent, name):
+        super(RigTask, self).__init__(parent, name)
+
+        self._thread = None
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        return [
+            MayaAnimActor, MayaGeoActor,
+            MayaLayoutActor, MayaGPUActor
+        ]
+
+    def available_work_types(self):
+        return [MayaRigWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaRigWork
+
+    def available_product_types(self):
+        return self.AVAILABLE_PRODUCT_TYPES
+
+    def get_default_product_type(self):
+        return None
+
+    def process_actors(self, actors, build=True):
+        import time
+        for actor in actors:
+            time.sleep(1)
+            if not self._thread:
+                break
+            path = actor.get_direct_read_path()
+            if build or not os.path.exists(path):
+                try:
+                    actor.generate(do_publish=True, do_validate=True).wait()
+                except Exception as e:
+                    print(e)
+
+    def build_actors(self):
+        import threading
+
+        actor_types = [MayaAnimActor, MayaGPUCacheActor]
+        actors = []
+
+        for actor_type in actor_types:
+            actor = self.outputs.get_product_of_type(actor_type, create=True)
+            actor.pre_make_product()
+            actors.append(actor)
+        self._thread = threading.Thread(target=self.process_actors, args=[actors, True])
+        self._thread.start()
+        self.outputs.touch()
+
+    def on_validate(self, product):
+        super(RigTask, self).on_validate(product)
+
+        if isinstance(product, MayaRigWork):
+            # TODO: What to do with the Maya Layout Actor?
+            self.ensure_product_from_work(product, MayaAnimActor)
+            self.ensure_product_from_work(product, MayaGPUCacheActor)
+            self.ensure_product_from_work(product, MayaPosingOutputAlembic)
+            self.ensure_product_from_work(product, MayaAdditionalOutputAlembic)
+
+        if isinstance(product, MayaGPUCacheActor):
+            self.ensure_product_from_work(product, MayaGPUActor)
+
+        self.works.touch()

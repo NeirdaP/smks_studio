@@ -37,58 +37,6 @@ class MayaShadingRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendShadingToProdTracker)
 
 
-class MayaShadingTask(AssetDispatcherTask):
-    ICON = "shading"
-    TYPENAME = "Shading"
-    DEFAULT_ENV = "Lighting"
-    TASK_SHORT_TYPE = "SHD"
-
-    _asset = flow.Parent(2)
-    task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
-
-    maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
-    maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
-
-    def available_work_types(self):
-        return [MayaShadingWork]
-
-    def get_default_work_type(self, for_basename=''):
-        return MayaShadingWork
-
-    def default_images_product(self):
-        return self.get_product_of_type(MayaShadingRenderProduct, create=True)
-
-    def get_shot(self):
-        """
-        Compatibility for dispatcher submit
-        TODO: make get_entity()
-        """
-        return self._asset
-
-    def available_product_types(self):
-        return [
-            MayaRenderActor,
-            MayaAssActor,
-            MayaProxyActor,
-            MayaBifrostActor,
-            MayaShadingRenderProduct,
-            MayaDisplayShader,
-            MayaRenderShader
-        ]
-
-    def on_validate(self, validated):
-        super(MayaShadingTask, self).on_validate(validated)
-        if isinstance(validated, MayaShadingWork):
-            self.ensure_product_from_work(validated, MayaRenderActor)
-            self.ensure_product_from_work(validated, MayaAssActor)
-            self.ensure_product_from_work(validated, MayaBifrostActor)
-            self.ensure_product_from_work(validated, MayaDisplayShader)
-            self.ensure_product_from_work(validated, MayaRenderShader)
-
-        if isinstance(validated, MayaAssActor):
-            self.ensure_product_from_work(validated, MayaProxyActor)
-
-
 class SubdivTypeChoices(SmksChoiceValue):
     CHOICES = ["none", "catclark", "linear"]
     DEFAULT = CHOICES[1]
@@ -176,6 +124,7 @@ class MayaAssActor(MayaActor):
                 f"Missing attribute '{AddToRenderActorAction.SUBDIV_ITERATIONS_ATTRIBUTE}' on render actor set"
                 f"\nWill take default value {self.subdiv_type.get()}"
             )
+
 
 class MayaProxyActor(MayaActor):
     """
@@ -517,6 +466,58 @@ class MayaBifrostActor(MayaActor):
 
     def update_from_source(self, source, wait_timeout=0):
         return
+
+
+class MayaShadingTask(AssetDispatcherTask):
+    ICON = "shading"
+    TYPENAME = "Shading"
+    DEFAULT_ENV = "Lighting"
+    TASK_SHORT_TYPE = "SHD"
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaRenderActor,
+        MayaAssActor,
+        MayaProxyActor,
+        MayaBifrostActor,
+        MayaShadingRenderProduct,
+        MayaDisplayShader,
+        MayaRenderShader
+    }
+    _asset = flow.Parent(2)
+    task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
+
+    maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
+    maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
+
+    def available_work_types(self):
+        return [MayaShadingWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaShadingWork
+
+    def default_images_product(self):
+        return self.get_product_of_type(MayaShadingRenderProduct, create=True)
+
+    def get_shot(self):
+        """
+        Compatibility for dispatcher submit
+        TODO: make get_entity()
+        """
+        return self._asset
+
+    def available_product_types(self):
+        return self.AVAILABLE_PRODUCT_TYPES
+
+    def on_validate(self, validated):
+        super(MayaShadingTask, self).on_validate(validated)
+        if isinstance(validated, MayaShadingWork):
+            self.ensure_product_from_work(validated, MayaRenderActor)
+            self.ensure_product_from_work(validated, MayaAssActor)
+            self.ensure_product_from_work(validated, MayaBifrostActor)
+            self.ensure_product_from_work(validated, MayaDisplayShader)
+            self.ensure_product_from_work(validated, MayaRenderShader)
+
+        if isinstance(validated, MayaAssActor):
+            self.ensure_product_from_work(validated, MayaProxyActor)
 
 
 def import_and_assign_render_shader(asset, namespace=""):
