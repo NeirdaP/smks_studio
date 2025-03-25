@@ -32,6 +32,9 @@ class GroomShotTask(ShotProductTask):
     TYPENAME = "Groom"
     TASK_SHORT_TYPE = "GRM"
     ICON = "mustache"
+    AVAILABLE_PRODUCT_TYPES = {
+        HoudiniFxBlastProduct
+    }
     task_tracker = indexed_relation(flow.Child(GroomShotTaskTracker), 1)
 
     def get_default_work_type(self, for_basename=""):
@@ -44,7 +47,7 @@ class GroomShotTask(ShotProductTask):
         return []
 
     def available_product_types(self):
-        return [HoudiniFxBlastProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_montage(self):
         return self.get_shot().get_montage()
