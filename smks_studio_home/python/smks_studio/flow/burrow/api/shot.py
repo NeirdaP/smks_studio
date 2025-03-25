@@ -1,7 +1,7 @@
 
 def get_sequence(project, sequence_name):
-    pass
+    raise NotImplementedError()
 
 
 def get_shot(project, sequence, shot_name):
-    pass
+    raise NotImplementedError()

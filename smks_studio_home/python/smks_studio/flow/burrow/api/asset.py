@@ -47,4 +47,4 @@ def get_asset_type(asset):
 
     Returns:
     """
-    pass
+    raise NotImplementedError()
