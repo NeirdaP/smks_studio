@@ -15,7 +15,9 @@ from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.entity import Entity, EntityWithCastingAndMontage
 from smks_studio.flow.common.task.tasks import AddTask
+from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.burrow.project.casting import CastInShots, CastInSequences
+from smks_kabaret.flow import indexed_relation
 
 
 class SetTasks(Tasks):
@@ -63,10 +65,23 @@ class ChangePack(SmksAction):
             self._set.root().project().sets.touch()
 
 
+class SetSourcesFolder(Browser):
+    set = flow.Parent()
+
+    def get_root_path(self):
+        return self.set.path() + '/' + self.name()
+
+
 class Set(EntityWithCastingAndMontage):
     ICON = "set"
     TYPENAME = "Set"
     ASSET_SHORT_TYPE = "SETS"
+
+    AVAILABLE_TASK_TYPES = {
+            SetDressTask.TYPENAME: SetDressTask,
+            MayaConfoRenderSetTask.TYPENAME: MayaConfoRenderSetTask,
+            MayaSetLightingTask.TYPENAME: MayaSetLightingTask,
+        }
 
     TASKS_ORDER = {
         SetDressTask: 50,
@@ -74,6 +89,7 @@ class Set(EntityWithCastingAndMontage):
         MayaSetLightingTask: 60,
     }
 
+    sources = indexed_relation(flow.Child(SetSourcesFolder), 1)
     casting = flow.Child(SetCasting).ui(show_filter=True)
     pack = flow.Param("").ui(hidden=True)
     tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
@@ -87,13 +103,6 @@ class Set(EntityWithCastingAndMontage):
 
     def __init__(self, parent, name):
         super(Set, self).__init__(parent, name)
-
-        # Must define task_types as an attribute
-        self.task_types = {
-            "Set Dress": SetDressTask,
-            "Confo Render": MayaConfoRenderSetTask,
-            "Lighting": MayaSetLightingTask,
-        }
 
         # Create SetDress task by default
         if not self.tasks.has_mapped_name(SetDressTask.TYPENAME):
@@ -117,7 +126,7 @@ class Set(EntityWithCastingAndMontage):
         return "{}_ST_{}".format(self.root().project().name(), self.name())
 
     def available_task_types(self):
-        return self.task_types
+        return self.AVAILABLE_TASK_TYPES
 
     def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
@@ -132,7 +141,7 @@ class Set(EntityWithCastingAndMontage):
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
-            type_ = self.task_types.get(name, SetProductTask)
+            type_ = self.AVAILABLE_TASK_TYPES.get(name, SetProductTask)
             self.tasks.change_type(name, type_)
 
     def clean_tasks(self):

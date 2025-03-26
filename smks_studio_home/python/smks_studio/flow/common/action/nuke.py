@@ -9,7 +9,6 @@ import logging
 
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 from .nuke_client_actions import NukeContextTools
 

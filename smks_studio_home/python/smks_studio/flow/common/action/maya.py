@@ -6,7 +6,6 @@ import logging
 
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
 
@@ -51,7 +50,7 @@ class MayaEdit(EditAction):
                 return parent.get_maya_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        logging.getLogger('kabaret.organ.maya').warning("There is no maya settings defined. Default settings will be used...")
+        logging.getLogger('kabaret.smks_studio.maya').warning("There is no maya settings defined. Default settings will be used...")
         return self.root().project().get_default_settings().maya
 
 
@@ -77,7 +76,7 @@ class MayaEditor(AbstractEditor):
         except:
             import traceback
 
-            logging.getLogger('kabaret.smks_studio.maya').debug('No Maya context found for %s<%r>'
+            logging.getLogger("kabaret.smks_studio.maya").debug('No Maya context found for %s<%r>'
                                                                   % (edited_object.name(), edited_object))
             context_node = self._action._no_context
         return context_node
@@ -89,5 +88,5 @@ class MayaEditor(AbstractEditor):
                 return parent.get_maya_settings()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        logging.getLogger('kabaret.organ.maya').warning("There is no maya settings defined. Default settings will be used...")
+        logging.getLogger("kabaret.smks_studio.maya").warning("There is no maya settings defined. Default settings will be used...")
         return self._project.get_default_settings().maya

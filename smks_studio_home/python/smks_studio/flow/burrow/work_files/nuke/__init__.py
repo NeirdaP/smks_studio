@@ -223,9 +223,9 @@ class CompSequenceSettings(dispatcher_submit.SequenceSettingsGroup):
 
 class CompSubmitAction(dispatcher_submit.SubmitRenderAction):
     """
-This action send a Muster Job configured for running a Nuke Rendering
+This action send a Dispatcher Job configured for running a Nuke Rendering
 You can change the following Job parameters:
- * Muster Job Generic Parameters such as priority or Packet Size
+ * Dispatcher Job Generic Parameters such as priority or Packet Size
  * Nuke Render Parameters, you can define which outputs must be rendered
  * Sequence Settings which override the shot info such as start and end frame
  * Image Settings which  override the sequence format such as the resolution

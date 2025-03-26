@@ -150,7 +150,7 @@ class ExportSequenceAction(ConvertVideoAction):
                                                                               working_directory=working_dir,
                                                                               **parameters)
 
-        logging.getLogger('kabaret.organ.file').debug(repr(args))
+        logging.getLogger('kabaret.smks_studio.file').debug(repr(args))
         return args
 
     def color_spaced_run(self):
@@ -207,7 +207,7 @@ class ExportSequenceAction(ConvertVideoAction):
                                                                               working_directory=working_dir,
                                                                               **parameters)
 
-        logging.getLogger('kabaret.organ.file').debug(repr(args))
+        logging.getLogger('kabaret.smks_studio.file').debug(repr(args))
 
         command_args = ['start', 'cmd', '/K'] + args  # use /K instead of /C to keep shell open ?
 

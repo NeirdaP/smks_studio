@@ -272,14 +272,6 @@ class SplitJob(MayaLocalJob):
             worker.message("Waiting for blast %s" % job.oid())
             job.wait()
 
-        try:
-            confo = self._sequence.get_task("Confo_Layout")
-        except flow.MappedNameError:
-            pass
-        else:
-            confo.bab.build()
-            confo.bab.send_to_prod_tracker(True)
-
 
 class SplitJobs(SingleRunningJobs):
 

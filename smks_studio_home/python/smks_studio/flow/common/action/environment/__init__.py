@@ -202,13 +202,6 @@ class PluginEnvironments(flow.Map):
             )
         except ImportError:
             object_type = None
-            if 'organ' in object_qualified_type_name:
-                try:
-                    object_type = self._mng.qualified_type_name_to_type(
-                        object_qualified_type_name.replace('organ', 'common')
-                    )  # Hack due to a refactor of Organ
-                except ImportError:
-                    pass
             if not object_type:
                 mapped_type = self.mapped_type()
                 object_type = mapped_type

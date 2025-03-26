@@ -14,13 +14,9 @@ import smks_studio.flow.common.dispatcher.jobs
 from smks_kabaret.flow import SmksObject
 from smks_studio.utils.flow_utils import ActionMirror
 
-
-# smks_studio.flow.organ imports
-
-
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
-from smks_studio.flow.common.action.images import MrViewerBABs, RVPlayerVersions
+from smks_studio.flow.common.action.images import RVPlayerVersions
 from smks_studio.flow.common.browsing.browser import FolderBrowser
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
@@ -43,7 +39,7 @@ def render_blast(
     NB_STEPS = 10
 
     worker.set_log_filename(log_filename)
-    logger = logging.getLogger('kabaret.organ.blast')
+    logger = logging.getLogger("kabaret.smks_studio.blast")
 
     _tmp_directory = tempfile.mkdtemp(suffix=os.path.basename(anim_scene.split('.')[0]), prefix='blast_')
     blast_path = os.path.join(_tmp_directory, blast_name)
@@ -239,17 +235,6 @@ class CamNamesValue(dispatcher_submit.SettingValue):
         return v
 
 
-class BlastDisplayTypes(flow.values.MultiChoiceValue):
-
-    def choices(self):
-        from ...organ_procs.assets.maya.playblast.playblast_manager import _DISPLAY_TYPE_TO_MENU_NAME
-        return _DISPLAY_TYPE_TO_MENU_NAME.keys()
-
-    def get_menu_name(self):
-        from ...organ_procs.assets.maya.playblast.playblast_manager import _DISPLAY_TYPE_TO_MENU_NAME
-        return _DISPLAY_TYPE_TO_MENU_NAME[self.get()]
-
-
 class BlastDisplayOptions(flow.values.MultiChoiceValue):
     # NOTE: See playblast_manager.ALL_DISPLAY_OPTION_TYPES
     CHOICES = [
@@ -258,302 +243,6 @@ class BlastDisplayOptions(flow.values.MultiChoiceValue):
         'DepthOfFieldDisplayOption',
         'AntiAliasingDisplayOption',
     ]
-
-
-class BlastParams(SmksObject):
-    _parent = flow.Parent()
-    _anim = flow.Parent(3)
-
-    cam_names = flow.Param('', CamNamesValue)
-    sound_name = flow.Param('')
-    first = flow.Param('', dispatcher_submit.FirstFrameValue)
-    last = flow.Param('', dispatcher_submit.LastFrameValue)
-    range = flow.Computed()
-    width = flow.Param('', dispatcher_submit.WidthValue)
-    height = flow.Param('', dispatcher_submit.HeightValue)
-    scale = flow.Param(0.5)
-    bg_color = flow.Param(ColorChoice.get_default(), ColorChoice)
-    display_types = flow.Param([], BlastDisplayTypes)
-    display_options = flow.Param([], BlastDisplayOptions)
-
-    def __init__(self, parent, name):
-        super(BlastParams, self).__init__(parent, name)
-        self.params_ui = None
-        self.buttons = None
-
-    def compute_child_value(self, child_value):
-        if child_value is self.range:
-            self.range.set([int(self.first.get_default_value()),
-                            int(self.last.get_default_value())])
-            return
-        return super(BlastParams, self).compute_child_value(child_value)
-
-    def get_dispatcher_group(self):
-        return self._parent.get_dispatcher_group()
-
-    def playblast_dialog(self):
-        from qtpy import QtWidgets
-
-        from ...organ_procs.maya.playblast.playblast_gui import PlayBlastParams
-        from ...organ_procs.assets.maya.playblast.playblast_manager import PlayBlastManager
-
-        _submit_ = self
-
-        class StandalonePlayBlastManager(PlayBlastManager):
-
-            def get_render_size(self):
-                return int(_submit_.width.get_default_value()), int(_submit_.height.get_default_value())
-
-            def get_available_audios(self):
-                import re
-                audio_node_pattern = re.compile("createNode audio -n\s+\"(\w+)\"")
-                audios = []
-                with open(self.scene_path) as fp:
-                    line = fp.readline()
-                    while line:
-                        if line.startswith("create"):
-                            match = audio_node_pattern.search(line)
-                            if match:
-                                audios.append(match.group(1))
-                        line = fp.readline()
-                return audios
-
-        dialog = QtWidgets.QDialog()
-        dialog.manager = StandalonePlayBlastManager(self.range, None, None, None, None, None,
-                                                    self.cam_names.resolved(),
-                                                    self._anim.blast.folder.dirname.get(), self._anim.scene.path())
-
-        dialog.setLayout(QtWidgets.QVBoxLayout())
-        self.params_ui = PlayBlastParams(dialog)
-        self.params_ui.start.setText(str(self.first.get_default_value()))
-        self.params_ui.end.setText(str(self.last.get_default_value()))
-        self.buttons = QtWidgets.QDialogButtonBox()
-        self.buttons.addButton("Submit", QtWidgets.QDialogButtonBox.AcceptRole)
-        self.buttons.accepted.connect(dialog.accept)
-        self.buttons.rejected.connect(dialog.reject)
-        dialog.layout().addWidget(self.params_ui)
-        dialog.layout().addWidget(self.buttons)
-        if dialog.exec_() == QtWidgets.QDialog.Accepted:
-            self.update_params()
-            return True
-        return False
-
-    def update_params(self):
-        if self.params_ui:
-            self.cam_names.set(self.params_ui.camera.currentText())
-            self.sound_name.set(self.params_ui.sound.currentText())
-            self.first.set(int(self.params_ui.start.text()))
-            self.last.set(int(self.params_ui.end.text()))
-            self.width.set(int(self.params_ui.width.text()))
-            self.height.set(int(self.params_ui.height.text()))
-            self.scale.set(float(self.params_ui.scale_options[self.params_ui.scale_combo.currentIndex()][1]))
-            self.display_types.set(list(self.params_ui.display_configs[self.params_ui.display_combo.currentIndex()][1]))
-            self.display_options.set(
-                [display_option.__class__.__name__ for display_option in self.params_ui.display_options if
-                 display_option.active])
-            self.bg_color.set([float(i) for i in self.params_ui.bg_color.text().split(',')])
-
-    def reset(self):
-        self.cam_names.reset()
-        self.sound_name.set('')
-        self.first.reset()
-        self.last.reset()
-        self.width.reset()
-        self.height.reset()
-        self.scale.set(1.0)
-        self.display_types.set([])
-        self.display_options.set([])
-        self.bg_color.reset()
-
-    def as_dict(self):
-        return dict(
-            cam_names=self.cam_names.resolved(),
-            sound_name=self.sound_name.get(),
-            first=self.first.resolved(),
-            last=self.last.resolved(),
-            width=self.width.resolved(),
-            height=self.height.resolved(),
-            scale=self.scale.get(),
-            display_types=self.display_types.get(),
-            display_options=self.display_options.get(),
-            bg_color=self.bg_color.get(),
-        )
-
-
-class SubmitMusterAction(dispatcher_submit.SubmitAction):
-    _blast_submit_group = flow.Parent()
-    _anim = flow.Parent(2)
-
-    blast_settings = flow.Child(BlastParams).ui(hidden=True)
-    version = flow.Param(BlastRenderJob.NEW_VERSION).ui(
-        placeholder='(New version is created by default)')  # dispatcher_submit.SubmitVersion too long to load
-    publish_message = flow.SessionParam('')
-    validate = flow.SessionParam(False).ui(editor='bool')
-    job_settings = flow.Child(JobSettingsGroup).ui(hidden=True)
-
-    ICON = 'muster8'
-    CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
-
-    def get_buttons(self):
-        self.message.set('Submit playblast to Muster:')
-        return [self.CANCEL, self.OK, self.WITH_LAST_PARAM]
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-        if button != self.WITH_LAST_PARAM:
-            if not self.blast_settings.playblast_dialog():
-                return
-        result = super(SubmitMusterAction, self).run(button)
-        self._blast_submit_group.maya_jobs.touch()
-        return result
-
-    def get_shot(self):
-        return self._anim.shot
-
-    def get_montage(self):
-        return self.get_shot().get_montage()
-
-    def reset(self):
-        self.blast_settings.reset()
-        self.job_settings.reset()
-
-    def as_dict(self):
-        settings = self.blast_settings.as_dict()
-        settings.update(self.job_settings.as_dict())
-        return settings
-
-
-class SubmitBlastAction(RunJobAction):
-    _blast_submit_group = flow.Parent()
-    _anim = flow.Parent(2)
-
-    blast_settings = flow.Child(BlastParams).ui(hidden=True)
-
-    version = flow.Param(BlastRenderJob.NEW_VERSION).ui(
-        placeholder='(New version is created by default)')  # dispatcher_submit.SubmitVersion too long to load
-    publish_message = flow.SessionParam('')
-    validate = flow.SessionParam(False).ui(editor='bool')
-    show_console = flow.SessionParam(False).ui(editor='bool')
-
-    CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
-
-    def get_dispatcher_group(self):
-        return self._blast_submit_group
-
-    def _get_jobs(self, button):
-        return self._blast_submit_group.maya_jobs
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set('Run playblast job:')
-        return [self.CANCEL, self.OK]
-
-    def _configure_job(self, job, button):
-        job.publish_message.set("<MAYAPY> " + self.publish_message.get())
-        job.validate.set(self.validate.get())
-        job.show_console.set(self.show_console.get())
-        job.set_settings(self.as_dict())
-
-    def run(self, button):
-        if button != self.CANCEL:
-            if button != self.WITH_LAST_PARAM:
-                if not self.blast_settings.playblast_dialog():
-                    return
-            return super(SubmitBlastAction, self).run(button)
-
-    def get_shot(self):
-        return self._anim.shot
-
-    def get_montage(self):
-        return self.get_shot().get_montage()
-
-    def as_dict(self):
-        return self.blast_settings.as_dict()
-
-
-class BlastSubmitJobs(dispatcher_submit.DispatcherSubmitGroup):
-    ICON = 'object'
-
-    _anim = flow.Parent()
-
-    submit = flow.Child(SubmitMusterAction).ui(hidden=True, label="Muster Submit")
-    jobs = flow.Child(smks_studio.flow.common.dispatcher.jobs.DispatcherJobs).ui(hidden=True)
-    local_submit = flow.Child(SubmitBlastAction).ui(label="Local Submit")
-    maya_jobs = flow.Child(BlastRenderJobs)
-
-    def _fill_ui(self, ui):
-        try:
-            current_user = self.root().session().cmds.Flow.current_user()
-        except AttributeError:
-            return
-        ui['hidden'] = True
-
-    def get_settings(self):
-        return self.submit
-
-    def get_image_settings(self):
-        return self._anim.get_image_settings()
-
-    def get_setting_names_for_job_row(self):
-        return ['version']
-
-    def get_shot(self):
-        return self._anim.shot
-
-    def get_montage(self):
-        return self.get_shot().get_montage()
-
-    def get_render_file_object(self):
-        return self._anim.blast.folder
-
-    def get_render_folders(self):
-        return self._anim.blast.folder
-
-    def get_dept(self):
-        return 'Anim'
-
-    def get_default_extension(self):
-        return 'png'
-
-    def get_environment_namespace(self):
-        return "Maya"
-
-    def get_env(self):
-        env = self._anim.scene.maya_edit.get_environment_dict('', for_rendering=True)
-        env['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'  # force usage of DirectX 11 instead of OpenGL
-        return env
-
-    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    render_folders, settings_dict, environment,
-                     job_start_callback_oid, job_end_callback_oid, job_folder_path=None):
-
-        pools = settings_dict['job.pool']
-        priority = settings_dict['job.priority']
-        packet_size = settings_dict['job.packet_size']
-        paused = settings_dict['job.paused']
-
-        job = self.maya_jobs.create_job()
-        job.publish_message.set("<MAYAPY> " + self.submit.publish_message.get())
-        job.validate.set(self.submit.validate.get())
-        job.set_settings(settings_dict)
-
-        worker_module_name = "smks_studio.flow.organ.run_mayapy"
-        args = ' '.join([
-            '-m',
-            worker_module_name,
-            job.oid()
-        ])
-        env = self.get_env()
-
-        job_ids = dispatcher.submit_script_job(
-            scene_object,
-            r"R:\third_party\PythonKBR\python.exe", args, dept, scene_object, env=env, pools=pools,
-            priority=priority, packet_size=packet_size, paused=paused
-        )
-        return job_ids
 
 
 class BlastFolder(ReviewableFolder):
@@ -709,41 +398,6 @@ class PublishBlastAction(flow.Action):
         }
 
 
-class ShotBABAction(MrViewerBABs):
-    shot = flow.Parent(3)
-
-    def _get_bab_center_shot(self):
-        return self.shot
-
-    def _get_shot_valid_blast_path(self, shot):
-        blast_folder = shot.anim.blast.folder.dirname.get()
-        d, b = os.path.split(blast_folder)
-        return os.path.normpath(
-            os.path.join(
-                d,
-                'VALID=' + b,
-                b.split('-', 1)[0] + '-anim_blasts.#.png'
-            )
-        )
-
-    def _get_shot_sound(self, shot):
-        return None  # no sound in organ shots...
-
-    def _get_blast_seq_path(self, blast_path):
-        # not in blast manager, just use the last valid:
-        return self._get_shot_valid_blast_path(self.shot)
-
-    def _get_reel_folder(self, path):
-        project = self.root().project()
-        work_path = os.path.dirname(self.shot.anim.blast.folder.dirname.get())
-        repo, sub = project.get_repo_path(work_path)
-        path = repo + sub
-        reels = os.path.join(path, 'REELS')
-        if not os.path.exists(reels):
-            os.makedirs(reels)
-        return reels
-
-
 class BlastPlayAction(RVPlayerVersions):
     _blast_group = flow.Parent()
 
@@ -786,7 +440,6 @@ class PlayBlastGroup(SmksObject, FolderMixin):
 
     def update_products(self):
         self.folder.update_products_list()
-        self.get_shot().sequence.update_bab()
 
     def on_validate(self, rvs_file):
         import threading

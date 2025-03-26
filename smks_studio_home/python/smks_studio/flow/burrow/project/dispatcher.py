@@ -60,7 +60,7 @@ class DispatcherTaskMixin(object):
         else:
             status = task_statuses.to_check.get()
 
-        # Make a job to convert video on muster
+        # Make a job to convert video on dispatcher
         job_name = "Conversion of {}".format(ended_job["name"])
         job_env = get_current_kabaret_environment()
         smks_folder = self.root().session().get_actor("Flow").get_object(

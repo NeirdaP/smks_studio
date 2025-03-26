@@ -37,7 +37,7 @@ from .anim import AnimTask
 from .comp import CompTask
 from .lighting import MayaLightingTask, MayaConfoRenderTask
 from .polish import PolishTask
-from .shot_task import ShotProductTask, WhichToSend, BurninOptions
+from .shot_task import ShotProductTask
 
 
 class ShotTasksChoices(SmksMultiChoice):
@@ -435,6 +435,16 @@ class ShotRemoveFromMapAction(GenericRemoveFromMapAction):
 class Shot(EntityWithCastingAndMontage):
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
 
+    AVAILABLE_TASK_TYPES = {
+            CameraTask.TYPENAME: CameraTask,
+            AnimTask.TYPENAME: AnimTask,
+            GroomShotTask.TYPENAME: GroomShotTask,
+            MayaConfoRenderTask.TYPENAME: MayaConfoRenderTask,
+            MayaLightingTask.TYPENAME: MayaLightingTask,
+            CompTask.TYPENAME: CompTask,
+            PolishTask.TYPENAME: PolishTask,
+            FXTask.TYPENAME: FXTask
+        }
     TASKS_ORDER = {
         LayoutTask: 20,
         CameraTask: 1,
@@ -478,19 +488,6 @@ class Shot(EntityWithCastingAndMontage):
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
         settings = self.root().project().settings
-        lighting_task_type = settings.get_lighting_task_type()
-
-        self.task_types = {
-            "Camera": CameraTask,
-            "Animation": AnimTask,
-            "Groom": GroomShotTask,
-            "Confo Render": MayaConfoRenderTask,
-            "Lighting": lighting_task_type,
-            "Compositing": CompTask,
-            "Polish": PolishTask,
-            "FX": FXTask
-        }
-
         self.reset_tasks_types()
 
     def get_task_order(self, task):
@@ -787,13 +784,13 @@ class Shot(EntityWithCastingAndMontage):
         Use TASK_TYPES dict to redefine task types
         """
         for name in self.tasks.mapped_names():
-            type = self.task_types.get(name, None)
+            type = self.AVAILABLE_TASK_TYPES.get(name, None)
             if type is not None:
                 self.tasks.change_type(name, type)
         self.tasks.mapped_items()  # call reordering
 
     def available_task_types(self):
-        return self.task_types
+        return self.AVAILABLE_TASK_TYPES
 
     def path_dirname(self):
         return os.path.join(super(Shot, self).path_dirname(), self.FOLDER)
@@ -1154,23 +1151,11 @@ class ToggleSequenceAction(flow.Action):
         ui['icon'] = "show" if not self._tasks._show_sequences.get() else "hide"
 
 
-class BABTaskChoice(flow.values.ChoiceValue):
-    CHOICES = ['Animation', 'Lighting', 'Compositing']
-
-
 class SequencesChoices(SmksMultiChoice):
     _shots = flow.Parent(2)
 
     def unfiltered_choices(self):
         return [shot for shot in self._shots.mapped_names() if 'Sh' not in shot]
-
-
-class WhichBABsToSend(WhichToSend):
-    _make_bab = flow.Parent()
-
-    BOTH = 'Both BAB'
-    CHOICES = [WhichToSend.NONE, WhichToSend.BURNED,
-               WhichToSend.RAW, BOTH]
 
 
 class AddShot(AddTask):

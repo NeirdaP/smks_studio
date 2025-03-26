@@ -1,6 +1,4 @@
-'''
-    smks_studio.organ blender Startup Stuff
-'''
+
 import os
 import logging
 from threading import Timer, Thread

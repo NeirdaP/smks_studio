@@ -1321,7 +1321,7 @@ class PublishFilesAction(flow.Action):
         error = False
         message = ''
 
-        logger = logging.getLogger('kabaret.organ.reversion')
+        logger = logging.getLogger('kabaret.smks_studio.reversion')
         vs_system = self.root().project().versioning_system()
 
         for scene in self.scenes_to_validate():

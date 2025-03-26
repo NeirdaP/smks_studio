@@ -49,18 +49,6 @@ class KritaEdit(EditAction):
         return env
 
     def _get_command_args(self, button):
-        from smks_studio.flow.organ.organ_procs.krita import configure_krita_startup, init_document
-        edited_path = self._get_edited_path(button)
-        args = [
-            edited_path,
-            self._get_edited_object().inputs(),
-            {
-                'color_model': 'RGBA',
-                'fps': self._get_edited_object().get_image_settings().frame_rate.get()
-            }
-        ]
-        script_file = init_document.__file__.replace('.pyc', '.py')
-        configure_krita_startup(script_file, args, self._get_edited_object().output())
 
         executable = self._get_executable(button)
         return [executable]

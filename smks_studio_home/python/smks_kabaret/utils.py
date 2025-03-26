@@ -171,7 +171,7 @@ class ParentLoggedFuncAction(flow.Action):
             str(i) for i in (stamp,)+txt
         )+'\n'
         if self.print_progress.get():
-            logging.getLogger('kabaret.organ.utils').debug(message)
+            logging.getLogger('kabaret.smks_studio.utils').debug(message)
         self._log_fh.write(message)
 
 

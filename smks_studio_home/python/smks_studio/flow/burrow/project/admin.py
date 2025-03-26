@@ -9,12 +9,8 @@ from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
 
 from smks_kabaret.flow import SmksObject, SmksAction
 
-from smks_studio.flow.common.action.edit_action import TextEditorsAction
-from smks_studio.flow.common.file.file import File
-
 from smks_studio.flow.common.file.versa_file import VersaSystem
 
-from smks_studio.flow.common.dispatcher.muster import Muster
 from smks_studio.flow.common.dispatcher.deadline import Deadline
 
 from smks_studio.flow.common.prod_trackers.aquarium import AquariumClient
@@ -223,8 +219,8 @@ class ProdTrackerSettings(SmksObject):
 
 
 class DispatcherChoice(flow.values.ChoiceValue):
-    MUSTER, DEADLINE = "Muster", "Deadline"
-    CHOICES = [MUSTER, DEADLINE]
+    DEADLINE = "Deadline"
+    CHOICES = [DEADLINE]
     DEFAULT = DEADLINE
 
 
@@ -233,7 +229,6 @@ class DispatcherSettings(SmksObject):
     ICON = "dependency"
 
     system = flow.Param(DispatcherChoice.DEFAULT, DispatcherChoice)
-    muster = flow.Child(Muster)
     deadline = flow.Child(Deadline)
 
 

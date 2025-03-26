@@ -588,6 +588,16 @@ class MayaConfoRenderWork(MayaWork):
 
         return maya_utils.make_transforms("|".join(group))
 
+    def post_configure_scene(self, worker, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        super().post_configure_scene(worker, is_update)
+
+        # Hide SHADERS group
+        try:
+            maya_utils.cmds.hide("SHADERS")
+        except ValueError:
+            pass  # Group does not exist
+
 
 class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
     _work = flow.Parent()
@@ -720,14 +730,17 @@ class MayaLightingWork(MayaConfoRenderWork):
 
         default_aov = aov_map.get_default()
         if default_aov:
-            aov_path = aov_map.get_default().get_direct_read_path()
-            if not os.path.exists(aov_path):
-                worker.warning("Cannot load AOV settings from {}".format(aov_path))
-            else:
-                maya_utils.import_aovs(aov_path)
+            aov = aov_map.get_default()
+            if aov:
+                aov_path = aov.get_direct_read_path()
+                if not os.path.exists(aov_path):
+                    worker.warning("Cannot load AOV settings from {}".format(aov_path))
+                else:
+                    maya_utils.import_aovs(aov_path)
+
         default_render_settings = render.get_default()
         if default_render_settings:
-            render_settings_path = render.get_default().get_direct_read_path()
+            render_settings_path = default_render_settings.get_direct_read_path()
             if not os.path.exists(render_settings_path):
                 worker.warning("Cannot load Render settings from {}".format(render_settings_path))
             else:

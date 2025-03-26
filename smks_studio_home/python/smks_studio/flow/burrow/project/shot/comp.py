@@ -48,6 +48,9 @@ class CompTask(ShotDispatcherTask):
     TASK_SHORT_TYPE = "CMP"
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
+    AVAILABLE_PRODUCT_TYPES = {
+        CompRenderProduct
+    }
     task_tracker = indexed_relation(flow.Child(CompTaskTracker), 1)
 
     write_nodes = flow.Param(dict()).ui(editable=False).ui(hidden=True)
@@ -75,7 +78,7 @@ class CompTask(ShotDispatcherTask):
         return NukeWork
 
     def available_product_types(self):
-        return [CompRenderProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def default_product(self):
         for product in self.products.mapped_items():
@@ -112,9 +115,6 @@ class CompTask(ShotDispatcherTask):
         if not info:
             return ""
         return info["color_space"]
-
-    def allow_bab(self):
-        return True
 
     def on_render_start(self, job_id):
         """

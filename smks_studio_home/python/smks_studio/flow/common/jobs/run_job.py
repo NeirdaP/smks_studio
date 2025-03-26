@@ -39,7 +39,7 @@ class WorkerSession(KabaretSession):
         self.job.wait()
 
 
-def execute_job(job_oid, name='OrganWorker'):
+def execute_job(job_oid, name='KabaretWorker'):
     return_code = 0
     logger = logging.getLogger('kabaret.worker')
     try:

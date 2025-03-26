@@ -233,70 +233,70 @@ class MayaUSDEnvironment(PluginEnvironment):
 
         # Add our own paths back
         self.add_environment_paths("PATH", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/bin",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/lib",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/plugin/usd"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD/bin",
+            self.get_maya_usd_version_path() + "/mayausd/USD/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD/plugin/usd"
         ])
         self.add_environment_paths("PYTHONPATH", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/scripts",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/python",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/lib/python",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/scripts"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/scripts",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/python",
+            self.get_maya_usd_version_path() + "/mayausd/USD/lib/python",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/scripts"
         ])
 
         self.add_environment_paths("MAYA_SCRIPT_PATH", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/scripts",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/scripts",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/lib/python",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/python"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/scripts",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/scripts",
+            self.get_maya_usd_version_path() + "/mayausd/USD/lib/python",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/python"
         ])
 
         self.add_environment_paths("PXR_USD_WINDOWS_DLL_PATH", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/bin",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/lib",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/plugin/usd"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD/bin",
+            self.get_maya_usd_version_path() + "/mayausd/USD/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD/plugin/usd"
         ])
 
         self.add_environment_paths("XBMLANGPATH", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/icons",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/icons"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/icons",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/icons"
         ])
 
         self.add_environment_paths("PXR_MTLX_STDLIB_SEARCH_PATHS", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/libraries",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/libraries"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/libraries",
+            self.get_maya_usd_version_path() + "/mayausd/USD/libraries"
         ])
 
         self.add_environment_path(
             "MAYA_PLUG_IN_PATH",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/plugin"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/plugin"
         )
 
         self.add_environment_path(
             "MAYA_PLUG_IN_RESOURCE_PATH",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/resources"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/resources"
         )
 
         self.add_environment_path(
             "MAYAUSD_LIB_LOCATION",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib"
         )
 
         self.add_environment_path(
             "MAYA_PRESET_PATH",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/presets"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/presets"
         )
 
         self.add_environment_path(
             "PXR_PLUGINPATH_NAME",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/usd"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/usd"
         )
 
         self.add_environment_path(
             "USD_LOCATION",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/")
+            self.get_maya_usd_version_path() + "/mayausd/USD/")
 
     def _load_plugin(self, maya_version):
         self.load_plugin("mayaUsdPlugin")
@@ -352,7 +352,7 @@ class MGearEnvironment(PluginEnvironment):
 class BiomesPlugin(PluginEnvironment):
     _plugins = flow.Parent()
     biomes_root = flow.Param(r"C:\software\biomes")
-    biomes_version = flow.Param("1.0.0")
+    biomes_version = flow.Param("1.2.0")
 
     def _install_plugin(self, maya_version):
         self.add_environment_path("PYTHONPATH", self.get_scripts_path())
@@ -363,23 +363,9 @@ class BiomesPlugin(PluginEnvironment):
         self.add_environment_path("BIFROST_LIB_CONFIG_FILES", self.get_lib_config_path())
 
     def get_lib_config_path(self):
-        biomes_bifrost_version = self.get_biomes_bifrost_version_from_kabaret_bifrost_version()
-        return "{}/biomes/files/bifrost/{}/plugin_config.json".format(
+        return "{}/biomes/files/bifrost/plugin_config.json".format(
             self.get_plugin_root_path(),
-            biomes_bifrost_version
         )
-
-    def get_biomes_bifrost_version_from_kabaret_bifrost_version(self):
-        kabaret_bifrost_version = None
-        biomes_bifrost_version = "2.3.1"
-        kabaret_plugins = self._plugins.mapped_items()
-        for plugin in kabaret_plugins:
-            if isinstance(plugin, BifrostEnvironment):
-                kabaret_bifrost_version = plugin.bifrost_version.get()
-        if kabaret_bifrost_version:
-            if int(kabaret_bifrost_version.replace(".", "")) > int(biomes_bifrost_version.replace(".", "")):
-                biomes_bifrost_version = "2.7.1"
-        return biomes_bifrost_version
 
     def _load_plugin(self, maya_version):
         self.load_plugin("biomes")
@@ -1033,7 +1019,7 @@ class YetiEnvironment(PluginEnvironment):
         def get_yeti_path(filename):
             path = os.path.join(root, filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger("kabaret.smks_studio.maya").debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 

@@ -51,6 +51,12 @@ class BaseAnimTask(ShotProductTask):
     TASK_SHORT_TYPE = "ANM"
     DEFAULT_ENV = "Anim"
     ICON = 'anim'
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaAnimBaked,
+        MayaAnimBlastProduct,
+        MayaSceneDescription,
+        AttributesJsonProduct
+    }
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -63,13 +69,10 @@ class BaseAnimTask(ShotProductTask):
         return MayaAnimWork
 
     def available_product_types(self):
-        return [MayaAnimBaked, MayaAnimBlastProduct, MayaSceneDescription, AttributesJsonProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return MayaAnimBaked
-
-    def allow_bab(self):
-        return True
 
 
 class AnimTaskTracker(TaskTracker):
@@ -116,13 +119,19 @@ class AnimProducts(Products):
 
 class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
-
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaActorAnimBaked,
+        MayaAnimBlastProduct,
+        CameraBaked,
+        MayaActorGPUBaked,
+        MayaActorSetBaked,
+        AdditionalAnimOutput
+    }
     task_tracker = indexed_relation(flow.Child(AnimTaskTracker), 1)
     outputs = copy_child(BaseAnimTask.outputs, override_type = AnimProducts)  # type: SmksMap
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportData)
-        # muster_bake_anim_data = flow.Child(AnimBakeDispatcherGroup) # TODO: Deadline bake?
         actors_to_bake = flow.Child(BakeGroup)
         export_anim_data_jobs = flow.Child(ExportDataJobs)
 
@@ -137,8 +146,7 @@ class AnimTask(BaseAnimTask):
         return MayaActorAnimBaked
 
     def available_product_types(self):
-        return [MayaActorAnimBaked, MayaAnimBlastProduct,
-                CameraBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def default_images_product(self):
         product = self.get_product_of_type(MayaAnimBlastProduct, strict=True)
@@ -170,9 +178,6 @@ class AnimTask(BaseAnimTask):
         Process run when task is validate
         :param  product: object on which you process validation (work or product)
         """
-        from smks_studio.flow.burrow.project.shot.shot_task import BABGroup
-        if isinstance(product, BABGroup):
-            return
 
         if isinstance(product, BaseMayaAnimWork):
             self.ensure_product_from_work(product, AdditionalAnimOutput)

@@ -5,7 +5,6 @@ import os
 import functools
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
 from smks_kabaret.flow import SmksMap
 from smks_studio.flow.common.action.nuke import NukeEdit
 from smks_studio.flow.common.file.file import File
@@ -90,8 +89,8 @@ class NukeScript(File):
 
         script_basename = os.path.split(script_object.path())[-1].split('.', 1)[0].split('=', 1)[-1]
 
-        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
-        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
+        os.environ['SMKS_STUDIO_NUKE_RENDER_OUT_WIDTH'] = str(width)
+        os.environ['SMKS_STUDIO_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         os.environ['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
         os.environ['SMKS_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
 

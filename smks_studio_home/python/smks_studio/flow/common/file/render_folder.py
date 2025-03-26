@@ -1,5 +1,5 @@
 """
-Render Module, contains rendering folder and Muster submit actions
+Render Module, contains rendering folder and dispatcher submit actions
 """
 
 import os
@@ -12,10 +12,8 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.utils.file import get_image_sequences_from_dir
 
-# smks_studio.flow.organ imports
 from smks_studio.flow.common.file.reviewable import ReviewableFolder, ExportSequenceAction
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer, RVPlayer
-from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 from smks_studio.flow.common.action.nuke import NukePlayer
 from smks_studio.flow.common.file.versioning import ValidateLastVersionAction
 
@@ -109,38 +107,6 @@ class BlenderAction(flow.Action):
         logger.info("Yolo")
 
 
-class RenderFolderBlenderContext(BABBlenderContext):
-    export = flow.Child(BlenderAction)
-    a_param = flow.Param("")
-
-
-class RenderFolderBlenderEdit(BABBlenderEdit):
-    _layer = flow.Parent(2)
-    _shot_task = flow.Parent(4)
-
-    _blender_context = flow.Child(RenderFolderBlenderContext)
-
-    def get_settings_dict(self):
-        return self._shot_task.get_settings().as_dict()
-
-    def get_images(self, argv):
-        products = self._layer.products(update=True)
-        if not products:
-            return ""
-        for product_name in products:
-            if ".rgb" in product_name:
-                folder = products[product_name][1]
-                return folder
-        product_names = list(sorted(products.keys()))
-        product = products[product_names[0]]
-        settings = self.get_settings_dict()
-        return [(product[1], product[2], product[3], product[0], 0,
-                 {'color_space': settings.get('rendering_color_space')})]
-
-    def _get_edited_object(self):
-        return None
-
-
 class PlayerProgramChoice(flow.values.ChoiceValue):
     BLENDER, DJV, NUKE, MR_VIEWER, RV = 'Blender', "DJV", "Nuke", "MrViewer", "RV"
     CHOICES = [RV, DJV, MR_VIEWER, BLENDER, NUKE]
@@ -226,7 +192,6 @@ class OpenRenderWith(SmksAction):
     _nuke_player = flow.Child(RenderFolderNukePlayer)
     _mr_viewer = flow.Child(RenderFolderMRViewer)
     _djview = flow.Child(RenderFolderDJVPlayer)
-    _blender = flow.Child(RenderFolderBlenderEdit)
     _rv = flow.Child(RenderFolderRVPlayer)
 
     player = flow.Param(PlayerProgramChoice.get_default(), PlayerProgramChoice)

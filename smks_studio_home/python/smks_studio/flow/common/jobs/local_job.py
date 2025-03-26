@@ -910,10 +910,6 @@ class UpdateStatsAction(flow.Action):
     def get_buttons(self):
         return ['Confirm']
 
-    def run(self, button):
-        if button == 'Confirm':
-            self._jobs._update_stats(self.message)
-
 
 class Jobs(SmksMap):
     ICON = 'job'
@@ -921,7 +917,6 @@ class Jobs(SmksMap):
     _task_job = flow.Parent()
 
     clear_history = flow.Child(ClearJobsAction)
-    update_stats = flow.Child(UpdateStatsAction)
 
     @classmethod
     def mapped_type(cls):
@@ -973,9 +968,6 @@ class Jobs(SmksMap):
             )
             rows.append((row_id, row_data))
         return rows
-
-    def _update_stats(self, message):
-        message.set('No Statistic for this job collection :/')
 
     def last_job(self):
         job_names = self.mapped_names()
