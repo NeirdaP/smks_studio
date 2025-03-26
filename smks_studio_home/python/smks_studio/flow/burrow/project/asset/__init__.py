@@ -259,7 +259,7 @@ class MultiSanityChecksJob(MayaLocalJob):
                         asset.name()
                     )
                 )
-                task_type = asset.task_types.get(task_name)
+                task_type = asset.AVAILABLE_TASK_TYPES.get(task_name)
 
                 sanity_check_results = asset.execute_sanity_checks_for_task(task_type)
                 for sanity_check_name, sanity_check_result in sanity_check_results.items():
@@ -515,6 +515,14 @@ class Asset(EntityWithCastingAndMontage):
         GroomAssetTask.TYPENAME,
         MayaShadingTask.TYPENAME,
     ]
+    AVAILABLE_TASK_TYPES = {
+            RigTask.TYPENAME: RigTask,
+            ModTask.TYPENAME: ModTask,
+            FacialTask.TYPENAME: FacialTask,
+            TexturingTask.TYPENAME: TexturingTask,
+            GroomAssetTask.TYPENAME: GroomAssetTask,
+            MayaShadingTask.TYPENAME: MayaShadingTask,
+        }
 
     PREDEFINED_TASKS = ["Actors"]
 
@@ -563,17 +571,6 @@ class Asset(EntityWithCastingAndMontage):
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
         self.pack.set_default_value("")
-        settings = self.root().project().settings
-        shading_task_type = settings.get_shading_task_type()
-
-        self.task_types = {
-            RigTask.TYPENAME: RigTask,
-            ModTask.TYPENAME: ModTask,
-            FacialTask.TYPENAME: FacialTask,
-            TexturingTask.TYPENAME: TexturingTask,
-            GroomAssetTask.TYPENAME: GroomAssetTask,
-            shading_task_type.TYPENAME: shading_task_type,
-        }
 
         try:
             self.tasks.get_mapped("Product_Creation")
@@ -703,16 +700,14 @@ class Asset(EntityWithCastingAndMontage):
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
-            type = self.task_types.get(name, AssetProductTask)
+            type = self.AVAILABLE_TASK_TYPES.get(name, AssetProductTask)
             self.tasks.change_type(name, type)
 
     def path_dirname(self):
         return os.path.join(super(Asset, self).path_dirname(), self.FOLDER)
 
     def available_task_types(self):
-        return dict(
-            (task.TYPENAME, task) for task in self.task_types.values()
-        )
+        return self.AVAILABLE_TASK_TYPES
 
     def get_task_type_priority(self):
         pass
@@ -1249,6 +1244,13 @@ class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
 
+    AVAILABLE_ASSET_TYPES = {
+        PropTask.TYPENAME: PropTask,
+        MattePaintingTask.TYPENAME: MattePaintingTask,
+        CharTask.TYPENAME: CharTask,
+        CameraAsset.TYPENAME: CameraAsset,
+        FXAssetTask.TYPENAME: FXAssetTask
+    }
     settings = flow.Child(AssetsSettings)  # type: AssetsSettings
     default_cam = SmksConnection(CameraAsset)
 
@@ -1302,13 +1304,7 @@ class Assets(Tasks):
         style["Title_icon"] = ("icons.flow", task.ICON)
 
     def available_task_types(self):
-        return {
-            PropTask.TYPENAME: PropTask,
-            MattePaintingTask.TYPENAME: MattePaintingTask,
-            CharTask.TYPENAME: CharTask,
-            CameraAsset.TYPENAME: CameraAsset,
-            FXAssetTask.TYPENAME: FXAssetTask
-        }
+        return self.AVAILABLE_ASSET_TYPES
 
     def get_default_cam(self, create=True):
         """
