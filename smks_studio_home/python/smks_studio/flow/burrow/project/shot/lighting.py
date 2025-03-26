@@ -94,6 +94,10 @@ class LightingTaskTracker(TaskTracker):
 
 class BaseLightingTask(ShotDispatcherTask):
     TASK_SHORT_TYPE = "LGT"
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaLightingRenderProduct
+    }
+    DEFAULT_ENV = "Lighting"
 
     inputs = copy_child(ShotProductTask.inputs, BaseLightingInputs).ui(show_filter=True)
     task_tracker = indexed_relation(flow.Child(LightingTaskTracker), 1)
@@ -101,7 +105,7 @@ class BaseLightingTask(ShotDispatcherTask):
     maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
 
     def available_product_types(self):
-        return [MayaLightingRenderProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def default_images_product(self):
         return self.get_product_of_type(MayaLightingRenderProduct, create=True)
@@ -132,6 +136,7 @@ class MayaConfoRenderTask(BaseLightingTask):
 
     TYPENAME = "Confo Render"
     ICON = "lighting"
+    AVAILABLE_PRODUCT_TYPES = {}
 
     def available_work_types(self):
         return [MayaConfoRenderWork]
@@ -140,7 +145,7 @@ class MayaConfoRenderTask(BaseLightingTask):
         return MayaConfoRenderWork
 
     def available_product_types(self):
-        return []
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def default_product(self):
         return None
@@ -253,10 +258,13 @@ class MayaLightingTask(BaseLightingTask):
 
 
 class MayaSetLightingTask(MayaLightingTask):
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaSetLightingRenderProduct
+    }
     task_tracker = indexed_relation(flow.Child(SetLightingTaskTracker), 1)
 
     def available_product_types(self):
-        return [MayaSetLightingRenderProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def default_images_product(self):
         return self.get_product_of_type(MayaSetLightingRenderProduct, create=True)

@@ -77,6 +77,12 @@ class Set(EntityWithCastingAndMontage):
     TYPENAME = "Set"
     ASSET_SHORT_TYPE = "SETS"
 
+    AVAILABLE_TASK_TYPES = {
+            SetDressTask.TYPENAME: SetDressTask,
+            MayaConfoRenderSetTask.TYPENAME: MayaConfoRenderSetTask,
+            MayaSetLightingTask.TYPENAME: MayaSetLightingTask,
+        }
+
     TASKS_ORDER = {
         SetDressTask: 50,
         MayaConfoRenderSetTask: 55,
@@ -97,13 +103,6 @@ class Set(EntityWithCastingAndMontage):
 
     def __init__(self, parent, name):
         super(Set, self).__init__(parent, name)
-
-        # Must define task_types as an attribute
-        self.task_types = {
-            "Set Dress": SetDressTask,
-            "Confo Render": MayaConfoRenderSetTask,
-            "Lighting": MayaSetLightingTask,
-        }
 
         # Create SetDress task by default
         if not self.tasks.has_mapped_name(SetDressTask.TYPENAME):
@@ -127,7 +126,7 @@ class Set(EntityWithCastingAndMontage):
         return "{}_ST_{}".format(self.root().project().name(), self.name())
 
     def available_task_types(self):
-        return self.task_types
+        return self.AVAILABLE_TASK_TYPES
 
     def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
@@ -142,7 +141,7 @@ class Set(EntityWithCastingAndMontage):
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
-            type_ = self.task_types.get(name, SetProductTask)
+            type_ = self.AVAILABLE_TASK_TYPES.get(name, SetProductTask)
             self.tasks.change_type(name, type_)
 
     def clean_tasks(self):

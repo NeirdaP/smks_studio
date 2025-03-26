@@ -378,6 +378,13 @@ class ModTask(AssetDispatcherTask):
     TYPENAME = "Mod"
     TASK_SHORT_TYPE = "MOD"
     ICON = "mod"
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaModAlembic,
+        MayaModAlembicFacial,
+        MayaSmoothedModFBX,
+        MayaSubstanceFBX,
+        MayaPosingOutputAlembic
+    }
     task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)
     inputs = copy_child(AssetDispatcherTask.inputs, ModInputs)
 
@@ -400,11 +407,7 @@ class ModTask(AssetDispatcherTask):
         return MayaModWork
 
     def available_product_types(self):
-        return [MayaModAlembic,
-                MayaModAlembicFacial,
-                MayaSmoothedModFBX,
-                MayaSubstanceFBX,
-                MayaPosingOutputAlembic]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return MayaModAlembic

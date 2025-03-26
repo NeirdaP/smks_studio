@@ -401,9 +401,11 @@ class AddAssetToCasting(flow.ConnectAction):
                     asset = o
                 if asset:
                     self._casting.add_asset(asset, cast_id=cast_id, origin="User DnD")
-                    # Add parent entity to the cast_in_assets map of the added asset
-                    if not o.cast_in_assets.has_mapped_name(o.name()):
-                        o.cast_in_assets.add(o.name())
+                    # Add parent entity to the corresponding map of the added asset
+                    cast_in = self._casting.get_corresponding_cast_in_map_for_entity(o)
+                    entity = self._casting.get_entity()
+                    cast_in.add_to_cast_in(entity)
+
         self._casting.touch()
 
 
@@ -423,7 +425,6 @@ class AddSetToCasting(flow.ConnectAction):
 
     def run(self, objects, urls):
         from smks_studio.flow.burrow.project.set import Set
-        super().run(objects, urls)
         for o in objects:
             set = None
             cast_id = None
@@ -435,9 +436,11 @@ class AddSetToCasting(flow.ConnectAction):
                     set = o
                 if set:
                     self._casting.add_asset(set, cast_id=cast_id, origin="User DnD")
-                    # Add parent entity to the cast_in_assets map of the added asset
-                    if not o.cast_in_sets.has_mapped_name(o.name()):
-                        o.cast_in_sets.add(o.name())
+                    # Add parent entity to the corresponding map of the added set
+                    cast_in = self._casting.get_corresponding_cast_in_map_for_entity(o)
+                    entity = self._casting.get_entity()
+                    cast_in.add_to_cast_in(entity)
+
         self._casting.touch()
 
 
@@ -622,9 +625,7 @@ class UpdateCastIn(SmksAction):
             for casting_item in entity.casting.mapped_items():
                 casted_entity = casting_item.casted.get()
                 if casted_entity is current_entity:
-                    if not self._cast_in_map.has_mapped_name(entity.name()):
-                        casted_in_item = self._cast_in_map.add(entity.name())
-                        casted_in_item.cast.set(entity)
+                    self._cast_in_map.add_to_cast_in(entity)
 
         self._cast_in_map.touch()
 
@@ -655,6 +656,10 @@ class CastInShotsItem(CastInItem):
 
 
 class CastIn(SmksMap):
+    """
+    Used to track in what asset/set/sequence/shot assets or sets are cast
+    Use add_to_cast_in function to add an entity to the cast in map
+    """
     ICON = "casting"
     _entity = flow.Parent()
     update = flow.Child(UpdateCastIn)
@@ -665,6 +670,24 @@ class CastIn(SmksMap):
     def get_entity(self):
         return self._entity
 
+    def add_to_cast_in(self, entity):
+        # For the name of the cast in item, we take the oid and replace "\" by "_",
+        # and remove the first character as it starts with "\"
+        # We also remove all intermediary object names (like "assets", "shots etc")
+        name = (entity.oid().
+                replace("/", "_").
+                replace("_films_", "_").
+                replace("_sequences_", "_",).
+                replace("_assets_", "_").
+                replace("_shots_", "_"))[1:]
+
+        cast_in_item = None
+        if not self.has_mapped_name(name):
+            cast_in_item = self.add(name)
+            cast_in_item.cast.set(entity)
+
+        return cast_in_item
+
     def get_entities_to_check_for_casting(self):
         """
         Override this method by returning the list of entities
@@ -674,6 +697,15 @@ class CastIn(SmksMap):
 
         """
         raise NotImplementedError
+
+    def _fill_row_cells(self, row, item):
+        cast_entity = item.cast.get()
+        if not cast_entity:
+            name = "None"
+        else:
+            name = cast_entity.name()
+
+        row["Name"] = name
 
 
 class CastInAssets(CastIn):
@@ -712,7 +744,7 @@ class CastInSequences(CastIn):
         return ["Name", "Film"]
 
     def _fill_row_cells(self, row, item):
-        row["Name"] = item.name()
+        super()._fill_row_cells(row, item)
         sequence = item.cast.get()
         if not sequence:
             film_name = "None"
@@ -738,7 +770,7 @@ class CastInShots(CastIn):
         return ["Name", "Sequence", "Film"]
 
     def _fill_row_cells(self, row, item):
-        row["Name"] = item.name()
+        super()._fill_row_cells(row, item)
         shot = item.cast.get()
         if not shot:
             sequence_name = "None"

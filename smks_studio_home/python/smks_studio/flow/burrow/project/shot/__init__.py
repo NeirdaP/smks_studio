@@ -435,6 +435,16 @@ class ShotRemoveFromMapAction(GenericRemoveFromMapAction):
 class Shot(EntityWithCastingAndMontage):
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
 
+    AVAILABLE_TASK_TYPES = {
+            CameraTask.TYPENAME: CameraTask,
+            AnimTask.TYPENAME: AnimTask,
+            GroomShotTask.TYPENAME: GroomShotTask,
+            MayaConfoRenderTask.TYPENAME: MayaConfoRenderTask,
+            MayaLightingTask.TYPENAME: MayaLightingTask,
+            CompTask.TYPENAME: CompTask,
+            PolishTask.TYPENAME: PolishTask,
+            FXTask.TYPENAME: FXTask
+        }
     TASKS_ORDER = {
         LayoutTask: 20,
         CameraTask: 1,
@@ -478,19 +488,6 @@ class Shot(EntityWithCastingAndMontage):
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
         settings = self.root().project().settings
-        lighting_task_type = settings.get_lighting_task_type()
-
-        self.task_types = {
-            "Camera": CameraTask,
-            "Animation": AnimTask,
-            "Groom": GroomShotTask,
-            "Confo Render": MayaConfoRenderTask,
-            "Lighting": lighting_task_type,
-            "Compositing": CompTask,
-            "Polish": PolishTask,
-            "FX": FXTask
-        }
-
         self.reset_tasks_types()
 
     def get_task_order(self, task):
@@ -787,13 +784,13 @@ class Shot(EntityWithCastingAndMontage):
         Use TASK_TYPES dict to redefine task types
         """
         for name in self.tasks.mapped_names():
-            type = self.task_types.get(name, None)
+            type = self.AVAILABLE_TASK_TYPES.get(name, None)
             if type is not None:
                 self.tasks.change_type(name, type)
         self.tasks.mapped_items()  # call reordering
 
     def available_task_types(self):
-        return self.task_types
+        return self.AVAILABLE_TASK_TYPES
 
     def path_dirname(self):
         return os.path.join(super(Shot, self).path_dirname(), self.FOLDER)
