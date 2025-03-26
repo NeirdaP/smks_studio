@@ -200,7 +200,9 @@ class LayoutTaskTracker(TaskTracker):
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
     TASK_SHORT_TYPE = "LYT"
-
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaLayoutBlastProduct
+    }
     task_tracker = indexed_relation(flow.Child(LayoutTaskTracker), 1)
     edit_shot = flow.Child(ShowKabaretEditShotAction)
     split = flow.Child(SplitMirror)
@@ -209,7 +211,7 @@ class LayoutTask(BaseAnimTask):
         split_group = flow.Child(SplitGroup)
 
     def available_product_types(self):
-        return [MayaLayoutBlastProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def available_work_types(self):
         return [MayaLayoutWork]

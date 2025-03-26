@@ -282,7 +282,7 @@ class ProductTask(Task):
         self.products = self.outputs
 
         # Change task type depending on available task types of task group
-        task_type = self._group.task_types.get(self.name())
+        task_type = self._group.AVAILABLE_TASK_TYPES.get(self.name())
         if task_type and task_type is not type(self):
             logging.getLogger("kabaret.smks_studio").debug("Task {} is of type {}, changing to {}".format(
                 self.name(),

@@ -233,70 +233,70 @@ class MayaUSDEnvironment(PluginEnvironment):
 
         # Add our own paths back
         self.add_environment_paths("PATH", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/bin",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/lib",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/plugin/usd"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD/bin",
+            self.get_maya_usd_version_path() + "/mayausd/USD/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD/plugin/usd"
         ])
         self.add_environment_paths("PYTHONPATH", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/scripts",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/python",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/lib/python",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/scripts"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/scripts",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/python",
+            self.get_maya_usd_version_path() + "/mayausd/USD/lib/python",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/scripts"
         ])
 
         self.add_environment_paths("MAYA_SCRIPT_PATH", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/scripts",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/scripts",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/lib/python",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/python"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/scripts",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/scripts",
+            self.get_maya_usd_version_path() + "/mayausd/USD/lib/python",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/python"
         ])
 
         self.add_environment_paths("PXR_USD_WINDOWS_DLL_PATH", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/bin",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/lib",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/plugin/usd"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD/bin",
+            self.get_maya_usd_version_path() + "/mayausd/USD/lib",
+            self.get_maya_usd_version_path() + "/mayausd/USD/plugin/usd"
         ])
 
         self.add_environment_paths("XBMLANGPATH", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/icons",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/icons"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/icons",
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/icons"
         ])
 
         self.add_environment_paths("PXR_MTLX_STDLIB_SEARCH_PATHS", [
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/libraries",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/libraries"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/libraries",
+            self.get_maya_usd_version_path() + "/mayausd/USD/libraries"
         ])
 
         self.add_environment_path(
             "MAYA_PLUG_IN_PATH",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/plugin"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/plugin"
         )
 
         self.add_environment_path(
             "MAYA_PLUG_IN_RESOURCE_PATH",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/resources"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/resources"
         )
 
         self.add_environment_path(
             "MAYAUSD_LIB_LOCATION",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib"
         )
 
         self.add_environment_path(
             "MAYA_PRESET_PATH",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/plugin/adsk/presets"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/plugin/adsk/presets"
         )
 
         self.add_environment_path(
             "PXR_PLUGINPATH_NAME",
-            self.get_maya_usd_version_path() + "/mayausd/MayaUSD3/lib/usd"
+            self.get_maya_usd_version_path() + "/mayausd/MayaUSD/lib/usd"
         )
 
         self.add_environment_path(
             "USD_LOCATION",
-            self.get_maya_usd_version_path() + "/mayausd/USD3/")
+            self.get_maya_usd_version_path() + "/mayausd/USD/")
 
     def _load_plugin(self, maya_version):
         self.load_plugin("mayaUsdPlugin")
