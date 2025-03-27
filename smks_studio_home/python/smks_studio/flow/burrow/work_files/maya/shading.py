@@ -235,6 +235,7 @@ class MayaShadingWork(MayaWork):
         except ImportError:
             next_action = self.get_task().turns.get_default_turn().submit.oid()
         else:
+
             next_action = self._maya_context.create_turn.oid()
         return dict(next_action=next_action)
 

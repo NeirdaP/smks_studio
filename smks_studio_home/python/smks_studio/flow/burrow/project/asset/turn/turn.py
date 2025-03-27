@@ -262,7 +262,9 @@ class CreateTurnAction(SmksAction):
     _mod = flow.Parent(2)
     _task = flow.Parent(4)  # type: ProductTask
 
-    DEFAULT_MESSAGE = "Create turn and send it to deadline"
+    DEFAULT_MESSAGE = ("Create turn and send it to deadline<br>"
+                       "<font color='orange'>If you choose a product as the source and you just generated it, "
+                       "wait for it to finish generating before generating the turn</font>")
     CREATE_N_SUBMIT = "Create & Submit Rendering"
     CREATE_N_OPEN = "Create & Open Turn"
 
@@ -321,10 +323,15 @@ class CreateTurnAction(SmksAction):
             return self.get_task().turns.add_turn.source.oid()
 
     def init_n_submit(self, button=""):
+        from smks_studio.flow.supa_nexus.dpa.file.product import Product
         time.sleep(2)
 
         turn = self._task.turns.get_mapped("intern")
-        turn.main_source.set(self.source.get_source())
+        source = self.source.get_source()
+        turn.main_source.set(source)
+        # Wait source running job if any, to have the latest version of the source
+        if isinstance(source, Product):
+            source.make_product_jobs.wait_current_job()
         update = os.path.isfile(turn.file_path()) and not self.override_existing.get()
         self._current_job = turn.initialize(update=update, force=True)
         self._current_job.do_publish.set(True)
