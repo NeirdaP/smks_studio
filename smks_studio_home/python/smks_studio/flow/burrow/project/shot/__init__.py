@@ -1180,7 +1180,8 @@ class AddShot(AddTask):
         :return: list of button name
         """
         self.message.set(
-            "<div style='text-align: center' > Please enter the shot name  <br/> Separate with spaces to add several shots </div> ")
+            f"Create a new shot (Separate with spaces to add several shots)\nCharacter limit: {self.CHARACTER_LIMIT}"
+        )
         return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
 
     def get_shots(self):

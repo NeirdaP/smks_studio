@@ -393,6 +393,7 @@ class CreateFilmAction(SmksAction):
 
     def get_buttons(self):
         from smks_kabaret.flow.user import UserType
+        self.message.set(self.DEFAULT_MESSAGE)
         self.sync_global_settings_to_project()
         try:
             current_user = self.root().session().cmds.Flow.current_user()
