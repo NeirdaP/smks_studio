@@ -1152,31 +1152,32 @@ class MayaContext(SmksObject):
 
         # Set color management
         maya_color_space = self.get_task().get_entity().get_settings().image.color_space.maya_color_space
-        config_path = maya_color_space.config_path.get()
-        rendering_space = maya_color_space.color_space.get()
-        display = maya_color_space.display.get()
-        view = maya_color_space.view.get()
+        if maya_color_space.active.get():
+            config_path = maya_color_space.config_path.get()
+            rendering_space = maya_color_space.color_space.get()
+            display = maya_color_space.display.get()
+            view = maya_color_space.view.get()
 
-        try:
-            maya_utils.cmds.colorManagementPrefs(e=True, configFilePath=config_path)
-        except RuntimeError as e:
-            logger.warning(e)
-        try:
-            maya_utils.cmds.colorManagementPrefs(e=True, renderingSpaceName=rendering_space)
-        except RuntimeError as e:
-            print(maya_color_space.color_space.get())
-            logger.warning(e)
-        try:
-            maya_utils.cmds.colorManagementPrefs(e=True, displayName=display)
-        except RuntimeError as e:
-            print(maya_color_space.display.get())
-            logger.warning(e)
+            try:
+                maya_utils.cmds.colorManagementPrefs(e=True, configFilePath=config_path)
+            except RuntimeError as e:
+                logger.warning(e)
+            try:
+                maya_utils.cmds.colorManagementPrefs(e=True, renderingSpaceName=rendering_space)
+            except RuntimeError as e:
+                print(maya_color_space.color_space.get())
+                logger.warning(e)
+            try:
+                maya_utils.cmds.colorManagementPrefs(e=True, displayName=display)
+            except RuntimeError as e:
+                print(maya_color_space.display.get())
+                logger.warning(e)
 
-        try:
-            maya_utils.cmds.colorManagementPrefs(e=True, viewName=view)
-        except RuntimeError as e:
-            print(maya_color_space.view.get())
-            logger.warning(e)
+            try:
+                maya_utils.cmds.colorManagementPrefs(e=True, viewName=view)
+            except RuntimeError as e:
+                print(maya_color_space.view.get())
+                logger.warning(e)
 
         try:
             self._parent.on_maya_load()
