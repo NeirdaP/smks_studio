@@ -234,7 +234,7 @@ class MayaTurn(AssetTurn):
         super(MayaTurn, self).build(job, worker)
 
         source = self.main_source.get()  # type: None|MayaWork
-        source_path = source.file_path() if source else ''
+        source_path = source.get_direct_read_path() if source else ''
         self.source_namespace = source.TYPENAME
         render_set = self.render_set.get()
         render_set = render_set.get_direct_read_path() if render_set else ''
