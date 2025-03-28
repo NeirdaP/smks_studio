@@ -29,6 +29,11 @@ class EmptyMayaContext(MayaContext):
     def get_edited_object(self):
         return None
 
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        maya_utils.apply_maya_settings(self.root().project().settings.as_dict(), messager=print)
+
 
 class OpenEmptyMayaAction(MayaEdit):
     _empty_maya_context = flow.Child(EmptyMayaContext)
