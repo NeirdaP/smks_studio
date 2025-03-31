@@ -136,11 +136,23 @@ class ColorSpace(flow.Object):
         )
 
 
+class MayaColorSpace(ColorSpace):
+    color_space = flow.Param(ColorSpaceChoice.default(), ColorSpaceChoice).watched().ui(label="Rendering Space")
+    display = flow.Param(DisplayChoices.default(), DisplayChoices).watched()
+    view = flow.Param(ViewChoices.default(), ViewChoices)
+
+
+class NukeColorSpace(ColorSpace):
+    color_space = flow.Param(ColorSpaceChoice.default(), ColorSpaceChoice).watched().ui(label="Working Space")
+    display = flow.Param(DisplayChoices.default(), DisplayChoices).watched().ui(label="").ui(label="Monitor Out")
+    view = flow.Param(ViewChoices.default(), ViewChoices).ui(label="View")
+
+
 class ColorSpaceSettings(flow.Object):
 
     ICON = "colorspace"
-    maya_color_space = flow.Child(ColorSpace).ui(icon="maya")
-    nuke_color_space = flow.Child(ColorSpace).ui(icon="nuke")
+    maya_color_space = flow.Child(MayaColorSpace).ui(icon="maya")
+    nuke_color_space = flow.Child(NukeColorSpace).ui(icon="nuke")
 
     def set_settings(self, settings):
         self.maya_color_space.set_settings(settings.maya_color_space)
