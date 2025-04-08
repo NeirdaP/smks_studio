@@ -602,6 +602,7 @@ class Asset(EntityWithCastingAndMontage):
     
     def set_tags(self, tags):
         self.tags.set(tags)
+        self._assets.touch()
 
     def get_tags(self):
         return self.tags.get()
