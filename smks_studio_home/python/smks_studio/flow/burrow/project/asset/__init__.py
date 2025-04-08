@@ -485,6 +485,18 @@ class GenerateAssetAction(SmksAction):
                 force=True, do_publish=True, do_validate=True
             )
 
+class ModifyTags(flow.Action):
+    ICON = 'import_into_lib'
+    asset = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+    
+    def run(self, button):
+        from smks_studio.gui.tags import TagsDialog
+        self.dialog = TagsDialog(self.asset, parent=self.root().session().main_window_manager.main_window)
+        self.dialog.show()
+
 
 class Asset(EntityWithCastingAndMontage):
     """
@@ -539,6 +551,8 @@ class Asset(EntityWithCastingAndMontage):
     status = flow.Param("").ui(hidden=True)
     pack = flow.Param("").ui(hidden=True)
     role = flow.Param("", AssetRoleValue)  # type: AssetRoleValue
+    tags = flow.Param("").ui(editable=False)
+    add_tags = flow.Child(ModifyTags).ui(label="Modify Tags")
 
     sources = flow.Child(AssetSourcesFolder)
     montage = flow.Child(AssetMontage).ui(hidden=True)
@@ -579,8 +593,18 @@ class Asset(EntityWithCastingAndMontage):
         else:
             self.tasks.remove("Product_Creation")
 
+        # Backwards compatibility for tags str -> list
+        if self.get_tags() and isinstance(self.get_tags(), str):
+            self.set_tags([tag for tag in self.get_tags().split(",")])
+
     def get_casting(self):
         return self.casting
+    
+    def set_tags(self, tags):
+        self.tags.set(tags)
+
+    def get_tags(self):
+        return self.tags.get()
 
     def change_pack(self, pack_name):
         project = self.root().project()
@@ -1188,21 +1212,41 @@ class AssetsChoices(SmksMultiChoice):
 
 
 class AddAsset(AddTask):
-    _asset = flow.Parent()
-    task_name = flow.Param("", TaskName)
-    pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
+    ICON = 'add'
+    _assets = flow.Parent()
+    packs = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
                                                 "for now, existing packs corresponds to movies,\n"
                                                 "set it to the name of the project if you don't want "
                                                 "to assign it to a specific pack")
-
-    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(tooltip="Ensure asset exists "
-                                                                                  "in production tracker, "
-                                                                                  "and links it to the "
-                                                                                  "corresponding asset in kabaret")
-
-    role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(
+    roles = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(
         tooltip=AssetsSettings.__doc__
     )
+
+    def needs_dialog(self):
+        return False
+
+    def create_new_asset(self):
+        asset_name = self.name.text()
+        if not asset_name:
+            asset_name = self.asset_type.currentText()
+
+        if self._assets.has_mapped_name(self.name.text()):
+            self.set_warning_message("%r already exists" % self.name.text())
+            return None
+
+        asset = self._assets.add(asset_name, self._assets.available_task_types().get(self.asset_type.currentText()))
+        asset.role.set(self.role.currentText())
+        asset.set_tags(self.tags_edit.get_tags())
+        self._assets.touch()
+        if self.prod_tracker.isChecked():
+            self._connect_task_to_prod_tracker(asset)
+
+    def create_new_asset_and_close(self):
+        self.create_new_asset()
+        self.close()
+
+    def close(self):
+        self.dialog.close()
 
     def get_label(self):
         return "asset"
@@ -1210,16 +1254,83 @@ class AddAsset(AddTask):
     def _add_task(self, connect_to_prod_tracker=False):
         asset = super(AddAsset, self)._add_task(connect_to_prod_tracker)
         if asset is not None:
-            asset.role.set(self.role.get())
+            asset.role.set(self.role.currentText())
+            asset.set_tags(self.tags_edit.get_tags())
         return asset
 
     def _connect_task_to_prod_tracker(self, asset):
         super(AddAsset, self)._connect_task_to_prod_tracker(asset)
-        asset.change_pack(self.pack.get())
+        asset.change_pack(self.pack.currentText())
 
     def get_buttons(self):
         self.message.set("Add an asset (separate with spaces to add several assets):")
         return [self.CANCEL, self.OK, self.OK_N_CONTINUE]
+
+    def build_add_asset_dialog(self):
+        from qtpy import QtWidgets
+        from smks_studio.gui.tags import TagsEdit
+
+        self.dialog = QtWidgets.QDialog(self.root().session().main_window_manager.main_window)
+
+        main_layout = QtWidgets.QVBoxLayout(self.dialog)
+        param_layout = QtWidgets.QGridLayout()
+        button_layout = QtWidgets.QHBoxLayout()
+
+        main_layout.addWidget(QtWidgets.QLabel("Add an asset (separate with spaces to add several assets):", self.dialog))
+        asset_type_label = QtWidgets.QLabel("Asset Type", self.dialog)
+        param_layout.addWidget(asset_type_label, 0,0)
+        self.asset_type = QtWidgets.QComboBox(self.dialog)
+        self.asset_type.addItems(self.task_type.choices())
+        param_layout.addWidget(self.asset_type, 0,3)
+
+        role_label = QtWidgets.QLabel("Role", self.dialog)
+        param_layout.addWidget(role_label, 1,0)
+        self.role = QtWidgets.QComboBox(self.dialog)
+        self.role.addItems(self.roles.choices())
+        param_layout.addWidget(self.role, 1,3)
+
+        asset_name_label = QtWidgets.QLabel("Asset Name", self.dialog)
+        param_layout.addWidget(asset_name_label, 2,0)
+        self.name = QtWidgets.QLineEdit(self.dialog)
+        param_layout.addWidget(self.name, 2,3)
+
+        tags_label = QtWidgets.QLabel("Tags", self.dialog)
+        param_layout.addWidget(tags_label, 3,0)
+        self.tags_edit = TagsEdit(self.dialog)
+        self.tags_edit.set_existing_asset_tags([])
+        self.tags_edit.set_existing_global_tags(self._assets.get_global_tags())
+        param_layout.addWidget(self.tags_edit, 3,3)
+
+        pack_label = QtWidgets.QLabel("Pack", self.dialog)
+        param_layout.addWidget(pack_label, 4,0)
+        self.pack = QtWidgets.QComboBox(self.dialog)
+        self.pack.addItems(self.packs.choices())
+        param_layout.addWidget(self.pack, 4,3)
+
+        prod_tracker_label = QtWidgets.QLabel("Connect To Prod Tracker", self.dialog)
+        param_layout.addWidget(prod_tracker_label, 5,0)
+        self.prod_tracker = QtWidgets.QCheckBox(self.dialog)
+        param_layout.addWidget(self.prod_tracker, 5,3)
+
+        main_layout.insertLayout(1, param_layout)
+        cancel_button = QtWidgets.QPushButton("Cancel", self.dialog)
+        cancel_button.clicked.connect(self.close)
+        button_layout.addWidget(cancel_button)
+
+        add_button = QtWidgets.QPushButton("Add", self.dialog)
+        add_button.setStyleSheet("background-color: rgb(105,170,120); color: white")
+        add_button.clicked.connect(self.create_new_asset_and_close)
+        button_layout.addWidget(add_button)
+
+        add_continue_button = QtWidgets.QPushButton("Add And Keep Going", self.dialog)
+        add_continue_button.setStyleSheet("background-color: rgb(105,170,120); color: white")
+        add_continue_button.clicked.connect(self.create_new_asset)
+        button_layout.addWidget(add_continue_button)
+        main_layout.insertLayout(2, button_layout)
+    
+    def run(self, button):
+        self.build_add_asset_dialog()
+        self.dialog.show()
 
 
 class MultiSanityChecksBatchAction(SmksAction):
@@ -1263,10 +1374,17 @@ class Assets(Tasks):
     sanity_check_batch = flow.Child(MultiSanityChecksBatchAction)
     _prod_tracker_id = flow.Param()
 
+    def get_global_tags(self):
+        global_tags = set()
+        for asset in self.mapped_items():
+            for tag in asset.get_tags():
+                global_tags.add(tag)
+        return list(global_tags)
+
     def columns(self):
         columns = super(Assets, self).columns()
         columns.insert(2, "Role")
-        columns.extend(["Compound", "Pack", "Connected"])
+        columns.extend(["Compound", "Pack", "Connected", "Tags"])
         return columns
 
     def _fill_row_cells(self, row, task):
@@ -1283,6 +1401,7 @@ class Assets(Tasks):
         row["Compound"] = compound_message
         row["Connected"] = connected_message
         row["Role"] = task.role.get()
+        row["Tags"] = task.get_tags()
 
     def mapped_type(cls):
         return Asset
