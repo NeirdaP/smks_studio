@@ -94,22 +94,9 @@ class RenderFolderPlayer(PDPlayer):
         return self._render_layer.get_direct_read_path()
 
 
-class BlenderAction(flow.Action):
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return ["Cancel", "OK"]
-
-    def run(self, button):
-        logger = logging.getLogger('kabaret.smks_studio.blender')
-        logger.info("Yolo")
-
-
 class PlayerProgramChoice(flow.values.ChoiceValue):
-    BLENDER, DJV, NUKE, MR_VIEWER, RV = 'Blender', "DJV", "Nuke", "MrViewer", "RV"
-    CHOICES = [RV, DJV, MR_VIEWER, BLENDER, NUKE]
+    DJV, NUKE, MR_VIEWER, RV = "DJV", "Nuke", "MrViewer", "RV"
+    CHOICES = [RV, DJV, MR_VIEWER, NUKE]
 
     @classmethod
     def get_default(cls):
@@ -249,8 +236,6 @@ class OpenRenderWith(SmksAction):
             return self._nuke_player.run('')
         if self.player.get() == PlayerProgramChoice.DJV:
             return self._djview.run('')
-        if self.player.get() == PlayerProgramChoice.BLENDER:
-            return self._blender.run('')
         if self.player.get() == PlayerProgramChoice.MR_VIEWER:
             return self._mr_viewer.run('')
         if self.player.get() == PlayerProgramChoice.RV:

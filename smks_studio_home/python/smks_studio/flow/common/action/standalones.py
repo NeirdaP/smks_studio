@@ -14,7 +14,6 @@ from smks_studio.flow.common.action.houdini import HoudiniEdit
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.action.krita import KritaEdit
-from smks_studio.flow.common.action.blender import BlenderEdit
 from smks_studio.flow.common.action.resolve import ResolveEdit
 from smks_studio.flow.common.action.after_effects import AfterEffectsEdit
 from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
@@ -330,12 +329,6 @@ class OpenKritaAction(_NullableNoArgExecution):
     @classmethod
     def get_default_executable(cls, button):
         return KritaEdit.get_default_executable(button)
-
-
-class OpenBlenderAction(BlenderEdit):
-
-    def _get_edited_object(self):
-        return None
 
 
 class OpenZbrushAction(_NullableNoArgExecution):

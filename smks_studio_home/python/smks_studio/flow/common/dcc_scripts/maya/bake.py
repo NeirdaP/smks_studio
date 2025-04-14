@@ -135,9 +135,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
         '-writeVisibility',
         '-uv',
         '-autoSubd',
-        '-attr vrayUserAttributes',
         '-attrPrefix smks_',
-        '-attrPrefix vray',
     ]
     jobArgs.append('-file %r' % alembic_path)
     args = ' '.join(jobArgs)
@@ -302,7 +300,6 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
         '-writeVisibility',
         '-autoSubd',
         '-uv',
-        '-attr vrayUserAttributes',
         '-attrPrefix smks_',
     ]
 
@@ -347,7 +344,6 @@ def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
         '-writeVisibility',
         '-autoSubd',
         '-uv',
-        '-attr vrayUserAttributes',
         '-attrPrefix smks_'
     ]
 

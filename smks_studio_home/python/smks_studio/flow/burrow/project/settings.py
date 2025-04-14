@@ -18,9 +18,8 @@ class RenderSoftwareChoice(SmksChoiceValue):
 
 
 class RenderEngineChoice(SmksChoiceValue):
-    RENDERMAN = "Renderman"
     ARNOLD = "Arnold"
-    CHOICES = [RENDERMAN, ARNOLD]
+    CHOICES = [ARNOLD]
 
 
 class RenderingSettings(SmksObject):

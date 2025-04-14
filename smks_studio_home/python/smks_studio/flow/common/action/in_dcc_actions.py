@@ -1,6 +1,5 @@
 """
 Actions which can be used in DCC (Digital Creative Content) like Maya, Nuke,
-Blender...
 """
 import logging
 
