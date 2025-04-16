@@ -468,6 +468,19 @@
       "set_name": "",
       "mandatory": true,
       "initial_state": true
+    },
+    {
+      "name": "Objects under meshes",
+      "tasks": ["Mod"],
+      "category": "Hierarchy",
+      "parent": "",
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_hierarchy.check_objects_under_meshes", "fix":""},
+      "description": "Check for any unexpected objects under mesh in the scene",
+      "set_name": "",
+      "input": "",
+	  "mandatory": true,
+	  "initial_state": true
     }
   ],
   "category": [
@@ -500,6 +513,11 @@
       "name": "Transform",
       "tasks": ["Mod","Rig", "Shading"],
       "description": "Holds checks that manage the transforms components of objects within the current scene."
+    },
+    {
+      "name": "Hierarchy",
+      "tasks": ["Mod"],
+      "description": "Holds checks that manage the hierarchy in the current scene"
     }
   ]
 }
