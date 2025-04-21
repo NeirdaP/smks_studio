@@ -6,7 +6,7 @@ import os
 import maya.cmds as cmds
 import json
 from . import utils
-from third_party.smks_core.api.smks_studio import get_available_attr_from_multi
+from smks_core.api.smks_studio import get_available_attr_from_multi
 
 CROWD_MANAGER_TRANSFORM = "crowd_manager"
 CROWD_MANAGER = "{}_shape".format(CROWD_MANAGER_TRANSFORM)
