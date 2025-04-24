@@ -16,7 +16,7 @@ class MakeCameraJob(MayaLocalJob):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
-        from third_party.smks_core.api.smks_studio import create_default_camera, rig_cams
+        from smks_core.api.smks_studio import create_default_camera, rig_cams
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(0, 5, "Init Scene")
