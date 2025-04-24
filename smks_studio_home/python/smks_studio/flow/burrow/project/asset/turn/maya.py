@@ -313,7 +313,7 @@ class MayaTurn(AssetTurn):
     def post_configure_scene(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import camera as camera_utils
-        from third_party.smks_core.api.smks_studio import assign_shader, get_shaders_from_objects
+        from smks_core.api.smks_studio import assign_shader, get_shaders_from_objects
 
         maya_utils.apply_maya_settings(self.get_maya_settings(), worker.message)
 

@@ -262,7 +262,7 @@ class MayaShader(MayaProduct):
         Retrieve assigned shaders and shader engines (excluding casting if IGNORE_CASTING is True)
         and return the result in a list
         """
-        from third_party.smks_core.api.smks_studio import get_shading_engines_assignations
+        from smks_core.api.smks_studio import get_shading_engines_assignations
         from smks_studio.flow.common.dcc_scripts.maya import utils
         output_set = utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())
         maya_objects = utils.filter_set_content(output_set)
@@ -365,7 +365,7 @@ class MayaRenderShader(MayaShader):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from third_party.smks_core.api.smks_studio import get_shading_engines_assignations
+        from smks_core.api.smks_studio import get_shading_engines_assignations
         super().pre_configure_scene(job, worker)
         spheres_group = maya_utils.cmds.group(name=self.get_shading_spheres_group_name(), em=True, w=True)
         output_set = maya_utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())

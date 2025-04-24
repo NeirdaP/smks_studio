@@ -177,7 +177,7 @@ class MayaLayoutActor(MayaActor):
 
     def process_actor_dimension(self, meshes, worker):
         import maya.cmds as cmds
-        from third_party.smks_core.api.smks_studio import get_node_dimensions
+        from smks_core.api.smks_studio import get_node_dimensions
 
         dimension = [1, 1, 1]
         for shape in cmds.ls(meshes, shapes=True, long=True):
@@ -199,8 +199,8 @@ class MayaLayoutActor(MayaActor):
         """
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from third_party.smks_core.api.smks_studio import actorize
-        from third_party.smks_core.api.smks_studio import get_convention
+        from smks_core.api.smks_studio import actorize
+        from smks_core.api.smks_studio import get_convention
 
         worker.message("Setup {}".format(meshes))
 
@@ -349,7 +349,7 @@ class MayaGPUActor(MayaActor):
     def process_actor_dimension(self, source_path, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from third_party.smks_core.api.smks_studio import get_node_dimensions
+        from smks_core.api.smks_studio import get_node_dimensions
 
         alembic_nodes = utils.import_file(source_path)
         dimension = [1, 1, 1]
