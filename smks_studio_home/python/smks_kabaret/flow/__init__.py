@@ -1054,23 +1054,12 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
         Kabaret Map expect a name which can be a variable name because
         of historical code, we were able to do this `my_map.an_item`
-
-        :param name:
-        :raises ValueError: raise an exception if name is not valid
+        raise an exception ValueError if name is not valid
+        Args:
+            name(str): name to check
         """
-        for c in name:
-            code = ord(c)
-
-            if 48 <= code <= 57:  # digit
-                continue
-            if 65 <= code <= 90:  # upper alpha
-                continue
-            if code == 95:  # underscore
-                continue
-            if 97 <= code <= 122:  # lower alpha
-                continue
-
-            raise ValueError("Cannot add name {} due to '{}'".format(name, c))
+        from smks_kabaret import utils
+        utils.assert_name_is_python_compatible(name)
 
     def add(self, name, object_type=None):
         """
