@@ -1058,24 +1058,8 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         Args:
             name(str): name to check
         """
-        if not name:
-            raise ValueError("Name is empty")
-        # Check if name starts with digit
-        if 48 <= ord(name[0]) <= 57:  # digit
-            raise ValueError(f"Name '{name}' invalid. Name cannot start with a number")
-        for c in name:
-            code = ord(c)
-
-            if 48 <= code <= 57:  # digit
-                continue
-            if 65 <= code <= 90:  # upper alpha
-                continue
-            if code == 95:  # underscore
-                continue
-            if 97 <= code <= 122:  # lower alpha
-                continue
-
-            raise ValueError(f"Cannot add name '{name}' due to '{c}'")
+        from smks_kabaret import utils
+        utils.assert_name_is_python_compatible(name)
 
     def add(self, name, object_type=None):
         """

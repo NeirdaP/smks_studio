@@ -661,24 +661,8 @@ class CreateBurrowProjectAction(CreateProjectAction):
         :param name:
         :raises ValueError: raise an exception if name is not valid
         """
-        if not name:
-            raise ValueError("Name is empty")
-        # Check if name starts with digit
-        if 48 <= ord(name[0]) <= 57:  # digit
-            raise ValueError(f"Name '{name}' invalid. Name cannot start with a number")
-        for c in name:
-            code = ord(c)
-
-            if 48 <= code <= 57:  # digit
-                continue
-            if 65 <= code <= 90:  # upper alpha
-                continue
-            if code == 95:  # underscore
-                continue
-            if 97 <= code <= 122:  # lower alpha
-                continue
-
-            raise ValueError(f"Cannot add name '{name}' due to '{c}'")
+        from smks_kabaret import utils
+        utils.assert_name_is_python_compatible(name)
 
     def run(self, button):
         from smks_studio.utils.html_parse import error_message
@@ -757,25 +741,8 @@ class SmksProjectMap(ProjectsMap):
         Args:
             name(str): name to check
         """
-        if not name:
-            raise ValueError("Name is empty")
-        # Check if name starts with digit
-        if 48 <= ord(name[0]) <= 57:  # digit
-            raise ValueError(f"Name '{name}' invalid. Name cannot start with a number")
-        for c in name:
-            code = ord(c)
-
-            if 48 <= code <= 57:  # digit
-                continue
-            if 65 <= code <= 90:  # upper alpha
-                continue
-            if code == 95:  # underscore
-                continue
-            if 97 <= code <= 122:  # lower alpha
-                continue
-
-            raise ValueError(f"Cannot add name '{name}' due to '{c}'")
-
+        from smks_kabaret import utils
+        utils.assert_name_is_python_compatible(name)
 
 class AddUserAction(flow.Action):
     _users = flow.Parent()
