@@ -569,6 +569,8 @@ class CreateBurrowProjectAction(SmksAction):
     _parent = flow.Parent()
     _action = flow.Parent(2)
 
+    _post_action_message = flow.SessionParam("").ui(editor='label', wrap=True, editable=False, label='', tooltip='')
+
     project_name = flow.Param("QUIC")
     project_type = flow.SessionParam('smks_studio.flow.burrow.project.BurrowProject').ui(
         editable=False,
@@ -653,11 +655,38 @@ class CreateBurrowProjectAction(SmksAction):
             traceback.print_exc()
             return False
 
+    def get_buttons(self):
+        self.message.set("Create a new Project of type \"Burrow\"")
+        self._post_action_message.set("")
+        return [self.CANCEL, self.OK]
+
+    def _check_name(self, name):
+        """
+        Check a map item name and raise an error if it's not valid
+
+        Kabaret Map expect a name which can be a variable name because
+        of historical code, we were able to do this `my_map.an_item`
+
+        :param name:
+        :raises ValueError: raise an exception if name is not valid
+        """
+        from smks_kabaret import utils
+        utils.assert_name_is_python_compatible(name)
+
     def run(self, button):
+        from smks_studio.utils.html_parse import error_message
+
         if button == self.CANCEL:
             return
-        if len(self.project_name.get()) > self.CHARACTER_LIMIT:
+        if len(str(self.project_name.get())) > self.CHARACTER_LIMIT:
             self.set_error_message(f"Project name can't have more than {self.CHARACTER_LIMIT} characters")
+            return self.get_result(close=False)
+
+        # Check for names first
+        try:
+            self._check_name(self.project_name.get())
+        except ValueError as e:
+            self._post_action_message.set(error_message(str(e)))
             return self.get_result(close=False)
 
         logger = logging.getLogger("kabaret.smks_studio.project")
@@ -698,7 +727,34 @@ class SmksProjectMap(ProjectsMap):
     def get_mapped(self, project_name):
         actor = self.root().flow_actor
         return actor.get_project_root(project_name).project()
+    
+    def add(self, name, object_type=None):
+        """
+        Override of Map.add() to check the name of the new item and reformat
+        automatically if possible
+        :param name: new item name
+        :param type object_type: type of the new item
+        :return: the new item
+        :rtype: flow.Object
+        """
+        name = name.replace(".", "_").replace(" ", "_")
+        self._check_name(name)
+        return super().add(name)
 
+    @classmethod
+    def _check_name(cls, name):
+        """
+
+        Check a map item name and raise an error if it's not valid
+
+        Kabaret Map expect a name which can be a variable name because
+        of historical code, we were able to do this `my_map.an_item`
+        raise an exception ValueError if name is not valid
+        Args:
+            name(str): name to check
+        """
+        from smks_kabaret import utils
+        utils.assert_name_is_python_compatible(name)
 
 class AddUserAction(flow.Action):
     _users = flow.Parent()

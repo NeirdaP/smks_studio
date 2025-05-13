@@ -64,16 +64,10 @@ class CompositingSettings(SmksObject):
         return ret
 
 
-class MayaDefaultRenderSet(MayaRenderSetChoice):
-
-    def choices(self):
-        return super(MayaDefaultRenderSet, self).choices()[1:]
-
-
 class ShadingSettings(SmksObject):
     ICON = "settings"
 
-    maya_turn = flow.Param("", MayaDefaultRenderSet)
+    maya_turn = flow.Param("", MayaRenderSetChoice)
 
     def get_render_set_for(self, name, dcc=None, inherit_from_project=False):
         """

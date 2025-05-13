@@ -281,7 +281,7 @@ def init_asset_anim(maya_settings, for_anim_scene, anim_scene, messager=None):
 
 def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, asset, type_ref='Mod', do_actorize=False, messager=None):
     from smks_studio.flow.common.dcc_scripts.maya import utils
-    from third_party.smks_core.api.smks_studio import actorize
+    from smks_core.api.smks_studio import actorize
 
     messager = messager or utils.print_message
 
@@ -480,7 +480,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
 def make_controller(name, node, dimensions=None):
     import logging
-    from third_party.smks_core.api.smks_studio import get_node_dimensions, preset_curve, ALL_AXES
+    from smks_core.api.smks_studio import get_node_dimensions, preset_curve, ALL_AXES
 
     logging.getLogger("smks_core").setLevel(logging.DEBUG)
 
