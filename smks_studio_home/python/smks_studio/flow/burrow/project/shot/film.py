@@ -379,19 +379,21 @@ class CreateFilmAction(SmksAction):
     Action that will create a film that will contain some sequences
     """
     ICON = 'add'
-    DEFAULT_MESSAGE = "Create new film:"
     CANCEL, OK = 'Cancel', 'Create'
+    CHARACTER_LIMIT = 16
+    DEFAULT_MESSAGE = f"Create new film\nCharacter limit: {CHARACTER_LIMIT}"
 
     _films = flow.Parent()
     project = flow.Parent(2)
 
-    film_name = flow.Param('Frouti_Vegui_Saison_05')
+    film_name = flow.Param("Film001")
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
 
     global_settings = flow.Child(GlobalSettings)
 
     def get_buttons(self):
         from smks_kabaret.flow.user import UserType
+        self.message.set(self.DEFAULT_MESSAGE)
         self.sync_global_settings_to_project()
         try:
             current_user = self.root().session().cmds.Flow.current_user()
@@ -411,6 +413,9 @@ class CreateFilmAction(SmksAction):
 
         if button == self.OK:
             film_name = self.film_name.get()
+            if len(film_name) > self.CHARACTER_LIMIT:
+                self.set_error_message(f"Film name can't have more than {self.CHARACTER_LIMIT} characters")
+                return self.get_result(close=False)
             film = self._films.add(film_name, self.film_type.get_type())
             film.settings.global_settings.set_settings(self.global_settings)
             film.settings.sync_with_project_settings()

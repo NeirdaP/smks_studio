@@ -26,6 +26,7 @@ from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
 from kabaret.app.actors.cluster import Connect
 from six import text_type as unicode
+from smks_kabaret.flow import SmksAction
 from .user import Users, User
 
 
@@ -556,16 +557,21 @@ class ProjectsSettings(button_home.ProjectsSettings):
         return ProjectSettings
 
 
-class CreateBurrowProjectAction(CreateProjectAction):
+class CreateBurrowProjectAction(SmksAction):
     """
     Create a Burrow project according to some parameters
     It can also init Kitsu and Versa
     """
+    CHARACTER_LIMIT = 5
+    DEFAULT_MESSAGE = f"Create Project\nCharacter limit: {CHARACTER_LIMIT}"
+    ICON = ('icons.gui', 'plus-sign-in-a-black-circle')
+
     _parent = flow.Parent()
     _action = flow.Parent(2)
 
     _post_action_message = flow.SessionParam("").ui(editor='label', wrap=True, editable=False, label='', tooltip='')
 
+    project_name = flow.Param("QUIC")
     project_type = flow.SessionParam('smks_studio.flow.burrow.project.BurrowProject').ui(
         editable=False,
         tooltip="The Project type, it define the workflow and the relations hierarchy"
@@ -607,6 +613,9 @@ class CreateBurrowProjectAction(CreateProjectAction):
     def __init__(self, parent, name):
         super().__init__(parent, name)
         self._thread = None
+
+    def needs_dialog(self):
+        return True
 
     def get_new_project(self):
         """
@@ -669,6 +678,9 @@ class CreateBurrowProjectAction(CreateProjectAction):
 
         if button == self.CANCEL:
             return
+        if len(str(self.project_name.get())) > self.CHARACTER_LIMIT:
+            self.set_error_message(f"Project name can't have more than {self.CHARACTER_LIMIT} characters")
+            return self.get_result(close=False)
 
         # Check for names first
         try:
