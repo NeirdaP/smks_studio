@@ -658,7 +658,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
         :param force:
         :param kwargs: values which configure the job flow.Parameters. For instance,
-        we can call it like work.initiliaze(do_publish=True, do_validate=True) and it
+        we can call it like work.initialize(do_publish=True, do_validate=True) and it
         will set these two values into the corresponding parameters of the job because it is good,
         and i put more words for Anys because he like it
         :return: The creating job
