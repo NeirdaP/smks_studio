@@ -50,12 +50,15 @@ class TexturingTask(AssetProductTask):
     TYPENAME = 'Texturing'
     TASK_SHORT_TYPE = 'TEX'
     ICON = 'shad'
+    AVAILABLE_PRODUCT_TYPES = {
+        TexturesFolderProduct
+    }
     task_tracker = indexed_relation(flow.Child(TexturingTaskTracker), 1)
 
     _asset = flow.Parent(2)
 
     def available_product_types(self):
-        return [TexturesFolderProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return TexturesFolderProduct

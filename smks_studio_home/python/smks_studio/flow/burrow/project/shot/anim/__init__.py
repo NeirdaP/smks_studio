@@ -51,6 +51,12 @@ class BaseAnimTask(ShotProductTask):
     TASK_SHORT_TYPE = "ANM"
     DEFAULT_ENV = "Anim"
     ICON = 'anim'
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaAnimBaked,
+        MayaAnimBlastProduct,
+        MayaSceneDescription,
+        AttributesJsonProduct
+    }
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -63,10 +69,11 @@ class BaseAnimTask(ShotProductTask):
         return MayaAnimWork
 
     def available_product_types(self):
-        return [MayaAnimBaked, MayaAnimBlastProduct, MayaSceneDescription, AttributesJsonProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return MayaAnimBaked
+
 
 class AnimTaskTracker(TaskTracker):
 
@@ -112,7 +119,14 @@ class AnimProducts(Products):
 
 class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
-
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaActorAnimBaked,
+        MayaAnimBlastProduct,
+        CameraBaked,
+        MayaActorGPUBaked,
+        MayaActorSetBaked,
+        AdditionalAnimOutput
+    }
     task_tracker = indexed_relation(flow.Child(AnimTaskTracker), 1)
     outputs = copy_child(BaseAnimTask.outputs, override_type = AnimProducts)  # type: SmksMap
 
@@ -132,8 +146,7 @@ class AnimTask(BaseAnimTask):
         return MayaActorAnimBaked
 
     def available_product_types(self):
-        return [MayaActorAnimBaked, MayaAnimBlastProduct,
-                CameraBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def default_images_product(self):
         product = self.get_product_of_type(MayaAnimBlastProduct, strict=True)

@@ -58,6 +58,9 @@ class GroomAssetTask(AssetProductTask):
     TASK_SHORT_TYPE = "GRM"
     ICON = 'mustache'
     DEFAULT_ENV = "Groom"
+    AVAILABLE_PRODUCT_TYPES = {
+        HoudiniFxBlastProduct
+    }
     task_tracker = indexed_relation(flow.Child(GroomAssetTaskTracker), 1)
 
     def available_work_types(self):
@@ -67,7 +70,7 @@ class GroomAssetTask(AssetProductTask):
         return HoudiniGroomAssetWork
 
     def available_product_types(self):
-        return [HoudiniFxBlastProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return None

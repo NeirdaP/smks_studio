@@ -37,58 +37,6 @@ class MayaShadingRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendShadingToProdTracker)
 
 
-class MayaShadingTask(AssetDispatcherTask):
-    ICON = "shading"
-    TYPENAME = "Shading"
-    DEFAULT_ENV = "Lighting"
-    TASK_SHORT_TYPE = "SHD"
-
-    _asset = flow.Parent(2)
-    task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
-
-    maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
-    maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
-
-    def available_work_types(self):
-        return [MayaShadingWork]
-
-    def get_default_work_type(self, for_basename=''):
-        return MayaShadingWork
-
-    def default_images_product(self):
-        return self.get_product_of_type(MayaShadingRenderProduct, create=True)
-
-    def get_shot(self):
-        """
-        Compatibility for dispatcher submit
-        TODO: make get_entity()
-        """
-        return self._asset
-
-    def available_product_types(self):
-        return [
-            MayaRenderActor,
-            MayaAssActor,
-            MayaProxyActor,
-            MayaBifrostActor,
-            MayaShadingRenderProduct,
-            MayaDisplayShader,
-            MayaRenderShader
-        ]
-
-    def on_prod_ready(self, prod_ready_object, *args, **kwargs):
-        super(MayaShadingTask, self).on_prod_ready(prod_ready_object)
-        if isinstance(prod_ready_object, MayaShadingWork):
-            self.ensure_product_from_work(prod_ready_object, MayaRenderActor)
-            self.ensure_product_from_work(prod_ready_object, MayaAssActor)
-            self.ensure_product_from_work(prod_ready_object, MayaBifrostActor)
-            self.ensure_product_from_work(prod_ready_object, MayaDisplayShader)
-            self.ensure_product_from_work(prod_ready_object, MayaRenderShader)
-
-        if isinstance(prod_ready_object, MayaAssActor):
-            self.ensure_product_from_work(prod_ready_object, MayaProxyActor)
-
-
 class SubdivTypeChoices(SmksChoiceValue):
     CHOICES = ["none", "catclark", "linear"]
     DEFAULT = CHOICES[1]
@@ -176,6 +124,7 @@ class MayaAssActor(MayaActor):
                 f"Missing attribute '{AddToRenderActorAction.SUBDIV_ITERATIONS_ATTRIBUTE}' on render actor set"
                 f"\nWill take default value {self.subdiv_type.get()}"
             )
+
 
 class MayaProxyActor(MayaActor):
     """
@@ -313,7 +262,7 @@ class MayaShader(MayaProduct):
         Retrieve assigned shaders and shader engines (excluding casting if IGNORE_CASTING is True)
         and return the result in a list
         """
-        from third_party.smks_core.api.smks_studio import get_shading_engines_assignations
+        from smks_core.api.smks_studio import get_shading_engines_assignations
         from smks_studio.flow.common.dcc_scripts.maya import utils
         output_set = utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())
         maya_objects = utils.filter_set_content(output_set)
@@ -416,7 +365,7 @@ class MayaRenderShader(MayaShader):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from third_party.smks_core.api.smks_studio import get_shading_engines_assignations
+        from smks_core.api.smks_studio import get_shading_engines_assignations
         super().pre_configure_scene(job, worker)
         spheres_group = maya_utils.cmds.group(name=self.get_shading_spheres_group_name(), em=True, w=True)
         output_set = maya_utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())
@@ -519,6 +468,58 @@ class MayaBifrostActor(MayaActor):
         return
 
 
+class MayaShadingTask(AssetDispatcherTask):
+    ICON = "shading"
+    TYPENAME = "Shading"
+    DEFAULT_ENV = "Lighting"
+    TASK_SHORT_TYPE = "SHD"
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaRenderActor,
+        MayaAssActor,
+        MayaProxyActor,
+        MayaBifrostActor,
+        MayaShadingRenderProduct,
+        MayaDisplayShader,
+        MayaRenderShader
+    }
+    _asset = flow.Parent(2)
+    task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
+
+    maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
+    maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
+
+    def available_work_types(self):
+        return [MayaShadingWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaShadingWork
+
+    def default_images_product(self):
+        return self.get_product_of_type(MayaShadingRenderProduct, create=True)
+
+    def get_shot(self):
+        """
+        Compatibility for dispatcher submit
+        TODO: make get_entity()
+        """
+        return self._asset
+
+    def available_product_types(self):
+        return self.AVAILABLE_PRODUCT_TYPES
+
+    def on_prod_ready(self, prod_ready_object):
+        super(MayaShadingTask, self).on_prod_ready(prod_ready_object)
+        if isinstance(prod_ready_object, MayaShadingWork):
+            self.ensure_product_from_work(prod_ready_object, MayaRenderActor)
+            self.ensure_product_from_work(prod_ready_object, MayaAssActor)
+            self.ensure_product_from_work(prod_ready_object, MayaBifrostActor)
+            self.ensure_product_from_work(prod_ready_object, MayaDisplayShader)
+            self.ensure_product_from_work(prod_ready_object, MayaRenderShader)
+
+        if isinstance(prod_ready_object, MayaAssActor):
+            self.ensure_product_from_work(prod_ready_object, MayaProxyActor)
+
+
 def import_and_assign_render_shader(asset, namespace=""):
     """
     Search for shading task in the current asset and check if MayaRenderShader output is available.
@@ -572,7 +573,11 @@ def import_and_assign_render_shader(asset, namespace=""):
 
     for shading_engine in shading_engines:
         shading_engine_namespace = shading_engine.split(":")[0]
-        assignation = utils.cmds.getAttr(f"{shading_engine}.{MayaShader.SHADER_ATTRIBUTE}")
+        try:
+            assignation = utils.cmds.getAttr(f"{shading_engine}.{MayaShader.SHADER_ATTRIBUTE}")
+        except ValueError:
+            logger.warning(f"No {MayaShader.SHADER_ATTRIBUTE} attribute found for shader group {shading_engine}")
+            continue
         for obj in assignation.split(";"):
             shapes = utils.cmds.ls("*" + obj.split(":")[-1], recursive=True)
             for shape in shapes:
@@ -620,9 +625,9 @@ def import_and_assign_display_shader(asset, namespace="MayaDisplayShader"):
     shading_engines = [obj for obj in imported_objects if utils.cmds.objectType(obj) == "shadingEngine"]
     for shading_engine in shading_engines:
         try:
-            assignation = utils.cmds.getAttr(f"{shading_engine}.shader_assignation")
+            assignation = utils.cmds.getAttr(f"{shading_engine}.{MayaShader.SHADER_ATTRIBUTE}")
         except ValueError:
-            logger.warning(f"No display shader attribute found for shader group {shading_engine}")
+            logger.warning(f"No {MayaShader.SHADER_ATTRIBUTE} attribute found for shader group {shading_engine}")
             continue
         for obj in assignation.split(";"):
             shapes = utils.cmds.ls("*" + obj.split(":")[-1], recursive=True)

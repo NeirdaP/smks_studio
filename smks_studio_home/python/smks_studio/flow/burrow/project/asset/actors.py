@@ -34,7 +34,7 @@ class MayaActor(MayaProduct):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from third_party.smks_core.api.smks_studio import remove_all_anim_curves
+        from smks_core.api.smks_studio import remove_all_anim_curves
         super(MayaActor, self)._apply_open_hooks()
 
         utils.remove_smooth_preview()
@@ -125,7 +125,7 @@ class MayaActor(MayaProduct):
 
     def set_shaders_color_for_meshes(self, meshes, attribute, color, force_disconnect=True):
         import maya.cmds as cmds
-        from third_party.smks_core.api.smks_studio import get_assigned_shaders
+        from smks_core.api.smks_studio import get_assigned_shaders
 
         shaders = set()
         for object in cmds.ls(meshes, shapes=True):

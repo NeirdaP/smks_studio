@@ -2391,7 +2391,7 @@ def get_object_name_from_path(path):
 
 
 def handle_baked_assignations(messager):
-    from third_party.smks_core.api.smks_studio import assign_from_baked_assignations
+    from smks_core.api.smks_studio import assign_from_baked_assignations
     assign_from_baked_assignations(None)
 
 
@@ -3145,7 +3145,7 @@ def assign_lambert(objects_to_assign, shader_name, color=None):
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
-    from third_party.smks_core.api.smks_studio import get_shaders_from_objects, assign_shader
+    from smks_core.api.smks_studio import get_shaders_from_objects, assign_shader
 
     if not messager:
         messager = print_message

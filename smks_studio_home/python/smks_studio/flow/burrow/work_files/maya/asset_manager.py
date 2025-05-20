@@ -1479,7 +1479,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
     def make_gpu_actor(self, asset, objects):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        from third_party.smks_core.api.smks_studio import actorize
+        from smks_core.api.smks_studio import actorize
 
         rig_task = asset.get_task_of_type(RigTask, create=True)
         gpu_actor = rig_task.get_product_of_type(MayaGPUActor, create=True)

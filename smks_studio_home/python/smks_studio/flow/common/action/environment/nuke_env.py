@@ -137,14 +137,6 @@ class NukeEnvironment(Environment):
     def setup_editor_variable(self, for_rendering):
         self._setup_licences_variables(self, for_rendering)
 
-        computer_name = os.getenv("COMPUTERNAME") or ''
-        for server in self.customs_servers.mapped_items():
-            patterns = server.computer_pattern.get().replace(',', ';').split(';')
-            for pattern in patterns:
-                pattern = pattern.strip()
-                if fnmatch.fnmatch(computer_name, pattern):
-                    self._setup_licences_variables(server, for_rendering)
-
         try:
             self._env['NUKE'] = self.get_editor()
         except RuntimeError:

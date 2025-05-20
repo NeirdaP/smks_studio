@@ -4,13 +4,13 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
 from smks_kabaret.values.choices import SmksChoiceValue
+from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction
 from smks_studio.flow.burrow.project.asset.role import AssetSettingsByRole
 from smks_studio.flow.burrow.work_files.shading import MayaRenderSetChoice
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
     ImageSettings, ImageExtensionValue, RenderDeviceValue
 )
-
 
 class RenderSoftwareChoice(SmksChoiceValue):
     MAYA = "Maya"
@@ -63,16 +63,10 @@ class CompositingSettings(SmksObject):
         return ret
 
 
-class MayaDefaultRenderSet(MayaRenderSetChoice):
-
-    def choices(self):
-        return super(MayaDefaultRenderSet, self).choices()[1:]
-
-
 class ShadingSettings(SmksObject):
     ICON = "settings"
 
-    maya_turn = flow.Param("", MayaDefaultRenderSet)
+    maya_turn = flow.Param("", MayaRenderSetChoice)
 
     def get_render_set_for(self, name, dcc=None, inherit_from_project=False):
         """
@@ -130,6 +124,7 @@ class BurrowImageSettings(ImageSettings):
 class AssetSettings(SmksObject):
     ICON = "settings"
     roles = flow.Child(AssetSettingsByRole).ui(expanded=True)
+    default_smooth_level = flow.IntParam(default_value=1).ui(tooltip=f"Define default level of smooth when a mod_output set is created (Min : 0 - Max : {AddToModOutputAction.MAX_SMOOTH_VALUE})")
 
 
 class NamingConventionChoices(flow.values.ChoiceValue):

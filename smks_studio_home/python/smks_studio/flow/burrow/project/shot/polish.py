@@ -49,6 +49,9 @@ class PolishTask(ShotProductTask):
     TASK_SHORT_TYPE = "PLH"
     ICON = 'polish'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
+    AVAILABLE_PRODUCT_TYPES = {
+        PolishRenderProduct
+    }
 
     def __init__(self, parent, name):
         super(PolishTask, self).__init__(parent, name)
@@ -73,7 +76,7 @@ class PolishTask(ShotProductTask):
         return AfterEffectsWork
 
     def available_product_types(self):
-        return [PolishRenderProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return PolishRenderProduct

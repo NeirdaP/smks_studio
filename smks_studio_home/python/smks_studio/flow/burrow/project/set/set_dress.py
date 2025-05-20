@@ -138,6 +138,11 @@ class SetDressTask(SetProductTask):
     TYPENAME = "SetDress"
     TASK_SHORT_TYPE = "SDR"
     ICON = "set"
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaActorAnimBaked,
+        MayaActorGPUBaked,
+        MayaSetActor
+    }
 
     asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(SetDressTaskTracker), 1)
@@ -154,11 +159,7 @@ class SetDressTask(SetProductTask):
         return [MayaSetDressWork]
 
     def available_product_types(self):
-        return [
-            MayaActorAnimBaked,
-            MayaActorGPUBaked,
-            MayaSetActor
-        ]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     @classmethod
     def enabled_casting_actor_types(cls):

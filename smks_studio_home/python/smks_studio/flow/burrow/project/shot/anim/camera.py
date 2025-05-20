@@ -106,7 +106,11 @@ class MayaAnimCamWork(MayaCamWork):
 class CameraTask(BaseAnimTask):
     TYPENAME = 'Camera'
     TASK_SHORT_TYPE = "CAM"
-
+    AVAILABLE_PRODUCT_TYPES = {
+        CameraMayaProduct,
+        CameraAnimMayaProduct,
+        CameraBaked
+    }
     scene_cameras = flow.Param([]).ui(editable=False)
     reset_camera_action = flow.Child(ResetCamAction).ui(label="Reset Camera")
 
@@ -155,7 +159,7 @@ class CameraTask(BaseAnimTask):
         return output
 
     def available_product_types(self):
-        return [CameraMayaProduct, CameraAnimMayaProduct, CameraBaked]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return CameraMayaProduct

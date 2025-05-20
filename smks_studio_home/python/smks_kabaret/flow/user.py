@@ -710,8 +710,10 @@ class Users(flow.Map):
             return
 
         # Query active directory for user's info with ldap
-
-        tls_configuration = Tls(validate=ssl.CERT_NONE, version=ssl.PROTOCOL_TLSv1)
+        # Ciphers workaround for python3.10+ldap3 taken from https://github.com/cannatag/ldap3/issues/993#issuecomment-1066633417
+        ciphers= 'ECDHE+AESGCM:ECDHE+CHACHA20:DHE+AESGCM:DHE+CHACHA20:ECDH+AESGCM:DH+AESGCM: \
+                    ECDH+AES:DH+AES:RSA+AESGCM:RSA+AES:!aNULL:!eNULL:!MD5:!DSS'    
+        tls_configuration = Tls(ciphers=ciphers, validate=ssl.CERT_NONE, version=ssl.PROTOCOL_TLSv1)
         server = Server(
             "supamonks.lan",
             get_info=ALL,
