@@ -226,3 +226,32 @@ def get_current_kabaret_environment():
                 value = os.path.abspath(value)
             env[key] = value
     return env
+
+
+def assert_name_is_python_compatible(name):
+    """
+    Make sure the given string can be created as a variable in python
+    This check is mandatory for Kabaret objects such as Items in Maps
+    Args:
+        name (str): name to assert
+    Raises:
+        ValueError if name is not compatible
+    """
+    if not name:
+        raise ValueError("Name is empty")
+    # Check if name starts with digit
+    if 48 <= ord(name[0]) <= 57:  # digit
+        raise ValueError(f"Name '{name}' invalid. Name cannot start with a number")
+    for c in name:
+        code = ord(c)
+
+        if 48 <= code <= 57:  # digit
+            continue
+        if 65 <= code <= 90:  # upper alpha
+            continue
+        if code == 95:  # underscore
+            continue
+        if 97 <= code <= 122:  # lower alpha
+            continue
+
+        raise ValueError(f"Cannot add name '{name}' due to '{c}'")
