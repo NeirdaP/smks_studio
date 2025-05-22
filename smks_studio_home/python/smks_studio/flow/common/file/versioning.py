@@ -11,7 +11,7 @@ import os
 import time
 from collections import OrderedDict
 
-from kabaret import flow
+from kabaret import flow, flow as flow
 from kabaret.app import resources
 from six import string_types as basestring
 
@@ -576,7 +576,7 @@ class VersionExploreAction(ExploreEditAction):
         return self._entry.get_filename()
 
 
-class MakeLastVersionProdReady(smks_flow.SmksAction):
+class MakeVersionProdReadyAction(smks_flow.SmksAction):
     ICON = 'validate'
 
     _entry = flow.Parent()
@@ -716,7 +716,7 @@ class VersionHistoryEntry(flow.Object):
     message = flow.Computed()
     versions = flow.Computed()
 
-    make_last_version_prod_ready_action = flow.Child(MakeLastVersionProdReady).ui(label="Make last version prod ready")
+    make_version_prod_ready_action = flow.Child(MakeVersionProdReadyAction).ui(label="Make version prod ready")
     use_this_as_work = flow.Child(UseThisVersionAsWorkAction)
     add_version = flow.Child(AddVersionAction)
     remove_version = flow.Child(RemoveVersionAction)
@@ -1161,6 +1161,24 @@ class MakeLastVersionProdReadyAction(VersioningAction):
                 return result
 
 
+class MakeLastVersionProdReadyNoDialogAction(MakeLastVersionProdReadyAction):
+    """
+    Override of the ValidateLastVersionAction to permit to select multiple products and validate them in one action
+    """
+
+    _parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if self._parent.can_publish()[0]:
+            self._parent.do_publish("Publish from prod ready", True)
+        else:
+            self._parent.make_last_version_prod_ready()
+        self._parent.touch()
+
+
 class PublishFilesAction(flow.Action):
     publish_message = flow.Param('__ Publish All __')
     on_prod_ready_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
@@ -1581,7 +1599,7 @@ class Versionable(smks_flow.SmksObject):
         open_history = flow.Child(OpenHistoryAction)
 
         publish = flow.Child(PublishFileAction)
-        make_last_version_prod_ready_action = flow.Child(MakeLastVersionProdReadyAction)
+        make_last_version_prod_ready_action = flow.Child(MakeLastVersionProdReadyNoDialogAction)
 
     with flow.group('Meta-Data'):
         last_modification = flow.Param(0)
@@ -1898,3 +1916,6 @@ class Versionable(smks_flow.SmksObject):
 
     def get_task(self):
         return self._task
+
+
+

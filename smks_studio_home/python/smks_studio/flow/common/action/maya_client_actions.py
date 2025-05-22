@@ -18,8 +18,6 @@ from smks_studio.utils.color import (
     LIGHT_ORANGE_BUTTON_COLOR
 )
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckSetList
-from smks_studio.flow.common.file.versioning import MakeLastVersionProdReadyAction
-# lib imports
 
 
 def _do_add_selection_to_set(name):
@@ -592,7 +590,7 @@ class MayaContext(SmksObject):
         elif relation is MayaContext.supa_save:
             return self._work.file.publish.oid()
         elif relation is MayaContext.make_last_version_prod_ready_action:
-            return self._work.file.make_last_version_prod_ready_action.oid()
+            return self._work.file.make_version_prod_ready_action.oid()
 
     def get_main_window(self):
         try:

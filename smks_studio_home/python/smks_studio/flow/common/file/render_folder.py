@@ -15,7 +15,7 @@ from smks_studio.utils.file import get_image_sequences_from_dir
 from smks_studio.flow.common.file.reviewable import ReviewableFolder, ExportSequenceAction
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer, RVPlayer
 from smks_studio.flow.common.action.nuke import NukePlayer
-from smks_studio.flow.common.file.versioning import MakeLastVersionProdReadyAction
+from smks_studio.flow.common.file.versioning import MakeLastVersionProdReadyNoDialogAction
 
 
 class FolderChoice(flow.values.ChoiceValue):
@@ -241,23 +241,6 @@ class OpenRenderWith(SmksAction):
         if self.player.get() == PlayerProgramChoice.RV:
             return self._rv.run('')
 
-class ValidateLastVersionNoDialogAction(MakeLastVersionProdReadyAction):
-    """
-    Override of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
-    """
-
-    _folder = flow.Parent()
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self._folder.can_publish()[0]:
-            self._folder.do_publish("Publish from Validate", True)
-        else:
-            self._folder.make_last_version_prod_ready()
-        self._folder.touch()
-
 
 class CreateNewRenderVersionAction(SmksAction):
     """
@@ -347,7 +330,7 @@ class RenderFolder(ReviewableFolder):
 
     with flow.group('versioning'):
         # Override of the validate_last_version action of Versionable class
-        make_last_version_prod_ready_action = flow.Child(ValidateLastVersionNoDialogAction)
+        make_last_version_prod_ready_action = flow.Child(MakeLastVersionProdReadyNoDialogAction)
 
     DEFAULT_PASS = ('rgb', 'rgba')
 
