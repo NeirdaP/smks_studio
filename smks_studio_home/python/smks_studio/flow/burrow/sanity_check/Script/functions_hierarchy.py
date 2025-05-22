@@ -5,6 +5,7 @@ try:
 except ImportError:
     cmds = None
 
+
 def check_objects_under_meshes_fnc(set_list):
     misplaced_objects = set()
     for mesh in cmds.ls(type="mesh"):
@@ -16,6 +17,10 @@ def check_objects_under_meshes_fnc(set_list):
             if not cmds.objectType(descendant) == "mesh":
                 misplaced_objects.add(descendant)
     if misplaced_objects:
-        return SanityCheckResult(State.BLOCKING, "Following objects are located under a mesh", list(misplaced_objects))
+        return SanityCheckResult(
+            State.BLOCKING,
+            "No object should be parented to a transform containing a mesh. "
+            "Following objects are located under a mesh:",
+            list(misplaced_objects))
     else:
         return SanityCheckResult(State.VALID, "", [])
