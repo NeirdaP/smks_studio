@@ -65,7 +65,7 @@ class TaskName(flow.values.Value):
 class AddTask(SmksAction):
     ICON = 'add'
     _tasks = flow.Parent()
-
+    DEFAULT_MESSAGE = "Add a task (separate with spaces to add several tasks)"
     CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add", "Add and Keep Going"
 
     task_type = flow.Param("", TaskTypes)  # type: TaskTypes
@@ -82,10 +82,6 @@ class AddTask(SmksAction):
 
     def get_label(self):
         return "task"
-
-    def get_buttons(self):
-        self.message.set("Add a task (separate with spaces to add several tasks):")
-        return [self.CANCEL, self.OK, self.OK_N_CONTINUE]
 
     def get_tasks(self):
         """

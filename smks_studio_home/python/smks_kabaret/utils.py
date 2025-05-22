@@ -240,7 +240,7 @@ def assert_name_is_python_compatible(name):
     if not name:
         raise ValueError("Name is empty")
     # Check if name starts with digit
-    if 48 <= ord(name[0]) <= 57:  # digit
+    if type(name) is not str or 48 <= ord(name[0]) <= 57:  # digit
         raise ValueError(f"Name '{name}' invalid. Name cannot start with a number")
     for c in name:
         code = ord(c)

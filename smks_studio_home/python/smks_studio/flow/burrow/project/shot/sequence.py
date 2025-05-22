@@ -560,6 +560,9 @@ class Sequence(Entity):
 
 class CreateSequenceAction(SmksAction):
     ICON = 'add'
+    CHARACTER_LIMIT = 16
+    OK = 'Create'
+    DEFAULT_MESSAGE = f"Create a new sequence\nCharacter limit: {CHARACTER_LIMIT}"
 
     _sequences = flow.Parent()
 
@@ -567,8 +570,7 @@ class CreateSequenceAction(SmksAction):
     connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
         tooltip="Creates the sequence in production tracker if it does not already exist"
     )
-    OK = 'Create'
-    DEFAULT_MESSAGE = "Create a new sequence:"
+
 
     def get_buttons(self):
         from smks_kabaret.flow.user import UserType
@@ -584,6 +586,10 @@ class CreateSequenceAction(SmksAction):
             return
 
         seq_name = str(self.sequence_name.get())  # cannot use unicode in **kwargs :/
+        if len(seq_name) > self.CHARACTER_LIMIT:
+            self.set_error_message(f"Sequence name can't have more than {self.CHARACTER_LIMIT} characters")
+            return self.get_result(close=False)
+
         new_seq = self._sequences.add(seq_name)
         project = self.root().project()
 
