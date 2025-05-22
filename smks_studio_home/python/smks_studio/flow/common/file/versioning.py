@@ -576,7 +576,7 @@ class VersionExploreAction(ExploreEditAction):
         return self._entry.get_filename()
 
 
-class MakeProdReadyAction(smks_flow.SmksAction):
+class MakeLastVersionProdReady(smks_flow.SmksAction):
     ICON = 'validate'
 
     _entry = flow.Parent()
@@ -592,7 +592,7 @@ class MakeProdReadyAction(smks_flow.SmksAction):
             self.message.set('This revision is already prod ready.')
             return [self.CANCEL, self.REMAKE]
 
-        return super(MakeProdReadyAction, self).get_buttons()
+        return super(MakeLastVersionProdReady, self).get_buttons()
 
     def run(self, button):
         if button is self.CANCEL:
@@ -716,7 +716,7 @@ class VersionHistoryEntry(flow.Object):
     message = flow.Computed()
     versions = flow.Computed()
 
-    make_prod_ready = flow.Child(MakeProdReadyAction)
+    make_last_version_prod_ready_action = flow.Child(MakeLastVersionProdReady).ui(label="Make last version prod ready")
     use_this_as_work = flow.Child(UseThisVersionAsWorkAction)
     add_version = flow.Child(AddVersionAction)
     remove_version = flow.Child(RemoveVersionAction)
@@ -1450,7 +1450,9 @@ class PublishWorkAction(PublishFileAction):
                 for key, value in sub_result.items():
                     if value is not None:
                         result[key] = value
-            self._work.products_generated.set(generate_products)
+            if generate_products:
+                last_version = self._work.file.get_versions()[-1]
+                self._work.products_generated_from.set(last_version)
         file.touch()
 
         attachments = [self.thumbnail.get()]

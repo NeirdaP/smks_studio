@@ -709,7 +709,7 @@ class Products(SmksMap, FolderMixin):
         return BaseProduct
 
     def columns(self):
-        return ["Name", "Type", "Summary", "Date", "Generated from", "Hero", "Prod ready"]
+        return ["Name", "Type", "Summary", "Date", "Generated from work", "Last version", "Prod ready"]
 
     def _fill_row_cells(self, row, item):
         from smks_studio.flow.common.file import versioning
@@ -728,7 +728,7 @@ class Products(SmksMap, FolderMixin):
             )
         else:
             row["Date"] = "?"
-        row["Generated from"] = item.generated_from_version.get()
+        row["Generated from work"] = item.generated_from_version.get()
         prod_ready_version_entry = item.file.get_history().get_prod_ready_version_history_entry()
         prod_ready_version = None
         if prod_ready_version_entry:
@@ -743,7 +743,7 @@ class Products(SmksMap, FolderMixin):
         if versions:
             last_version = versions[0]
 
-        row["Hero"] = last_version
+        row["Last version"] = last_version
 
     def path_basename(self):
         return "OUTPUTS"

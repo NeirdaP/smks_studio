@@ -299,7 +299,9 @@ class GenerateProductsAction(SmksAction):
         if button == self.CANCEL:
             return
         self._work.file.trigger_on_prod_ready()
-        self._work.products_generated.set(True)
+
+        last_version = self._work.file.get_versions()[0]
+        self._work.products_generated_from.set(last_version)
 
 
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
@@ -327,7 +329,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     _asset = flow.Parent(4)
 
     main_source = SmksConnection(flow.Object)
-    products_generated = flow.BoolParam(False)
+    products_generated_from = flow.Param("None").ui(editable=False)
     basename = flow.Param("").ui(hidden=True).watched()
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
@@ -934,10 +936,7 @@ class Works(SmksMap, FolderMixin):
         if versions:
             last_version = versions[0]
         row["Hero"] = last_version
-        generated = "Not generated"
-        if item.products_generated.get():
-            generated = "Generated"
-        row["Products"] = generated
+        row["Products"] = f"Generated from {item.products_generated_from.get()}"
 
     def _fill_row_style(self, style, item, row):
         item.file._fill_ui(style)
