@@ -5,7 +5,7 @@ try:
 except ImportError:
     cmds = None
 
-def check_objects_under_meshes(set_list):
+def check_objects_under_meshes_fnc(set_list):
     misplaced_objects = set()
     for mesh in cmds.ls(type="mesh"):
         transform = cmds.listRelatives(mesh, parent=True)
