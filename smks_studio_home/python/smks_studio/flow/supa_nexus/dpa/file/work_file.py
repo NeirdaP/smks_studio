@@ -807,6 +807,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
 
 class Work(BaseWork):
+    TYPENAME = "Work"
     """
     Base Work class for File wrapping
 
