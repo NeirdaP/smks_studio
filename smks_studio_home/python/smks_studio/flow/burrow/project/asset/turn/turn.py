@@ -34,23 +34,64 @@ class WorkChoice(flow.values.ChoiceValue):
         return task.works.get_mapped(value)
 
 
+class TurnSourceChoice(flow.values.ChoiceValue):
+    task = flow.Parent(3)
+
+    def choices(self):
+        return self.get_sources()
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        self.sources_dict = {}
+
+    def get_sources(self):
+        from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaRenderActor
+        task = self.task
+        sources = []
+        product_source = None
+        if isinstance(task, ModTask):
+            product_source = task.get_product_of_type(MayaModAlembic)
+        if isinstance(task, RigTask):
+            product_source = task.get_product_of_type(MayaAnimActor)
+        if isinstance(task, MayaShadingTask):
+            product_source = task.get_product_of_type(MayaRenderActor)
+
+        if product_source:
+            sources.append(product_source.name())
+            self.sources_dict[product_source.name()] = product_source
+        sources.append(task.get_default_work().name())
+        self.sources_dict[task.get_default_work().name] = task.get_default_work()
+
+        return sources
+
+    def get_source(self):
+        value = self.get()
+        return self.sources_dict.get(value)
+
+
 class InitializeAssetTurnAction(InitializeWorkAction):
 
+    turns = flow.Parent(2)  # type: AssetTurns
     publish = flow.SessionParam(True).ui(hidden=True, editable=False)
     validate = flow.SessionParam(False).ui(hidden=True, editable=False)
 
-    work_file = flow.Param("", WorkChoice)  # type: WorkChoice
+    source = SmksRelative()  # type: TurnSourceChoice
     render_set = flow.Param(
         "", MayaRenderSetChoice
     ).ui(placeholder="Default Render Set if Empty", tooltip="Scene stuff which will be used to render the turn")
 
+    def get_child_relative_oid(self, relation):
+        if relation is InitializeAssetTurnAction.source:
+            return self.turns.add_turn.source.oid()
+
     def run(self, button):
         if button is self.CANCEL:
             return
-
         # Override the render set if set
         self._work.render_set.set(self.render_set.get_render_set())
-        self._work.main_source.set(self.work_file.get_work())
+        self._work.main_source.set(self.source.get_source())
 
         # Initialize the turn
         super(InitializeAssetTurnAction, self).run(button)
@@ -135,7 +176,7 @@ class AddAssetTurnAction(SmksAction):
 
     _turns = flow.Parent()  # type: AssetTurns
     turn_name = flow.Param("new_turn")  # type: flow.values.Value
-    work_file = flow.Param(None, WorkChoice)
+    source = flow.Param(None, TurnSourceChoice)  # type: TurnSourceChoice
     render_set = flow.Param(
         "", MayaRenderSetChoice
     ).ui(placeholder="Default Render Set if Empty", tooltip="Scene stuff which will be used to render the turn")
@@ -155,9 +196,10 @@ class AddAssetTurnAction(SmksAction):
         turn = self._turns.add(self.turn_name.get())
 
         # Override the render set if needed
+        turn.main_source.set(self.source.get_source())
+
         if self.render_set.get():
             turn.render_set.set(self.render_set.get_render_set())
-            turn.main_source.set(self.work_file.get_work())
 
         # Initialize the turn
         turn.initialize(do_publish=True, do_validate=False)
@@ -199,7 +241,7 @@ class AssetTurns(SmksMap, FolderMixin):
         return AssetTurn
 
     def columns(self):
-        return ["Name", "Initialized", "Render set", "Work file"]
+        return ["Name", "Initialized", "Render set", "Source"]
 
     def path_basename(self):
         return "TURNS"
@@ -210,7 +252,7 @@ class AssetTurns(SmksMap, FolderMixin):
         render_set = item.render_set.get()
         row["Render set"] = render_set.name() if render_set else "not set"
         main_source = item.main_source.get()
-        row["Work file"] = main_source.name() if main_source else "not set"
+        row["Source"] = main_source.name() if main_source else "not set"
 
 
 class CreateTurnAction(SmksAction):
@@ -220,10 +262,13 @@ class CreateTurnAction(SmksAction):
     _mod = flow.Parent(2)
     _task = flow.Parent(4)  # type: ProductTask
 
-    DEFAULT_MESSAGE = "Create turn and send it to deadline"
+    DEFAULT_MESSAGE = ("Create turn and send it to deadline<br>"
+                       "<font color='orange'>If you choose a product as the source and you just generated it, "
+                       "wait for it to finish generating before generating the turn</font>")
     CREATE_N_SUBMIT = "Create & Submit Rendering"
     CREATE_N_OPEN = "Create & Open Turn"
 
+    source = SmksRelative()
     render_set = flow.Param("", MayaRenderSetChoice).ui(placeholder="If empty, the default set will be used")
     override_existing = flow.BoolParam(False).ui(
         tooltip="If checked, the turn scene will be reinitialized, otherwise it update the existing scene"
@@ -274,15 +319,22 @@ class CreateTurnAction(SmksAction):
             return self.get_turn().submit_group.oid()
         if relation is CreateTurnAction.sequence_settings:
             return self.get_turn().submit_group.submit.sequence_settings.oid()
+        if relation is CreateTurnAction.source:
+            return self.get_task().turns.add_turn.source.oid()
 
     def init_n_submit(self, button=""):
+        from smks_studio.flow.supa_nexus.dpa.file.product import Product
         time.sleep(2)
 
         turn = self._task.turns.get_mapped("intern")
+        source = self.source.get_source()
+        turn.main_source.set(source)
+        # Wait source running job if any, to have the latest version of the source
+        if isinstance(source, Product):
+            source.make_product_jobs.wait_current_job()
         update = os.path.isfile(turn.file_path()) and not self.override_existing.get()
         self._current_job = turn.initialize(update=update, force=True)
         self._current_job.do_publish.set(True)
-
         self._current_job.wait(timeout=-1 if not os.path.isfile(turn.file_path()) else 12)
 
         if button == self.CREATE_N_OPEN:
