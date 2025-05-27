@@ -701,7 +701,7 @@ class Inputs(SmksMap, FolderMixin):
         return BaseInput
 
     def columns(self):
-        return ["Input", "Path", "Date", "Version", "Hero", "Prod ready"]
+        return ["Input", "Path", "Date", "Version", "Last version", "Prod ready"]
 
     def _fill_row_cells(self, row, item):
         import os
@@ -760,7 +760,7 @@ class Inputs(SmksMap, FolderMixin):
         last_version = None
         if versions:
             last_version = versions[0]
-        row["Hero"] = last_version
+        row["Last version"] = last_version
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)

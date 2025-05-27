@@ -245,7 +245,8 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         copy_read_path = flow.Child(CopyReadPath)
 
     with flow.group("Versioning"):
-        make_prod_ready = smks_flow.SmksRelative(default_type=flow.Action)
+        make_last_version_prod_ready_action = smks_flow.SmksRelative(
+            default_type=flow.Action).ui(label="Make last version prod ready")
         steal_work = smks_flow.SmksRelative(default_type=flow.Action)
         open_history = smks_flow.SmksRelative(default_type=flow.Action)
         trash_work = smks_flow.SmksRelative(default_type=flow.Action)
@@ -281,7 +282,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             return edit_action.oid() if edit_action else None
         elif relation is BaseProduct.publish:
             return self.file.publish.oid()
-        elif relation is BaseProduct.make_prod_ready:
+        elif relation is BaseProduct.make_last_version_prod_ready_action:
             return self.file.make_last_version_prod_ready_action.oid()
         elif relation is BaseProduct.steal_work:
             return self.file.steal_work.oid()
