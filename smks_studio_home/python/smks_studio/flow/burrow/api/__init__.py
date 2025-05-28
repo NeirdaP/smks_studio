@@ -7,3 +7,4 @@ from . import shot
 from . import task
 from . import product
 from . import maya_utils
+from . import object

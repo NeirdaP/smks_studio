@@ -511,12 +511,12 @@ class ProductTypes(flow.values.MultiChoiceValue):
         return [self._choices[typename] for typename in self.get()]
 
 
-class WorkOrProductTypes(SmksMultiChoice):
+class FileTypes(SmksMultiChoice):
 
     DEFAULT_EDITOR = "smks_multichoice"
 
     def __init__(self, parent, name):
-        super(WorkOrProductTypes, self).__init__(parent, name)
+        super(FileTypes, self).__init__(parent, name)
         self._choices = OrderedDict()
         self._display_task = False
 

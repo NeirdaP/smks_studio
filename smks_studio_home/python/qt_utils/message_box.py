@@ -347,7 +347,7 @@ def show_message_box(text, informative_text="", window_title="", parent=None):
     """
     from qtpy import QtWidgets
     message_box = QtWidgets.QMessageBox(parent)
-    message_box.setText("<font color='orange'><b>{}</b></font>".format(text))
+    message_box.setText(text)
     message_box.setInformativeText(informative_text)
     if not window_title and parent:
         window_title = parent.windowTitle()

@@ -584,6 +584,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             values.db, values.username, values.password, values.debug, remaining_args
         )
 
+    def get_main_window(self):
+        return self.main_window_manager.main_window
+
 
 def configuration_from_preset(preset_name):
     host = "BDD_redis.supamonks.lan"

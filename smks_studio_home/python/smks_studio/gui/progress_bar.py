@@ -13,7 +13,14 @@ class SmksProgressBar(QtWidgets.QProgressBar):
 
     ended = QtCore.Signal()
 
-    def __init__(self, window=None, name="Progress", smooth=True, speed=1, fast_speed=5, auto_close=True):
+    def __init__(
+            self,
+            window=None,
+            name="Progress",
+            smooth=True,
+            speed=1,
+            fast_speed=5,
+            auto_close=True):
         """
         :param window: main window to attach the progress bar to
         :param str name: title name of the progress bar

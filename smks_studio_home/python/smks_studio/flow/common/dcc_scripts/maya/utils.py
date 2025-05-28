@@ -25,9 +25,12 @@ try:
     import maya.mel as mel
     import maya.OpenMaya as OpenMaya
 except (ImportError, SyntaxError) as e:
+    import traceback
     logging.getLogger("kabaret.smks_studio.maya").exception(
         "Cannot import cmds ! You should use this module in Maya"
     )
+    print("Aaaaaaaaaaaaaaaaq")
+    traceback.print_exc()
     cmds = None
     mel = None
     OpenMaya = None

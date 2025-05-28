@@ -5,7 +5,7 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksMap, RemoveMapItemAction
 from smks_kabaret.values.choices import SmksChoiceValue, SmksMultiChoice
-from smks_studio.flow.common.task.product_task import ProductTypes, WorkOrProductTypes
+from smks_studio.flow.common.task.product_task import ProductTypes, FileTypes
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin
@@ -49,7 +49,7 @@ class HookScript(File):
     ICON = 'python'
 
     enabled = flow.BoolParam(True)
-    work_or_product_types = flow.Param([], WorkOrProductTypes).ui(label="File Types")
+    file_types = flow.Param([], FileTypes).ui(label="File Types")
     when_to_execute = flow.Param([], WhenToExecuteChoice)  # type: WhenToExecuteChoice
     product_types = flow.Param([], ProductTypes).ui(label="Product Type (Obsolete)", hidden=True, editable=False)
     only_for_user = flow.Param("").ui(placeholder="users logins: firegreen; llt; simonk;")  # UsersListString
@@ -62,8 +62,8 @@ class HookScript(File):
     def path_extension(self):
         return 'py'
 
-    def get_work_or_product_types(self):
-        return self.work_or_product_types.get()
+    def get_file_types(self):
+        return self.file_types.get()
 
     def get_when_to_execute(self):
         return self.when_to_execute.get()
@@ -156,6 +156,6 @@ class HookScriptsMap(SmksMap, FolderMixin):
         for hook in self.mapped_items():
             if when not in hook.get_when_to_execute():
                 continue
-            if for_product.type_name() in hook.get_work_or_product_types():
+            if for_product.type_name() in hook.get_file_types():
                 hooks.append(hook)
         return hooks

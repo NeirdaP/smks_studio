@@ -241,3 +241,21 @@ QTreeView QLabel[title="true"] {
     background: transparent;
     font-weight: bold;
 }
+
+QGroupBox {
+    background-color: palette(base);
+    border: 2px solid palette(light);
+    border-radius: 5px;
+    margin-top: 20px;
+    height: 40px
+}
+
+QGroupBox::title {
+    padding: 0 5px;
+    top: -10px;
+    background-color: palette(base);
+    position: relative;
+    left: 10px;
+    border-radius: 3px;
+}
+

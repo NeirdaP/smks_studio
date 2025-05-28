@@ -10,6 +10,7 @@ from smks_studio.flow.common.file.json_file import JsonFile, JsonCommonResource
 from smks_studio.flow.common.file.maya import MayaBinaryScene, MayaScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
+from smks_kabaret.values.choices import SmksChoiceValue
 
 
 class TexturesLib(Folder):
@@ -223,9 +224,28 @@ class SubstanceExportPreset(File):
         return 'spexp'
 
 
+class ProjectChoices(SmksChoiceValue):
+    def choices(self):
+        projects_names = [name for name, info in self.root().session().get_actor("Flow").get_projects_info()]
+        print(projects_names)
+        return projects_names
+
+
+class ShowCopyCommonResourcesAction(SmksAction):
+    project_choices = flow.Param([], ProjectChoices)
+
+    def run(self, button):
+        from smks_studio.flow.burrow.project.copy_common_resources import CopyCommonResources
+        if button == self.CANCEL:
+            return
+        main_window = self.root().session().get_main_window()
+        self.window = CopyCommonResources(self.root().project(), main_window)
+        self.window.show()
+
+
 class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
-
+    copy = flow.Child(ShowCopyCommonResourcesAction)
     with flow.group("Shading"):
         texturing_base_file = flow.Child(SubstanceCommonProject)
         substance_export_preset = flow.Child(SubstanceExportPreset)

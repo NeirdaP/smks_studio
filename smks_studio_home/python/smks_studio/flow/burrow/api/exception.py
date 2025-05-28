@@ -28,3 +28,6 @@ class TaskNotFoundException(Exception):
 
 class ProductNotFoundException(Exception):
     pass
+
+class ObjectNotFoundException(Exception):
+    pass
