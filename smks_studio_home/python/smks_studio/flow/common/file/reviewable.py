@@ -13,6 +13,7 @@ from smks_studio.flow.common.action.video import ConvertVideoAction, ConvertVide
 
 from .image import InputSpaceChoice, DeliverySpaceChoice, ColorSpaceConvertAction
 from .krita import KritaDocument
+from smks_studio.flow.common.file import versioning
 
 
 class FolderReview(KritaDocument):
@@ -339,7 +340,7 @@ class ReviewableFolder(Folder):
                     logging.getLogger("kabaret.smks_studio.folder").warning("Cannot read {}: {}".format(folder, e))
         return files
 
-    def invalid_frames(self, version='VALID'):
+    def invalid_frames(self, version=versioning.PROD_READY):
         from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
 
@@ -462,7 +463,7 @@ class ReviewableFolder(Folder):
                 key = self.make_key_from_layer(basename)
                 products[key] = (basename, file, -1, -1, self.oid())
 
-        if not version or version == "VALID":
+        if not version or version == vs_system.get_prod_ready_version():
             self._products_info.set(products)
 
         frames = sorted(frames)

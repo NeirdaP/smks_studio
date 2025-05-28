@@ -152,9 +152,6 @@ class SetDressTask(SetProductTask):
         actors_to_bake = flow.Child(BakeGroup)
         export_set_dress_jobs = flow.Child(ExportDataJobs)
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
-
     def get_default_work_type(self, for_basename=''):
         return MayaSetDressWork
 
@@ -174,7 +171,7 @@ class SetDressTask(SetProductTask):
     def get_shot(self):
         return self._group
 
-    def on_validate(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         if isinstance(product, MayaSetDressWork):
             self.ensure_product_from_work(product, MayaSetActor)
             self.export_set_dress_data.generate_bakes()

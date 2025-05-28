@@ -171,18 +171,18 @@ class AnimTask(BaseAnimTask):
         anim_input = camera_task.inputs.add_input_from_product(product)
         if cam_work.main_source.get() != anim_input:
             cam_work.main_source.set(anim_input)
-            cam_work.initialize(force=True, do_publish=True, do_validate=True, is_anim=True).wait()
+            cam_work.initialize(force=True, do_publish=True, make_prod_ready=True, is_anim=True).wait()
 
-    def on_validate(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         """
-        Process run when task is validate
-        :param  product: object on which you process validation (work or product)
+        Process run when task is prod ready
+        :param  product: object on which you process prod readying (work or product)
         """
 
         if isinstance(product, BaseMayaAnimWork):
             self.ensure_product_from_work(product, AdditionalAnimOutput)
 
-        super(AnimTask, self).on_validate(product)
+        super(AnimTask, self).on_prod_ready(product)
 
         self.touch()
 

@@ -5,6 +5,7 @@ try:
 except ImportError:
     nuke = None  # not executed in nuke
 
+from smks_studio.flow.common.file import versioning
 
 class Error(Exception):
     pass
@@ -74,14 +75,14 @@ def _check_version(path, log):
     dir_basename = os.path.basename(os.path.dirname(path))
     log.vars.dir_basename = dir_basename
 
-    if not dir_basename.startswith('VALID='):
+    if not dir_basename.startswith(f'{versioning.PROD_READY}='):
         if '=' in dir_basename:
             version, _ = dir_basename.split('=', 1)
             log.Warning('The version is not Valid:', version)
         else:
             log.Warning('No version found in the path.')
     else:
-        log.Ok('Version is VALID')
+        log.Ok('Version is PROD READY')
 
 def _render_file_exists(f):
     if not os.path.exists(f):

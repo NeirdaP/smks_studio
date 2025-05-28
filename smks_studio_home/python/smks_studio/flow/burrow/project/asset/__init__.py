@@ -25,7 +25,7 @@ from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask, TaskName
-from smks_studio.flow.common.task.tasks import Tasks, CopyAssetsAction
+from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.entity import Entity, EntityWithCastingAndMontage
 from smks_studio.utils import color
 from smks_studio.utils.flow_utils import ActionMirror
@@ -482,7 +482,7 @@ class GenerateAssetAction(SmksAction):
             task = self._asset.get_task_of_type(task_type, create=True)
             work = task.get_default_work(create=True)
             work.initialize(
-                force=True, do_publish=True, do_validate=True
+                force=True, do_publish=True, make_prod_ready=True
             )
 
 class ModifyTags(flow.Action):
@@ -1074,19 +1074,19 @@ class CameraAsset(Asset):
 class GlobalSettings(SmksObject):
     ICON = "settings"
 
-    auto_validate_actor = flow.Param(True).ui(editor="bool")
+    auto_make_actor_prod_ready = flow.Param(True).ui(editor="bool")
 
     def reset(self):
-        self.auto_validate_actor.set(True)
+        self.auto_make_actor_prod_ready.set(True)
 
     def as_dict(self):
         ret = dict(
-            auto_validate_actor=self.auto_validate_actor.get(),
+            auto_make_prod_ready=self.auto_make_actor_prod_ready.get(),
         )
         return ret
 
     def set_settings(self, settings):
-        self.auto_validate_actor.set(settings.auto_validate_actor.get())
+        self.auto_make_actor_prod_ready.set(settings.auto_make_actor_prod_ready.get())
 
 
 class AssetsSettings(Settings):

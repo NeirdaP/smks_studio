@@ -70,12 +70,12 @@ class SplitJob(MayaLocalJob):
         blast_folder = shot_blast.folder
 
         blast_folder.add_to_versioning()
-        blast_version = sequence_blast.folder.get_valid_versions()[0]
+        blast_version = sequence_blast.folder.get_prod_ready_versions()[0]
         blast_folder.create_new_version(blast_version, False, message="Split from Layout")
         dst = blast_folder.get_version_path(blast_version, in_repo=True)
         worker.message("Send %s to %s" % (sequence_blast.folder.path(), dst))
         sequence_blast.folder.copy_to(dst, first, last)
-        blast_folder.do_validate_last_version()
+        blast_folder.make_last_version_prod_ready()
 
         worker.message("Send %s to prod tracker" % sequence_blast.name())
         shot_blast.send_to_prod_tracker.anim_type.set(shot_blast.send_to_prod_tracker.anim_type.choices()[0])

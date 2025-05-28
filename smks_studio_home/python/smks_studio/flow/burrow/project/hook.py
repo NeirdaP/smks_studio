@@ -53,7 +53,7 @@ class HookScript(File):
     when_to_execute = flow.Param([], WhenToExecuteChoice)  # type: WhenToExecuteChoice
     product_types = flow.Param([], ProductTypes).ui(label="Product Type (Obsolete)", hidden=True, editable=False)
     only_for_user = flow.Param("").ui(placeholder="users logins: firegreen; llt; simonk;")  # UsersListString
-    use_valid = flow.BoolParam(True)
+    use_prod_ready = flow.BoolParam(True)
 
     edit = flow.Child(HookEdit)
 
@@ -83,7 +83,7 @@ class HookScript(File):
             if self.root().session().cmds.Flow.current_user()["account_name"] not in only_users:
                 return
 
-        if self.use_valid.get():
+        if self.use_prod_ready.get():
             script_filename = self.get_direct_read_path()
         else:
             script_filename = self.path()

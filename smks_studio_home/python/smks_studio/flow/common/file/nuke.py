@@ -85,7 +85,7 @@ class NukeScript(File):
         image_extension = settings.compo_render.extension.get()
         color_space = settings.image.get_render_colorspace()
 
-        vs_system.add_version_to_version(script_object, version, vs_system.get_valid_version())
+        vs_system.add_version_to_version(script_object, version, vs_system.get_prod_ready_version())
 
         script_basename = os.path.split(script_object.path())[-1].split('.', 1)[0].split('=', 1)[-1]
 

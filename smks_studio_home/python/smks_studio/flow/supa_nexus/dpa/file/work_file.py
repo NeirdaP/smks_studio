@@ -8,7 +8,8 @@ import os
 import time
 from typing import Optional
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
-
+from smks_studio.flow.common.file.versioning import PublishWorkAction
+from smks_kabaret.values.choices import SmksChoiceValue
 from kabaret import flow
 from kabaret.app import resources
 
@@ -21,18 +22,17 @@ except ImportError:
     RunQATestsAction = flow.Action
 
 from smks_kabaret.flow import (
-    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap, SmksRelative
+    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap
 )
 from smks_kabaret import flow as smks_flow
 
-from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.file import Versionable
-from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.utils.file import file_size
+from smks_studio.flow.common.file import versioning
 
 
 class AvailableWorkType(flow.values.ChoiceValue):
@@ -89,13 +89,21 @@ class AddWorkAction(SmksAction):
         self._task.touch()
 
 
+class InputsVersionsChoice(SmksChoiceValue):
+    HERO = versioning.HERO
+    PROD_READY = versioning.PROD_READY
+    FIXED_LAST_VERSION = "Fixed last version"
+    DEFAULT = HERO
+    CHOICES = [HERO, PROD_READY, FIXED_LAST_VERSION]
+
+
 class InitializeWorkAction(SmksAction):
     ICON = 'build'
 
     _work = flow.Parent()  # type: Work
-
-    publish = flow.BoolParam(True)
-    validate = flow.BoolParam(False)
+    inputs_version = flow.Param(InputsVersionsChoice.DEFAULT, InputsVersionsChoice).ui(icon="input")
+    publish = flow.BoolParam(True).ui(icon="rvs_publish")
+    generate_products = flow.BoolParam(False).ui(icon="gears")
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
@@ -137,7 +145,10 @@ class InitializeWorkAction(SmksAction):
             self._rerun_warn = True
             return self.get_result(close=False, refresh=True)
         self._work.initialize(
-            force=True, do_publish=self.publish.get(), do_validate=self.validate.get()
+            force=True,
+            do_publish=self.publish.get(),
+            generate_products=self.generate_products.get(),
+            inputs_version=self.inputs_version.get()
         )
 
 
@@ -146,7 +157,7 @@ class InitWorkJob(PythonLocalJob):
 
     update = flow.Param(False)
     do_publish = flow.Param(False)
-    do_validate = flow.Param(False)
+    make_prod_ready = flow.Param(False)
 
     def run_job(self, worker):
         self._work.build(self, worker)
@@ -217,19 +228,6 @@ class CopyWritePath(SmksAction):
         QtWidgets.QApplication.clipboard().setText(self._product.file.working_path())
 
 
-class SanityCheckerAction(SmksAction):
-    _task = flow.Parent(3)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        import \
-            smks_studio.flow.common.dcc_scripts.maya.unit_test.sanitychecker_maya as sanitychecker_maya
-        category = self._task.title().split(' ')[-1]
-        sanitychecker_maya.launch_ui(category=category)
-
-
 class UpdateWorkAction(SmksAction):
     ICON = 'update'
 
@@ -256,7 +254,7 @@ class UpdateWorkAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._work.update(do_publish=self.publish.get(), do_validate=False)
+        self._work.update(do_publish=self.publish.get(), make_prod_ready=False)
 
 
 class NoQATest(QATest):
@@ -293,6 +291,19 @@ class ChangeWorkTypeAction(flow.Action):
         self._map.touch()
 
 
+class GenerateProductsAction(SmksAction):
+    _work = flow.Parent()
+    ICON = "gears"
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._work.file.trigger_on_prod_ready()
+
+        last_version = self._work.file.get_versions()[0]
+        self._work.products_generated_from.set(last_version)
+
+
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     """
     Base class for all Work object, it is a wrapper of File object (which is referenced in
@@ -318,6 +329,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     _asset = flow.Parent(4)
 
     main_source = SmksConnection(flow.Object)
+    products_generated_from = flow.Param("None").ui(editable=False)
     basename = flow.Param("").ui(hidden=True).watched()
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
@@ -331,13 +343,12 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     a timestamp and check results
     """
 
-    # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
-    # QA = flow.Child(QAGroup).ui(hidden=True)
-    publish = flow.Child(PublishAll)
+    publish = flow.Child(PublishWorkAction)
+    generate_products = flow.Child(GenerateProductsAction)
+
     update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
 
     with flow.group("Versioning"):
-        validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)
         steal_work = smks_flow.SmksRelative(default_type=flow.Action)
         open_history = smks_flow.SmksRelative(default_type=flow.Action)
         trash_work = smks_flow.SmksRelative(default_type=flow.Action)
@@ -349,7 +360,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     with flow.group("More Actions"):
         reset_main_source = flow.Child(ResetMainSourceAction)
-        # sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)
         change_work_type = flow.Child(ChangeWorkTypeAction)
         remove = flow.Child(RemoveWorkAction)
 
@@ -455,8 +465,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         if relation is BaseWork.edit:
             edit_action = self.file.get_edit_action()
             return edit_action.oid() if edit_action else None
-        elif relation is BaseWork.validate_last_version:
-            return self.file.validate_last_version.oid()
+        elif relation is BaseWork.publish:
+            return self.file.publish.oid()
         elif relation is BaseWork.steal_work:
             return self.file.steal_work.oid()
         elif relation is BaseWork.open_history:
@@ -519,13 +529,24 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         return self.file.on_before_publish()
 
-    def do_publish(self, message, also_validate, allow_hooks=False, trigger_on_validate=True):
+    def do_publish(
+            self,
+            message,
+            make_prod_ready,
+            allow_hooks=False,
+            trigger_on_prod_ready=True,
+            trigger_makes_prod_ready=False):
+
         if allow_hooks:
             try:
                 self._apply_publish_hooks(work=self)
             except Exception as e:
                 self.logger.warning("Cannot apply hooks: {}".format(e))
-        return self.file.do_publish(message, also_validate, trigger_on_validate=trigger_on_validate)
+        return self.file.do_publish(
+            message=message,
+            make_prod_ready=make_prod_ready,
+            trigger_on_prod_ready=trigger_on_prod_ready,
+            trigger_makes_prod_ready=trigger_makes_prod_ready)
 
     def get_additional_publish_message(self):
         """
@@ -604,7 +625,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         Implement this by returning the BuildJob type which builds the work
         The job type should have the same parameters defined by the init action
-        By default it takes "do_publish" and "do_validate" parameters
+        By default it takes "do_publish" and "make_prod_ready" parameters
         """
         raise NotImplementedError()
 
@@ -635,7 +656,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         Run a building job
 
         :param kwargs: values which configure the job flow.Parameters. The job type should have "do_publish" and
-        "do_validate" parameters
+        "make_prod_ready" parameters
         :return: the creating job, you can use job.wait() to wait for the job process ending
         """
         job = self.build_work_jobs.create_job(force=force)
@@ -658,14 +679,34 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
         :param force:
         :param kwargs: values which configure the job flow.Parameters. For instance,
-        we can call it like work.initiliaze(do_publish=True, do_validate=True) and it
+        we can call it like work.initiliaze(do_publish=True, make_prod_ready=True) and it
         will set these two values into the corresponding parameters of the job because it is good,
         and i put more words for Anys because he like it
         :return: The creating job
         """
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+
         if self.should_clear_inputs():
             self.get_task().inputs.clear()
         self.pre_build_work()
+        # Set versions of inputs
+        inputs_version = kwargs.get("inputs_version")
+        if inputs_version:
+            for ipt in self.get_task().inputs.mapped_items():
+                version = inputs_version
+                if inputs_version == InputsVersionsChoice.FIXED_LAST_VERSION:
+                    product = None
+                    if isinstance(ipt, AssetActorInput):
+                        product = ipt.actor.get_actor()
+                    elif isinstance(ipt, ProductRefInput):
+                        product = ipt.product.get()
+                    if product:
+                        versions = product.file.get_versions()
+                        if versions:
+                            version = versions[0]
+
+                ipt.version.set(version)
         return self.run_build_work_job(force=force, **kwargs)
 
     def build_is_running(self):
@@ -721,7 +762,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         to_remove = []
         for oid in refs:
 
-            print("WORK: ON VALIDATE UPDATE REF", oid)
             try:
                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
             except:
@@ -737,13 +777,13 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                     logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
                     print("Cannot update ", parent_oid, e)
 
-    def on_validate(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         import threading
         import time
         threading.Thread(target=self._update_refs, args=[file]).start()
         time.sleep(0.5)
         try:
-            self._task.on_validate(self)
+            self._task.on_prod_ready(self)
         except AttributeError as e:
             import traceback
             logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
@@ -800,7 +840,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         self._apply_hooks(WhenToExecuteChoice.PUBLISH, **kwargs)
 
     def unit_test(self):
-        local_job = self.initialize(do_publish=True, do_validate=True)
+        local_job = self.initialize(do_publish=True, make_prod_ready=True)
         local_job.wait()
         if file_size(self.file_path()) == 0:
             raise RuntimeError("Work initialize goes wrong.")
@@ -875,7 +915,7 @@ class Works(SmksMap, FolderMixin):
         return super(Works, self).path_basename().upper()
 
     def columns(self):
-        return ['Name', 'Type', 'Summary', 'Last validation', 'Last saved']
+        return ["Name", "Type", "Summary", "Last saved", "Last version", "Products"]
 
     def format_date(self, date):
         if date:
@@ -892,17 +932,12 @@ class Works(SmksMap, FolderMixin):
         row['Summary'] = item.summary()
 
         row['Last saved'] = self.format_date(item.file.last_modification.get())
-
-        last_validation = "None"
-        valid_versions = None
-        if item.file.is_versioned():
-            valid_versions = item.file.get_valid_versions()
-        if valid_versions:
-            last_version = valid_versions[-1]
-
-            last_validation = self.format_date(item.file.get_version_entry(last_version)[1])
-
-        row['Last validation'] = last_validation
+        versions = item.file.get_versions()
+        last_version = None
+        if versions:
+            last_version = versions[0]
+        row["Last version"] = last_version
+        row["Products"] = f"Generated from {item.products_generated_from.get()}"
 
     def _fill_row_style(self, style, item, row):
         item.file._fill_ui(style)

@@ -75,7 +75,7 @@ class ModAlembic(Product):
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
             self.file.do_publish(job.publish_message.get() or "Product Generation",
-                                 job.do_validate.get())
+                                 job.make_prod_ready.get())
             self.touch()
 
 

@@ -50,7 +50,7 @@ class ForModInput(VersionableInput):
         return self._task.get_settings().maya.as_dict()
 
     def update_from_source(self, source, wait_timeout=0):
-        self.initialize(do_publish=True, do_validate=True)
+        self.initialize(do_publish=True, make_prod_ready=True)
 
     def _ingest_source(self, worker, source, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -111,7 +111,7 @@ class ForModInput(VersionableInput):
         maya_utils.save_scene(self.file.working_path(), worker.message)
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.make_prod_ready.get())
 
 
 class ModInputs(AssetInputs):
@@ -338,8 +338,8 @@ class MayaModWork(MayaWork):
         group = (self.group_name, asset.name())
         return maya_utils.make_transforms("|".join(group))
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     def mandatory_sets(self):
         """
@@ -412,8 +412,8 @@ class ModTask(AssetDispatcherTask):
     def get_default_product_type(self):
         return MayaModAlembic
 
-    def on_validate(self, product):
-        super(ModTask, self).on_validate(product)
+    def on_prod_ready(self, product, *args, **kwargs):
+        super(ModTask, self).on_prod_ready(product)
 
         if isinstance(product, MayaWork):
             self.ensure_product_from_work(product, MayaModAlembic, strict=True)

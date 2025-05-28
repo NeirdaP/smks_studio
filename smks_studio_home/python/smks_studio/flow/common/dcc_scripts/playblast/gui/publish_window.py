@@ -275,7 +275,7 @@ class PublishWindow(QtWidgets.QDialog):
     Window that show when clicking on publish in a right click menu of a blast
     """
 
-    VALIDATE_TOOLTIP = "Validate the scene and prepare the shots for splitting"
+    PROD_READY_TOOLTIP = "Make the scene prod ready and prepare the shots for splitting"
 
     def __init__(self, session, oid, playblast_panel, blast):
         from smks_studio.utils import color
@@ -344,14 +344,14 @@ class PublishWindow(QtWidgets.QDialog):
         self.comment_text_edit.setPlaceholderText("Add a comment here")
         self.comment_text_edit.setToolTip("Comment of the publish")
 
-        validate_label = QtWidgets.QLabel("Validate")
-        validate_label.setToolTip(self.VALIDATE_TOOLTIP)
-        self.validate_bool = QtWidgets.QCheckBox()
-        self.validate_bool.setToolTip(self.VALIDATE_TOOLTIP)
+        make_prod_ready = QtWidgets.QLabel("Prod Ready")
+        make_prod_ready.setToolTip(self.PROD_READY_TOOLTIP)
+        self.make_prod_ready_bool = QtWidgets.QCheckBox()
+        self.make_prod_ready_bool.setToolTip(self.PROD_READY_TOOLTIP)
 
         status_label = QtWidgets.QLabel("Status")
 
-        for label in [info_label, comment_label, validate_label, status_label]:
+        for label in [info_label, comment_label, make_prod_ready, status_label]:
             label.setAlignment(QtCore.Qt.AlignCenter)
 
         self.status_choices = self.work.publish.status.choices()
@@ -373,8 +373,8 @@ class PublishWindow(QtWidgets.QDialog):
         self.grid_layout.addWidget(comment_label, 1, 0)
         self.grid_layout.addWidget(self.comment_text_edit, 1, 1)
 
-        self.grid_layout.addWidget(validate_label, 2, 0)
-        self.grid_layout.addWidget(self.validate_bool, 2, 1)
+        self.grid_layout.addWidget(make_prod_ready, 2, 0)
+        self.grid_layout.addWidget(self.make_prod_ready_bool, 2, 1)
 
         self.main_layout.addLayout(self.grid_layout)
 
@@ -573,7 +573,7 @@ class PublishWindow(QtWidgets.QDialog):
                 self.playblast_panel.manager.publish_anim_blast(self.blast, message,
                                                                 self.status_combo_box.currentText(),
                                                                 self.task_type_combo_box.currentText(),
-                                                                self.validate_bool.isChecked())
+                                                                self.make_prod_ready_bool.isChecked())
             except playblast_manager.PlayblastError as err:
                 traceback.print_exc()
                 QtWidgets.QMessageBox.information(
@@ -601,7 +601,7 @@ class PublishWindow(QtWidgets.QDialog):
             try:
                 self.playblast_panel.manager.publish_layout_blast(self.blast, message, shots_by_status,
                                                                   self.layout_status,
-                                                                  self.validate_bool.isChecked())
+                                                                  self.make_prod_ready_bool.isChecked())
             except playblast_manager.PlayblastError as err:
                 traceback.print_exc()
                 QtWidgets.QMessageBox.information(
@@ -614,7 +614,7 @@ class PublishWindow(QtWidgets.QDialog):
                                  "status": self.status_combo_box.currentText(),
                                  "shots_by_status": None,
                                  "task_type": None,
-                                 "validate": self.validate_bool.isChecked(),
+                                 "make_prod_ready": self.make_prod_ready_bool.isChecked(),
                                  "blast_path": self.blast.seq_path(),
                                  "blast_pattern": self.blast.seq_pattern(),
                                  "meta_file": self.blast.meta_file,

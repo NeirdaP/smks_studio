@@ -33,9 +33,9 @@ class TexturingProducts(Products):
         else:
             row['Date'] = "?"
         try:
-            row["Last Validate Version Optimized"] = item.file.is_validated_images_optimized.get()
+            row["Last Prod Ready Version Optimized"] = item.file.is_validated_images_optimized.get()
         except AttributeError:
-            row["Last Validate Version Optimized"] = ""
+            row["Last Prod Ready Version Optimized"] = ""
 
 
 class TexturingTaskTracker(TaskTracker):

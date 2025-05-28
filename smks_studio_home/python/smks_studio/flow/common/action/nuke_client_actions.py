@@ -14,7 +14,7 @@ from smks_studio.flow.common.file.versioning import VersionChoice
 from smks_kabaret.flow import SmksAction
 
 
-def nuke_supa_save(publish_action, publish_message_value, also_validate):
+def nuke_supa_save(publish_action, publish_message_value, make_prod_ready):
     try:
         nuke = importlib.import_module("nuke")
     except ImportError:
@@ -31,9 +31,9 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
         return
 
     publish_message = publish_action.publish_message
-    validate = publish_action.validate
+    make_prod_ready_param = publish_action.make_prod_ready
     publish_message.set(publish_message_value)
-    validate.set(also_validate)
+    make_prod_ready_param.set(make_prod_ready)
 
     return publish_action.run('Publish')
 
@@ -47,25 +47,6 @@ class SupaSaveAction(SupaSaveClientAction):
     def _save_before_publish(self):
         from smks_studio.flow.common.dcc_scripts.nuke import utils
         utils.save_scene()
-
-
-class ImportIntoSceneAction(flow.Action):
-
-    _file = flow.Parent()
-
-    def allow_context(self, context):
-        try:
-            nuke = importlib.import_module("nuke")
-        except ImportError:
-            return False
-        else:
-            return True
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        self._file.import_in_nuke()
 
 
 class SelectInNukeAction(flow.Action):
@@ -224,8 +205,6 @@ class NukeContextTools(flow.Object):
     local_render = flow.Child(NukeLocalRenderFromNukeGUIAction)\
         .ui(label="Local Render...")  # type: NukeLocalRenderFromNukeGUIAction
 
-    def get_library(self):
-        return self.library
 
     def on_nuke_load(self):
         """

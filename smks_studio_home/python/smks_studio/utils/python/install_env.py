@@ -234,23 +234,6 @@ def install_nuke_python_environment():
             big_print("WARNING:", e)
 
 
-def install_blender_environment():
-    """
-    load virtual envs to run smks_studio in Blender
-    it loads packages without PySide cause blender does not support Qt
-    """
-    remove_existing_site_packages()
-
-    python_dir = get_effective_python_dir()
-    try:
-        install_environment(python_dir, CORE_ENV)
-    except RuntimeError:
-        try:
-            install_environment(python_dir, NO_QT_ENV)
-        except RuntimeError as e:
-            big_print("WARNING:", e)
-
-
 def install_houdini_python_environment():
     """
     load virtual envs to run smks_studio in Houdini

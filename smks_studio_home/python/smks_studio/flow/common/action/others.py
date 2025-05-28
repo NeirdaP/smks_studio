@@ -17,17 +17,6 @@ class HoudiniEnvironment(AbstractEnvironment):
         return "houdini"
 
 
-class BlenderEnvironment(AbstractEnvironment):
-
-    @classmethod
-    def install_folder_name(cls):
-        return "blender/VALID"
-
-    @classmethod
-    def executable_name(cls):
-        return "blender"
-
-
 @ExtensionBasedEditAction.add_editor
 class HoudiniEdit(AbstractEditor):
     LABEL = 'Houdini'
@@ -40,17 +29,3 @@ class HoudiniEdit(AbstractEditor):
 
     def get_executable(self):
         return HoudiniEnvironment("").get_editor()
-
-
-@ExtensionBasedEditAction.add_editor
-class BlenderEdit(AbstractEditor):
-    LABEL = 'Blender'
-    EDITOR_NAME = 'Blender'
-    ICON = 'blender'
-
-    @classmethod
-    def accepts_extension(cls, extension):
-        return extension in ('blend',)
-
-    def get_executable(self):
-        return BlenderEnvironment("").get_editor()

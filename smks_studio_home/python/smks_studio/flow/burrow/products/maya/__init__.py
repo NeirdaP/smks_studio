@@ -10,12 +10,13 @@ import logging
 
 from kabaret import flow
 
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobAction
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 
 def local_to_server_refpath(input, force=False, messager=None):
@@ -50,7 +51,7 @@ class MakeMayaProductJob(MayaLocalJob):
     _product = flow.Parent(2)
 
     do_publish = flow.BoolParam()
-    do_validate = flow.BoolParam()
+    make_prod_ready = flow.BoolParam()
     publish_message = flow.Param()
 
     def run_job(self, worker):
@@ -104,6 +105,7 @@ class SynchroCastingAction(RunJobAction):
 class MayaProduct(Product):
     TYPENAME = "Maya"
 
+    _maya_context = flow.Child(MayaContext)
     with flow.group("Synchro Casting"):
         synchro_casting_jobs = flow.Child(SynchroCastingJobs)
         synchro_casting = flow.Child(SynchroCastingAction)
@@ -161,7 +163,7 @@ class MayaProduct(Product):
                 message = ""
             if not message:
                 message = "Initialize Product"
-            self.file.do_publish(message, job.do_validate.get())
+            self.file.do_publish(message, job.make_prod_ready.get())
             self.file.touch()
 
     def pre_configure_scene(self, job, worker):
@@ -262,6 +264,9 @@ class MayaProduct(Product):
         self._task.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
+
+    def get_context_node(self):
+        return self._maya_context
 
 
 class MayaBinaryProduct(MayaProduct):

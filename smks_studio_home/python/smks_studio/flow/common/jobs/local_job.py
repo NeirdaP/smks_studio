@@ -123,10 +123,10 @@ class AbortedError(Exception):
 
 
 class LocalJob(SmksObject):
-    '''
+    """
     Subclass this and implement the get_log_filename() and run_job() methods.
     (and _get_worker_client_executable too)
-    '''
+    """
 
     ICON = "job"
     _task = flow.Parent(5)
@@ -148,10 +148,6 @@ class LocalJob(SmksObject):
         }
         h3.maya {
             background: turquoise;
-            padding: 5px;
-        }
-        h3.blender {
-            background: orange;
             padding: 5px;
         }
         h4.valid {
@@ -658,9 +654,6 @@ class LocalJob(SmksObject):
                 warning_type = 'ID Match'
         elif 'bksn' in low_line:
             warning_type = 'BKSN'
-        if 'blender' in low_line:
-            warning_type = 'Blender %s' % warning_type
-            line = line.replace('(Blender)', '')
         elif 'maya' in low_line:
             warning_type = 'Maya %s' % warning_type
             line = line.replace('(Maya)', '')

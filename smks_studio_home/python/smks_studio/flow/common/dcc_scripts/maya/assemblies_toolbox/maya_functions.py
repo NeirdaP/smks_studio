@@ -100,7 +100,7 @@ def replace_reference(ref, actor=''):
     dirpath = os.path.dirname(filepath)
     basename = os.path.basename(filepath)
     asset_name = basename.split("-")[0]
-    new_filepath = os.path.join(dirpath, "%s-Actor%s.VALID.ma" % (asset_name, actor))
+    new_filepath = os.path.join(dirpath, "%s-Actor%s.PROD_READY.ma" % (asset_name, actor))
     new_filepath = make_smart_path(new_filepath)
 
     if not os.path.exists(new_filepath):
