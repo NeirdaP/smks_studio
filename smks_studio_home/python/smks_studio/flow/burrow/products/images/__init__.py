@@ -16,10 +16,9 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
-from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction, \
-    VersionChoice
+from smks_studio.flow.common.file.versioning import Versionable, VersionChoice
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct, BaseProduct
+from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex, file_modification_date, compute_frame_path
 
 from smks_studio.resources import font as _  # Do not remove this, mandatory
@@ -59,7 +58,7 @@ class TexturesFolder(ReviewableFolder):
     MIDDLE_HIGH_DIR = "3072"
     HIGH_DIR = "4096"
 
-    def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
+    def create_new_version(self, version, make_prod_ready, in_repo=False, inherit_previous_version=False, message=''):
         """
         Create new version and copy previous textures in the new version
         """
@@ -69,7 +68,7 @@ class TexturesFolder(ReviewableFolder):
         logger = logging.getLogger("kabaret.smks_studio.dev")
 
         version = self.compute_new_version()
-        vs_system.publish(self, message or "New Version", also_validate, version)
+        vs_system.publish(self, message or "New Version", make_prod_ready, version)
 
         if inherit_previous_version:
             # otherwise force copy to keep textures
@@ -80,7 +79,12 @@ class TexturesFolder(ReviewableFolder):
 
             logger.debug('Copied folder : {} to {}'.format(old_version_folder, self.path()))
 
-    def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
+    def do_publish(
+            self,
+            publish_message,
+            make_prod_ready=False,
+            trigger_on_prod_ready=True,
+            trigger_makes_prod_ready=False):
         """
         Publish and get the current textures into the new work folder
         :return: an action result which define what to do after publishing
@@ -95,11 +99,11 @@ class TexturesFolder(ReviewableFolder):
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
-            if also_validate:
-                revision_name = vs_system.get_head_revision(self)
-                vs_system.validate_revision(self, revision_name)
+            if make_prod_ready:
+                revision_name = vs_system.get_hero_revision(self)
+                vs_system.make_revision_prod_ready(self, revision_name)
         else:
-            vs_system.publish(self, publish_message, also_validate)
+            vs_system.publish(self, publish_message, make_prod_ready)
 
         if os.path.isdir(old_work_path):
             work_rev = vs_system.get_version_revision(self, "WORK")
@@ -110,12 +114,12 @@ class TexturesFolder(ReviewableFolder):
                         skip_pattern='.*')
             logger.debug('Copied folder : {} to {}'.format(old_work_path, new_work_path))
 
-        if also_validate and trigger_on_validate:
-            return self.trigger_on_validate()
+        if make_prod_ready and trigger_on_prod_ready:
+            return self.trigger_on_prod_ready(make_prod_ready=trigger_makes_prod_ready)
         return dict()
 
-    def validate_folder(self):
-        self.create_new_version(self.compute_new_version(), also_validate=True, inherit_previous_version=True)
+    def make_folder_prod_ready(self):
+        self.create_new_version(self.compute_new_version(), make_prod_ready=True, inherit_previous_version=True)
 
     @staticmethod
     def is_image_solid_color(image_path):
@@ -225,7 +229,7 @@ class TexturesFolder(ReviewableFolder):
         """
         logger = logging.getLogger("kabaret.smks_studio.image")
 
-        src_path = self.get_version_path("VALID")
+        src_path = self.get_version_path(self.root().project().versioning_system().get_prod_ready_version())
         if not src_path or not os.path.isdir(src_path):
             logger.warning("There are no source path for generate resolutions")
             return
@@ -264,11 +268,11 @@ class TexturesFolderProduct(FolderProduct):
     def generate(self, force=False, **kwargs):
         self.file.add_to_versioning()
 
-    def on_validate(self, file):
-        super(TexturesFolderProduct, self).on_validate(file)
+    def on_prod_ready(self, file, *args, **kwargs):
+        super(TexturesFolderProduct, self).on_prod_ready(file)
 
         if os.path.isdir(self.folder.get_direct_read_path()):
-            file.validate_folder()
+            file.make_folder_prod_ready()
 
 
 class AnimChoiceOption(flow.values.ChoiceValue):
@@ -373,7 +377,7 @@ class SendToProdTracker(ProdTrackerAction):
 
     def send_to_prod_tracker(
             self, prod_tracker_task_id, preset=None,
-            status=None, comment="", render_version="VALID"
+            status=None, comment="", render_version="PROD_READY"
     ):
         """
         Main function called by the main _process method of this class
@@ -416,7 +420,7 @@ class SendToProdTracker(ProdTrackerAction):
         raise NotImplementedError()
 
     def create_preview_movie(
-        self, preset, fps, supa_burnin=False, render_version="VALID", duration=None
+        self, preset, fps, supa_burnin=False, render_version="PROD_READY", duration=None
     ):
         """
         Creates a preview movie with the images contained in the product folder
@@ -514,7 +518,7 @@ class SendToProdTracker(ProdTrackerAction):
             try:
                 render_folder.get_version_path(version=render_version)[0]
             except IndexError:
-                versions = render_folder.get_valid_versions()
+                versions = render_folder.get_prod_ready_versions()
                 version = versions[0] if versions else "?"
             else:
                 version = render_version
@@ -592,7 +596,7 @@ class SendToProdTracker(ProdTrackerAction):
             except OSError as e:
                 logger.warning(e)
             logger.info("Sending to Prod Tracker\nprogress:90")
-            self.get_render_movie().do_publish("Created preview movie to send to production tracker", also_validate=True)
+            self.get_render_movie().do_publish("Created preview movie to send to production tracker", make_prod_ready=True)
             movie_path = self.get_render_movie().path()
 
         logger.info("Movie sent !\nprogress:100")
@@ -741,7 +745,7 @@ class SendToProdTracker(ProdTrackerAction):
             new_filename = re.sub(frame_expr, str(i + 1).zfill(n_digits), file)
             os.rename(os.path.join(source_folder, file), os.path.join(source_folder, new_filename))
 
-    def get_product_images_info(self, render_version="VALID"):
+    def get_product_images_info(self, render_version="PROD_READY"):
         """
         :return: tuple (sequence directory, start frame, duration)
         """

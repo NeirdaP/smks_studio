@@ -179,7 +179,7 @@ class BlastRenderJob(MayaLocalJob):
             litteral_args='worker',
             log_filename=self.get_log_filename(),
             maya_settings=maya_settings,
-            anim_scene=anim_scene.get_valid_filename(),
+            anim_scene=anim_scene.get_prod_ready_file_name(),
             camera_name=self.cam_names.get(),
             sound_name=self.sound_name.get(),
             first=self.first_frame.get(),
@@ -260,7 +260,9 @@ class BlastImages(FolderBrowser):
     blast = flow.Parent()
 
     def get_root_path(self):
-        return self.blast.folder.get_version_path(version='VALID')
+        from smks_studio.flow.common.file import versioning
+
+        return self.blast.folder.get_version_path(version=versioning.PROD_READY)
 
 
 class PublishBlastAction(flow.Action):
@@ -309,9 +311,9 @@ class PublishBlastAction(flow.Action):
         log.info('Sending blast to server ended\nprogress:100')
 
         if blast_folder.can_publish()[0]:
-            blast_folder.do_publish(publish_message, also_validate=True)
+            blast_folder.do_publish(publish_message, make_prod_ready=True)
         else:
-            blast_folder.do_validate_last_version()
+            blast_folder.make_last_version_prod_ready()
 
         task_tracker = self._blast.get_task().task_tracker
         task_status = task_tracker.get_tracked_tasks()[0]
@@ -384,7 +386,7 @@ class PublishBlastAction(flow.Action):
         blast_folder.add_to_versioning()
         blast_folder.create_new_version(next_version, False)
         dst = blast_folder.get_version_path(next_version, in_repo=True)
-        vs_system.add_version_to_version(anim_scene, next_version, "HEAD")
+        vs_system.add_version_to_version(anim_scene, next_version, vs_system.get_hero_version())
 
         threading.Thread(target=self._publish_process, args=[blast_info, blast_folder, next_version, dst]).start()
         time.sleep(0.5)
@@ -441,7 +443,7 @@ class PlayBlastGroup(SmksObject, FolderMixin):
     def update_products(self):
         self.folder.update_products_list()
 
-    def on_validate(self, rvs_file):
+    def on_prod_ready(self, rvs_file, *args, **kwargs):
         import threading
         import time
 

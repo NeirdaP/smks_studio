@@ -24,7 +24,7 @@ class GlobalSettings(SmksObject):
     * Bake Start Frame: Start frame of bake, if None (not set), the bake use the shot actual range
     * Simulation Preroll: Frames count for the preroll, if set, the bake will take count the this number of frame before
     the actual start frame.
-    * Auto validate bake: If set to True/On, the Animation alembic cache will be validate after the bake.
+    * Auto make prod ready bake: If set to True/On, the Animation alembic cache will be prod ready after the bake.
     """
     ICON = "settings"
 

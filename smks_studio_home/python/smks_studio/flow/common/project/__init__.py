@@ -293,8 +293,6 @@ class SmksProject(SmksObject, FolderMixin):
             pass
         return trash_path
 
-    def get_library(self):
-        return self.supalib.library.get_library()
 
     def get_environment(self, env_name):
         return self.environments.get_environment(env_name)

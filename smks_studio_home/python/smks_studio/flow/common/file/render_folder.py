@@ -15,7 +15,7 @@ from smks_studio.utils.file import get_image_sequences_from_dir
 from smks_studio.flow.common.file.reviewable import ReviewableFolder, ExportSequenceAction
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer, RVPlayer
 from smks_studio.flow.common.action.nuke import NukePlayer
-from smks_studio.flow.common.file.versioning import ValidateLastVersionAction
+from smks_studio.flow.common.file.versioning import MakeLastVersionProdReadyNoDialogAction
 
 
 class FolderChoice(flow.values.ChoiceValue):
@@ -83,7 +83,7 @@ class RenderFolderPlayer(PDPlayer):
         if len(os.listdir(path)) > 1:
             return path
         vs_system = self.root().project().versioning_system()
-        rev_name = vs_system.get_head_revision(self._render_layer)
+        rev_name = vs_system.get_hero_revision(self._render_layer)
         head_path = vs_system.get_revision_path(self._render_layer, rev_name)
         if os.path.isdir(head_path) and len(os.listdir(head_path)) > 1:
             return head_path
@@ -94,22 +94,9 @@ class RenderFolderPlayer(PDPlayer):
         return self._render_layer.get_direct_read_path()
 
 
-class BlenderAction(flow.Action):
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return ["Cancel", "OK"]
-
-    def run(self, button):
-        logger = logging.getLogger('kabaret.smks_studio.blender')
-        logger.info("Yolo")
-
-
 class PlayerProgramChoice(flow.values.ChoiceValue):
-    BLENDER, DJV, NUKE, MR_VIEWER, RV = 'Blender', "DJV", "Nuke", "MrViewer", "RV"
-    CHOICES = [RV, DJV, MR_VIEWER, BLENDER, NUKE]
+    DJV, NUKE, MR_VIEWER, RV = "DJV", "Nuke", "MrViewer", "RV"
+    CHOICES = [RV, DJV, MR_VIEWER, NUKE]
 
     @classmethod
     def get_default(cls):
@@ -249,29 +236,10 @@ class OpenRenderWith(SmksAction):
             return self._nuke_player.run('')
         if self.player.get() == PlayerProgramChoice.DJV:
             return self._djview.run('')
-        if self.player.get() == PlayerProgramChoice.BLENDER:
-            return self._blender.run('')
         if self.player.get() == PlayerProgramChoice.MR_VIEWER:
             return self._mr_viewer.run('')
         if self.player.get() == PlayerProgramChoice.RV:
             return self._rv.run('')
-
-class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
-    """
-    Override of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
-    """
-
-    _folder = flow.Parent()
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self._folder.can_publish()[0]:
-            self._folder.do_publish("Publish from Validate", True)
-        else:
-            self._folder.do_validate_last_version()
-        self._folder.touch()
 
 
 class CreateNewRenderVersionAction(SmksAction):
@@ -321,7 +289,7 @@ class CreateNewRenderVersionAction(SmksAction):
             )
         else:
             vs_system.add_version_to_version(
-                render_source, version, vs_system.get_valid_version()
+                render_source, version, vs_system.get_prod_ready_version()
             )
 
         logging.getLogger("kabaret.smks_studio.file").info(
@@ -362,7 +330,7 @@ class RenderFolder(ReviewableFolder):
 
     with flow.group('versioning'):
         # Override of the validate_last_version action of Versionable class
-        validate_last_version = flow.Child(ValidateLastVersionNoDialogAction)
+        make_last_version_prod_ready_action = flow.Child(MakeLastVersionProdReadyNoDialogAction)
 
     DEFAULT_PASS = ('rgb', 'rgba')
 

@@ -789,7 +789,7 @@ def path_matcher():
     if not PATH_MATCHER:
         PATH_MATCHER = re.compile(r"((http)?[a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin) or http
                                   r"(\w[\w&=\-. \[\]~]*[\\/]+)+"  # path parts loul/coucou
-                                  r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
+                                  r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename PROD_READY=coucou.txt
     return PATH_MATCHER
 
 

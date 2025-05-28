@@ -1091,7 +1091,6 @@ class GlobalSettings(SmksObject):
     * Simulation Preroll: Frames count for the preroll, if set, the bake will take count the this number of frame before
     the actual start frame.
     * Bake Samples: inter frame value (e.g. 0,5 = bake one more frame between two frame (1 - 1,5 - 2 - 2,5...))
-    * Auto validate bake: If set to True/On, the Animation alembic cache will be validate after the bake.
     """
     ICON = "settings"
 

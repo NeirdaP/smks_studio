@@ -25,7 +25,7 @@ class BuildAfterEffectsWorkJob(AfterEffectsJob):
 
     update = flow.BoolParam()
     do_publish = flow.BoolParam()
-    do_validate = flow.BoolParam()
+    make_prod_ready = flow.BoolParam()
     publish_message = flow.Param()
 
     def __init__(self, parent, name):
@@ -43,7 +43,7 @@ class BuildAfterEffectsWorkJob(AfterEffectsJob):
         copy_file(self._init_tmp_path, self._work.file_path())
         if self.do_publish.get():
             message = self.publish_message.get() or "Build Work"
-            self._work.do_publish(message, self.do_validate.get())
+            self._work.do_publish(message, self.make_prod_ready.get())
 
     def get_script_args(self):
         """

@@ -261,7 +261,7 @@ class CommonResources(SmksObject, FolderMixin):
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
 
-    def publish_all(self, message, also_validate=False):
+    def publish_all(self, message, make_prod_ready=False):
         from smks_studio.flow.common.file.file import Versionable
 
         for child in self._relations:
@@ -270,7 +270,7 @@ class CommonResources(SmksObject, FolderMixin):
             if issubclass(child.related_type, Versionable):
                 file = getattr(self, child.name)
                 if not file.is_versioned() or file.can_publish()[0]:
-                    file.do_publish(message, also_validate)
+                    file.do_publish(message, make_prod_ready)
                     file.touch()
 
     def get_anim_bank_folder_path(self, create=True):

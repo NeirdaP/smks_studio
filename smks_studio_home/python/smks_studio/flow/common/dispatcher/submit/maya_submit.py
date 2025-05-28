@@ -190,7 +190,8 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
             jobs_ids += dispatcher.submit_maya_render_job(
                 maya_engine, dept, scene_object,
                 render_folders, render_basename,
-                "HEAD", camera, layers, frames, frame_rate,
+                self.root().project().versioning_system().get_hero_version(),
+                camera, layers, frames, frame_rate,
                 image_width, image_height, file_format,
                 environment, pools=pool, priority=85,
                 packet_size=1, paused=False,

@@ -75,7 +75,7 @@ class InitializeAssetTurnAction(InitializeWorkAction):
 
     turns = flow.Parent(2)  # type: AssetTurns
     publish = flow.SessionParam(True).ui(hidden=True, editable=False)
-    validate = flow.SessionParam(False).ui(hidden=True, editable=False)
+    make_prod_ready = flow.SessionParam(False).ui(hidden=True, editable=False)
 
     source = SmksRelative()  # type: TurnSourceChoice
     render_set = flow.Param(
@@ -202,7 +202,7 @@ class AddAssetTurnAction(SmksAction):
             turn.render_set.set(self.render_set.get_render_set())
 
         # Initialize the turn
-        turn.initialize(do_publish=True, do_validate=False)
+        turn.initialize(do_publish=True, make_prod_ready=False)
 
         self._turns.touch()
 

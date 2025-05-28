@@ -47,7 +47,7 @@ class MayaAlembicGPUCache(MayaProduct):
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
+            self.file.do_publish(job.publish_message.get() or "Product Generation", job.make_prod_ready.get())
 
 
 class MayaAlembicBaked(MayaProduct):
@@ -357,10 +357,9 @@ class SetAlembicFolder(Folder):
         if any(exists):
             image = resources.get('icons.flow', 'unlock')
 
-            valids = [i.file.can_publish() for i in alembics]
-            if all(exists) and all(valids):
-                text[0] = "<font color='#9CA'>Available.</font>"
-                text[0] += "<br/><font color='#5F8'> Valid.</font>"
+            prod_ready_list = [i.file.can_publish() for i in alembics]
+            if all(exists) and all(prod_ready_list):
+                text[0] = "<font color='#9CA'>Published.</font>"
 
             else:
                 text[0] = "<font color='#FD9'>Modified.</font>"

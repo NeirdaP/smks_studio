@@ -34,7 +34,7 @@ class AttributesJsonProduct(MayaProduct):
 
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
+            self.file.do_publish(job.publish_message.get() or "Json Generation", job.make_prod_ready.get())
 
     def export(self, product_file, worker):
         from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya

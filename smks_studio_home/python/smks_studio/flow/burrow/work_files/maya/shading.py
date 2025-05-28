@@ -94,8 +94,8 @@ class MayaShadingWork(MayaWork):
             return self.dispatcher.submit.oid()
         return super().get_child_relative_oid(relation)
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     @classmethod
     def get_main_output_set_name_from_asset(cls, asset_name):
@@ -114,12 +114,8 @@ class MayaShadingWork(MayaWork):
 
         maya_engine = self.root().project().settings.rendering.maya_engine
         render_engine = maya_engine.get()
-        if render_engine == maya_engine.RENDERMAN:
-            from smks_studio.flow.common.dcc_scripts.maya import renderman
-            maya_utils.cmds.loadPlugin("RenderMan_for_Maya")
-            renderman.set_as_current_renderer()
 
-        elif render_engine == maya_engine.ARNOLD:
+        if render_engine == maya_engine.ARNOLD:
             from smks_studio.flow.common.dcc_scripts.maya import arnold
             maya_utils.cmds.loadPlugin("mtoa")
             arnold.set_as_current_renderer()
@@ -228,8 +224,8 @@ class MayaShadingWork(MayaWork):
 
         return maya_utils.make_transforms("|".join(group))
 
-    def on_validate(self, file):
-        super(MayaShadingWork, self).on_validate(file)
+    def on_prod_ready(self, file, *args, **kwargs):
+        super(MayaShadingWork, self).on_prod_ready(file)
         try:
             import maya.cmds
         except ImportError:

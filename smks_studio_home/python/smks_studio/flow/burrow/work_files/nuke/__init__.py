@@ -28,7 +28,7 @@ class BuildNukeWorkJob(NukeLocalJob):
 
     update = flow.BoolParam()
     do_publish = flow.BoolParam()
-    do_validate = flow.BoolParam()
+    make_prod_ready = flow.BoolParam()
     publish_message = flow.Param()
 
     def get_nuke_exe(self):
@@ -492,8 +492,8 @@ class NukeWork(Work):
         self.default_width = 80  # cannot get real width due to batch mode
         self.default_height = 80  # cannot get real height due to batch mode
 
-    def on_validate(self, file):
-        super(NukeWork, self).on_validate(file)
+    def on_prod_ready(self, file, *args, **kwargs):
+        super(NukeWork, self).on_prod_ready(file)
         time.sleep(2)  # wait for script to be readable
         return dict(next_action=self.dispatcher.submit.oid())
 
@@ -662,7 +662,7 @@ class NukeWork(Work):
         nuke.scriptSave(comp_script)
         if job.do_publish.get():
             job.set_progress(90, 100, "Publishing")
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.make_prod_ready.get())
 
     def build_write_nodes(self, is_update, origin_pos, max_y, settings, worker):
         """

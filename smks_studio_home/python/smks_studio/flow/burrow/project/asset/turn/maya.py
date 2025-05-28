@@ -3,7 +3,6 @@ import os.path
 from kabaret import flow
 from smks_kabaret.flow import SmksRelative
 from smks_kabaret.utils import copy_child
-from smks_studio.flow.burrow.products.maya.render import RibProduct
 from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.dispatcher.submit import DispatcherSettingsGroup, FileFormatValue, \
@@ -83,7 +82,7 @@ class SubmitMayaTurnAction(SubmitTurnAction):
         editor="bool",
         tooltip="Create an additional job with only the first, middle and last frame with a high priority."
     )
-    publish_n_validate = flow.BoolParam(True, DoPublishValue)  # type: DoPublishValue
+    publish_and_make_prod_ready = flow.BoolParam(True, DoPublishValue)  # type: DoPublishValue
 
     def as_dict(self):
         result = super(SubmitMayaTurnAction, self).as_dict()
@@ -97,7 +96,7 @@ class SubmitMayaTurnAction(SubmitTurnAction):
         if button == self.CANCEL:
             return
         render_object = self._dispatcher_group.get_render_file_object()
-        if render_object and self.publish_n_validate.get():
+        if render_object and self.publish_and_make_prod_ready.get():
             render_object.do_publish("Auto Publish Before Rendering", True)
             render_object.touch()
         try:
@@ -277,7 +276,7 @@ class MayaTurn(AssetTurn):
         if job.do_publish.get():
             worker.set_progress(90, max, 'Publishing Scene.')
             message = job.publish_message.get() or ("Update Work" if is_update else "Build Work")
-            self.file.do_publish(message, job.do_validate.get())
+            self.file.do_publish(message, job.make_prod_ready.get())
 
     def find_scale_control(self):
         from smks_studio.flow.global_resources import render_set

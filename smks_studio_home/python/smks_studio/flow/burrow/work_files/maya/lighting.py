@@ -361,8 +361,8 @@ class MayaConfoRenderWork(MayaWork):
 
         return settings
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     def pre_build_work(self):
         """
@@ -553,7 +553,7 @@ class MayaConfoRenderWork(MayaWork):
             except IndexError:
                 raise RuntimeError(
                     "An error occurred, please open the animation scene, "
-                    "publish/validate it and redo the exports\n"
+                    "publish/make it prod ready and redo the exports\n"
                     "If it persists, contact support.\n\n"
                     "Extra Info: {}: {} objects. roots: {}".format(
                         namespace, len(namespace_content), len(namespace_dict["roots"])
@@ -681,8 +681,8 @@ class MayaLightingWork(MayaConfoRenderWork):
 
         return settings
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     def pre_build_work(self):
         from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
@@ -719,7 +719,7 @@ class MayaLightingWork(MayaConfoRenderWork):
 
         maya_utils.save_scene()
         if job.do_publish.get():
-            self.file.do_publish("", job.do_validate.get())
+            self.file.do_publish("", job.make_prod_ready.get())
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -771,7 +771,7 @@ class MayaLightingWork(MayaConfoRenderWork):
         else:
             super()._ingest_input(worker, main_source_path, input, is_update)
 
-    def on_validate(self, file):
-        super(MayaLightingWork, self).on_validate(file)
+    def on_prod_ready(self, file, *args, **kwargs):
+        super(MayaLightingWork, self).on_prod_ready(file)
         return dict(next_action=self.dispatcher.submit.oid())
 
