@@ -20,11 +20,11 @@ from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 class BuildMayaWorkJob(MayaLocalJob):
     _work = flow.Parent(2)
 
-    update = flow.BoolParam()
-    do_publish = flow.BoolParam()
-    make_prod_ready = flow.BoolParam()
-    generate_products = flow.BoolParam()
-    publish_message = flow.Param()
+    update = flow.BoolParam().ui(editable=False)
+    do_publish = flow.BoolParam().ui(editable=False)
+    make_prod_ready = flow.BoolParam().ui(editable=False)
+    generate_products = flow.BoolParam().ui(editable=False)
+    publish_message = flow.Param().ui(editable=False)
 
     def get_environment_namespace(self):
         try:
@@ -132,7 +132,7 @@ class EmptyMayaEdit(MayaEdit):
 
 class _MayaWorkScene(MayaScene):
 
-    maya_edit = flow.Child(EmptyMayaEdit).ui(label='Open in Maya')
+    maya_edit = flow.Child(EmptyMayaEdit).ui(label="Open in Maya", hidden=True)
 
     def version_entry_type(self):
         return ShotMayaVersionHistoryEntry

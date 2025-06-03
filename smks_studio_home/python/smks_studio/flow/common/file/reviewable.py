@@ -34,7 +34,7 @@ class FolderReview(KritaDocument):
 class ReviewsFolder(Folder):
 
     _folder = flow.Parent(1)
-    open = flow.Child(PDPlayer)
+    open = flow.Child(PDPlayer).ui(hidden=True)
 
     def path_dirname(self):
         return os.path.dirname(self._folder.path())
@@ -250,7 +250,7 @@ class ReviewableFolder(Folder):
 
     review = flow.Child(FolderReview)
     reviews = flow.Child(ReviewsFolder)
-    export = flow.Child(ExportSequenceAction)
+    export = flow.Child(ExportSequenceAction).ui(hidden=True)
     _products_info = flow.Param({})
 
     def get_edit_action(self):

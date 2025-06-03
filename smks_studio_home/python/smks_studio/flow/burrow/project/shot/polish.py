@@ -35,7 +35,7 @@ class CreateNewRenderVersionAction(SmksAction):
 
 class PolishRenderProduct(RenderProduct):
 
-    create_new_version = flow.Child(CreateNewRenderVersionAction)
+    create_new_version = flow.Child(CreateNewRenderVersionAction).ui(hidden=True)
 
     def on_prod_ready(self, file, *args, **kwargs):
         if file is self.file:

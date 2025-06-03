@@ -275,7 +275,7 @@ class ProductTask(Task):
     inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)
 
-    open_work = smks_flow.SmksRelative(default_type=flow.Action)
+    open_work = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)

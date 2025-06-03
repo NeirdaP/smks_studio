@@ -78,9 +78,9 @@ class BakeJobs(SingleRunningJobs):
 class BakeJob(MayaLocalJob):
     _seq = flow.Parent(5)
     _task = flow.Parent(3)
-    to_bake = flow.Param([])
-    rescale = flow.BoolParam()
-    parallel = flow.BoolParam()
+    to_bake = flow.Param([]).ui(editable=False)
+    rescale = flow.BoolParam().ui(editable=False)
+    parallel = flow.BoolParam().ui(editable=False)
 
     def _load_actor(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

@@ -53,9 +53,9 @@ class ProductRef(flow.Object):
 class MakeProductJob(PythonLocalJob):
     _product = flow.Parent(2)
 
-    do_publish = flow.BoolParam(False)
-    make_prod_ready = flow.BoolParam(False)
-    publish_message = flow.Param()
+    do_publish = flow.BoolParam(False).ui(editable=False)
+    make_prod_ready = flow.BoolParam(False).ui(editable=False)
+    publish_message = flow.Param().ui(editable=False)
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
@@ -232,32 +232,38 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     _task = flow.Parent(2)
     _asset = flow.Parent(4)  # type: EntityWithMontage
 
-    basename = flow.Param("").ui(hidden=True).watched()
-    main_source = SmksConnection(flow.Object)
-    file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
-    edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
+    main_source = SmksConnection(flow.Object).ui(editable=False)
+
+    basename = flow.Param("").ui(hidden=True, editable=False).watched()
+
     generated_from_version = flow.Param("").ui(editable=False)
-    generate_action = flow.Child(GenerateProductAction)
-    publish = SmksRelative(default_type=flow.Action)
+
+    file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
+    edit = SmksRelative(default_type=flow.Action).ui(hidden=True)
+    generate_action = flow.Child(GenerateProductAction).ui(hidden=True)
+    publish = SmksRelative(default_type=flow.Action).ui(hidden=True)
     with flow.group("File"):
-        explore = smks_flow.SmksRelative(default_type=flow.Action)
-        inject_file = smks_flow.SmksRelative(default_type=flow.Action)
-        copy_read_path = flow.Child(CopyReadPath)
+        explore = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+        inject_file = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+        copy_read_path = flow.Child(CopyReadPath).ui(hidden=True)
 
     with flow.group("Versioning"):
         make_last_version_prod_ready_action = smks_flow.SmksRelative(
-            default_type=flow.Action).ui(label="Make last version prod ready")
-        steal_work = smks_flow.SmksRelative(default_type=flow.Action)
-        open_history = smks_flow.SmksRelative(default_type=flow.Action)
-        trash_work = smks_flow.SmksRelative(default_type=flow.Action)
+            default_type=flow.Action
+        ).ui(
+            label="Make last version prod ready",
+            hidden=True
+        )
+        steal_work = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+        open_history = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+        trash_work = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
 
     with flow.group("More Actions"):
-        remove_product = flow.Child(RemoveProductAction)
+        remove_product = flow.Child(RemoveProductAction).ui(hidden=True)
         change_type = flow.Child(ChangeTypeAction).ui(hidden=True)
 
-    with flow.group("Pipe Stuff"):
-        open_last_log = flow.Child(OpenLastJobLogAction)
-        make_product_jobs = flow.Child(MakeProductJobs)
+    open_last_log = flow.Child(OpenLastJobLogAction).ui(hidden=True)
+    make_product_jobs = flow.Child(MakeProductJobs)
 
     def __init__(self, parent, name):
         super(BaseProduct, self).__init__(parent, name)
@@ -560,7 +566,7 @@ class OpenProductAction(ActionMirror):
 
 
 class Product(BaseProduct):
-    open = flow.Child(OpenProductAction)
+    open = flow.Child(OpenProductAction).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(Product, self).__init__(parent, name)
@@ -629,7 +635,7 @@ class ExploreProductAction(ExploreEditAction):
 
 class FolderProduct(BaseProduct):
     ICON = "folder"
-    open = flow.Child(ExploreProductAction)
+    open = flow.Child(ExploreProductAction).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(FolderProduct, self).__init__(parent, name)
@@ -713,7 +719,6 @@ class Products(SmksMap, FolderMixin):
         return ["Name", "Type", "Summary", "Date", "Generated from work", "Last version", "Prod ready"]
 
     def _fill_row_cells(self, row, item):
-        from smks_studio.flow.common.file import versioning
         import datetime
 
         try:
@@ -730,21 +735,12 @@ class Products(SmksMap, FolderMixin):
         else:
             row["Date"] = "?"
         row["Generated from work"] = item.generated_from_version.get()
-        prod_ready_version_entry = item.file.get_history().get_prod_ready_version_history_entry()
-        prod_ready_version = None
-        if prod_ready_version_entry:
-            versions = prod_ready_version_entry.versions.get()
-            versions = [version for version in versions if version.startswith(versioning.VERSION_PREFIX)]
-            if versions:
-                prod_ready_version = versions[0]
-        row["Prod ready"] = prod_ready_version
-        versions = item.file.get_versions()
 
-        last_version = None
-        if versions:
-            last_version = versions[0]
-
-        row["Last version"] = last_version
+        row["Last version"] = item.file.last_version.get()
+        print("AGAGA")
+        print(item.file.prod_ready_version.get())
+        print(item)
+        row["Prod ready"] = item.file.prod_ready_version.get()
 
     def path_basename(self):
         return "OUTPUTS"

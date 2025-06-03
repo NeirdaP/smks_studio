@@ -252,7 +252,7 @@ class UpdateDeliveryInformation(flow.Action):
 
 
 class Tasks(SmksMap, FolderMixin):
-
+    ICON = "clipboard"
     _parent = flow.Parent()
     _tasks_group = flow.Parent()
 

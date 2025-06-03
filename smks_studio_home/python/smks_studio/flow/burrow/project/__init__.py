@@ -244,11 +244,14 @@ class BurrowProject(SmksProject):
     sanity_checks_activation_settings = flow.DictParam().ui(hidden=True)
 
     with flow.group('Admin'):
-        sanity_checks_activation_dialog = flow.Child(ActivateSanityChecks).ui(label="Manage Sanity Check Activations")
+        sanity_checks_activation_dialog = flow.Child(ActivateSanityChecks).ui(
+            label="Manage Sanity Check Activations",
+            hidden=True
+        )
         batches = flow.Child(Batches).ui(hidden=True).ordered(100)  # type: Batches
         conversion_presets = flow.Child(ConversionPresets).ordered(100)  # type: ConversionPresets
-        settings = flow.Child(Settings).ui(label="Film Settings").ordered(100) # type: Settings
-        admin = flow.Child(Admin) .ui(label="Project Administration").ordered(100) # type: Admin
+        settings = flow.Child(Settings).ui(label="Film Settings").ordered(100)  # type: Settings
+        admin = flow.Child(Admin) .ui(label="Project Administration").ordered(100)  # type: Admin
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)

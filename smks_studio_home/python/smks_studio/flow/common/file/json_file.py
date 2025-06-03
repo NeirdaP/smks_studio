@@ -10,13 +10,16 @@ from .file import File
 
 class JsonFile(File):
 
-    edit = flow.Child(TextEditorsAction)
+    edit = flow.Child(TextEditorsAction).ui(hidden=True)
 
     def path_extension(self):
         return "json"
 
 
 class JsonCommonResource(JsonFile):
-    ICON = 'settings'
+    ICON = "settings"
 
-    init_resource = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
+    init_resource = flow.Child(InitializeCommonResourceAction).ui(
+        label="Initialize from base",
+        hidden=True
+    )

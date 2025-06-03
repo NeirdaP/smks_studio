@@ -94,8 +94,11 @@ class Set(EntityWithCastingAndMontage):
     pack = flow.Param("").ui(hidden=True)
     tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
     _film = flow.Parent(2)
-    change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
-    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
+    change_pack_action = flow.Child(ChangePack).ui(
+        label="Change Pack",
+        hidden=True
+    )
+    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction).ui(hidden=True)
 
     with flow.group("Related Shots and Sequences"):
         cast_in_shots = flow.Child(CastInShots)

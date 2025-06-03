@@ -19,7 +19,7 @@ class MayaTurnContext(MayaRenderContext):
 
     _turn = flow.Parent()
 
-    submit = SmksRelative(default_type=flow.Action)
+    submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaTurnContext.submit:

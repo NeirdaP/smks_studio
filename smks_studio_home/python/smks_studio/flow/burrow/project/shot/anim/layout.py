@@ -204,11 +204,10 @@ class LayoutTask(BaseAnimTask):
         MayaLayoutBlastProduct
     }
     task_tracker = indexed_relation(flow.Child(LayoutTaskTracker), 1)
-    edit_shot = flow.Child(ShowKabaretEditShotAction)
-    split = flow.Child(SplitMirror)
+    edit_shot = flow.Child(ShowKabaretEditShotAction).ui(hidden=True)
+    split = flow.Child(SplitMirror).ui(hidden=True)
 
-    with flow.group("Pipe Stuff"):
-        split_group = flow.Child(SplitGroup)
+    split_group = flow.Child(SplitGroup)
 
     def available_product_types(self):
         return self.AVAILABLE_PRODUCT_TYPES

@@ -86,7 +86,7 @@ class MakeMayaCamerasJob(MayaLocalJob):
     _sequence = flow.Parent(2)
     _jobs = flow.Parent()
 
-    force = flow.BoolParam()
+    force = flow.BoolParam().ui(editable=False)
 
     def get_environment_namespace(self):
         return "Maya", "Anim"
@@ -182,7 +182,7 @@ class SubmitMayaCamerasJob(RunJobAction):
 
     _sequence = flow.Parent(2)
     _jobs = flow.Parent()
-    force = flow.BoolParam()
+    force = flow.BoolParam().ui(editable=False)
 
     def _configure_job(self, job, button):
         job.force.set(self.force.get())
@@ -250,23 +250,20 @@ class Sequence(Entity):
     index = flow.Param(0).ui(hidden=True)
     montage = flow.Child(Montage)
     status = flow.Child(ShotStatus).ui(hidden=True)
-    connect = flow.Child(ConnectToProdTrackerAction)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
 
-    explore = flow.Child(ExploreEditAction)
+    explore = flow.Child(ExploreEditAction).ui(hidden=True)
 
     with flow.group("Seq Actions"):
         remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
 
     with flow.group("Prod Tracker"):
-        connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
+        connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction).ui(hidden=True)
         open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)
-        # sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
 
-    with flow.group("Pipe Stuff"):
-        make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
+    make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
 
     def __init__(self, parent, name):
         super(Sequence, self).__init__(parent, name)

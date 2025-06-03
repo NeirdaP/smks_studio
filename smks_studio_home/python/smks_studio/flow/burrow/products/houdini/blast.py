@@ -20,9 +20,9 @@ class HoudiniFxBlastProduct(HoudiniProduct):
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
 
-    play = flow.Child(BlastPlayAction)
+    play = flow.Child(BlastPlayAction).ui(hidden=True)
     _publish_blast = flow.Child(PublishBlastAction)
-    send_to_prod_tracker = flow.Child(SendShotToProdTracker)
+    send_to_prod_tracker = flow.Child(SendShotToProdTracker).ui(hidden=True)
     generate_action = flow.Child(flow.Object).ui(hidden=True)
 
     movie = flow.Child(Video)

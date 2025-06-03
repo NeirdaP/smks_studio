@@ -50,9 +50,9 @@ def local_to_server_refpath(input, force=False, messager=None):
 class MakeMayaProductJob(MayaLocalJob):
     _product = flow.Parent(2)
 
-    do_publish = flow.BoolParam()
-    make_prod_ready = flow.BoolParam()
-    publish_message = flow.Param()
+    do_publish = flow.BoolParam().ui(editable=False)
+    make_prod_ready = flow.BoolParam().ui(editable=False)
+    publish_message = flow.Param().ui(editable=False)
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
@@ -108,7 +108,7 @@ class MayaProduct(Product):
     _maya_context = flow.Child(MayaContext)
     with flow.group("Synchro Casting"):
         synchro_casting_jobs = flow.Child(SynchroCastingJobs)
-        synchro_casting = flow.Child(SynchroCastingAction)
+        synchro_casting = flow.Child(SynchroCastingAction).ui(hidden=True)
 
     def _injection_provider(self, slot_name, default_type):
         return MayaScene

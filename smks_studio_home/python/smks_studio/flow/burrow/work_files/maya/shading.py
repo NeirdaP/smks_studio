@@ -86,7 +86,7 @@ class MayaShadingWork(MayaWork):
     asset = flow.Parent(4)
     _maya_context = flow.Child(MayaShadingContext) # type: MayaShadingContext
     dispatcher = flow.Child(MayaShadingRenderSubmitGroup)
-    submit = SmksRelative(default_type=flow.Action)
+    submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
 
     def get_child_relative_oid(self, relation):
         """Used for SmksRelative to forward the submit action"""

@@ -809,5 +809,5 @@ class AnimPublishAction(PublishFileAction):
 
 class MayaAnimWork(BaseMayaAnimWork):
     _maya_context = flow.Child(MayaAnimContext)
-    publish = flow.Child(AnimPublishAction)
+    publish = flow.Child(AnimPublishAction).ui(hidden=True)
 

@@ -15,15 +15,18 @@ from smks_studio.flow.common.file.file import File
 
 
 class SubstanceProject(File):
-    ICON = 'substance'
+    ICON = "substance"
 
     open = flow.Child(SubstanceEdit).ui(hidden=True)
 
     def path_extension(self):
-        return 'spp'
+        return "spp"
 
 
 class SubstanceCommonProject(SubstanceProject):
-    ICON = 'substance'
+    ICON = "substance"
 
-    init_resource = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
+    init_resource = flow.Child(InitializeCommonResourceAction).ui(
+        label="Initialize from base",
+        hidden=True
+    )

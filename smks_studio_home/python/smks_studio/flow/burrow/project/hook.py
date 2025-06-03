@@ -42,11 +42,9 @@ class HookEdit(TextEditorsAction):
 class HookScript(File):
     """
     Hook which can be executed in an init process for the chosen product type
-    # TODO: should have its own module ?
-    # TODO: add an BoolParam to select the version to use
     """
 
-    ICON = 'python'
+    ICON = "python"
 
     enabled = flow.BoolParam(True)
     work_or_product_types = flow.Param([], WorkOrProductTypes).ui(label="File Types")
@@ -130,7 +128,7 @@ class HookScriptsMap(SmksMap, FolderMixin):
     See :class:`HookScript`
     """
 
-    ICON = 'python'
+    ICON = "python"
 
     add_hook = flow.Child(AddHookAction)
 
@@ -139,11 +137,13 @@ class HookScriptsMap(SmksMap, FolderMixin):
         return HookScript
 
     def columns(self):
-        return ['Name', 'Summary']
+        return ["Name", "Summary"]
 
     def _fill_row_cells(self, row, item):
-        row['Name'] = item.name()
-        row['Summary'] = item.summary()
+        print("AAAA")
+        print(item)
+        row["Name"] = item.name()
+        row["Summary"] = item.summary()
 
     def get_hooks(self, for_product, when):
         """

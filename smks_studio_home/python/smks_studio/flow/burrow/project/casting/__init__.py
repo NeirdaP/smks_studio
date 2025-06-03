@@ -65,75 +65,6 @@ class RemoveCastingItemAction(SmksAction):
         casting.touch()
 
 
-class ImportSubCastingAction(SmksAction):
-
-    ICON = 'actors'
-
-    _casting = flow.Parent(2)
-    _casting_item = flow.Parent()
-
-    OK_PENDING, OK_MISSING, OK_ALL = 'Import Last Update', 'Import Missing', 'Import All'
-    OK = OK_MISSING
-
-    def allow_context(self, context):
-        if not super(ImportSubCastingAction, self).allow_context(context):
-            return False
-        casted = self._casting_item.casted.get()
-        try:
-            return bool(casted.casting.mapped_names())
-        except AttributeError:
-            return False
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        buttons = super(ImportSubCastingAction, self).get_buttons()
-        casted = self._casting_item.casted.get()
-        sub_casting = casted.casting.mapped_names()
-        message = "Import casting of %s (%d items)" % (casted.name(), len(sub_casting))
-        pending = self._casting_item.pending_update.get()
-        if pending:
-            message += '\n%s Casting has new update:\n - %s' % \
-                       (casted.name(), '\n - '.join(' '.join(str(u) for u in update) for update in pending.values()))
-            buttons.append(self.OK_PENDING)
-        self.message.set(message)
-        return buttons + [self.OK_ALL]
-
-    def run(self, button):
-        if button is self.CANCEL:
-            return
-        if button is self.OK_PENDING:
-            self._casting_item.import_pending_update()
-        else:
-            self._casting_item.import_sub_casting(button is self.OK_MISSING)
-
-
-class CleanSubCastingAction(SmksAction):
-
-    ICON = 'actors'
-
-    _casting = flow.Parent(2)
-    _casting_item = flow.Parent()
-
-    OK = 'Clean'
-    DEFAULT_MESSAGE = 'Clear and Reimport sub casting'
-
-    def allow_context(self, context):
-        if not super(CleanSubCastingAction, self).allow_context(context):
-            return False
-        casted = self._casting_item.casted.get()
-        try:
-            return bool(casted.casting.mapped_names())
-        except AttributeError:
-            return False
-
-    def run(self, button):
-        if button is self.CANCEL:
-            return
-        self._casting_item.clean_sub_casting()
-
-
 class ToggleCastingItemAction(SmksAction):
     _casting = flow.Parent(2)
     _casted = flow.Parent()
@@ -156,24 +87,22 @@ class CastingItem(SmksObject):
 
     _casting = flow.Parent()
 
-    casted = SmksConnection(flow.Object).ui(editable=False)
     enabled = flow.BoolParam(True)
+    casted = SmksConnection(flow.Object).ui(editable=False)
+    parent = SmksConnection(flow.Object).ui(editable=False)
 
     cast_id = flow.Param(1).ui(editable=False, hidden=True)
     reference_id = flow.Param('').ui(editable=False)
     comment = flow.Param('').ui(hidden=True)
 
-    origin = flow.Param('')
-    parent = SmksConnection(flow.Object)
-    child_id = flow.Param()
+    origin = flow.Param('').ui(editable=False)
+    child_id = flow.Param().ui(editable=False)
 
     toggle_this_asset = flow.Child(ToggleCastingItemAction).ui(hidden=True)
     duplicate_this_asset = flow.Child(DuplicateCastingItemAction).ui(hidden=True)
     remove_this_asset = flow.Child(RemoveCastingItemAction).ui(hidden=True)
 
-    import_sub_casting_action = flow.Child(ImportSubCastingAction).ui(label="Import Sub Casting")
-    clean_sub_casting_action = flow.Child(CleanSubCastingAction).ui(label="Clean Sub Casting")
-    pending_update = flow.Param(dict())
+    pending_update = flow.Param(dict()).ui(editable=False)
 
     def __init__(self, parent, name):
         super(CastingItem, self).__init__(parent, name)

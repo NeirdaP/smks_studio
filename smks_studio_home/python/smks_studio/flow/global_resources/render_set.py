@@ -98,7 +98,7 @@ class RenderSet(flow.Object):
     Base class for render sets
     """
 
-    remove = flow.Child(GenericRemoveFromMapAction)
+    remove = flow.Child(GenericRemoveFromMapAction).ui(hidden=True)
 
     first_frame = flow.Param()
     last_frame = flow.Param()
