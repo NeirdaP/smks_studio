@@ -1800,6 +1800,7 @@ class Versionable(smks_flow.SmksObject):
         last_version = self.get_versions()[0]
         self.last_version.set(last_version)
         self.last_version_message.set(publish_message)
+        self.locked_by.set("")
         if make_prod_ready:
             self.prod_ready_version.set(last_version)
             self.prod_ready_message.set(publish_message)
