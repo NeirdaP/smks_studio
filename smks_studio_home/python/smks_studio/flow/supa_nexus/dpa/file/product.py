@@ -737,9 +737,6 @@ class Products(SmksMap, FolderMixin):
         row["Generated from work"] = item.generated_from_version.get()
 
         row["Last version"] = item.file.last_version.get()
-        print("AGAGA")
-        print(item.file.prod_ready_version.get())
-        print(item)
         row["Prod ready"] = item.file.prod_ready_version.get()
 
     def path_basename(self):

@@ -140,8 +140,6 @@ class HookScriptsMap(SmksMap, FolderMixin):
         return ["Name", "Summary"]
 
     def _fill_row_cells(self, row, item):
-        print("AAAA")
-        print(item)
         row["Name"] = item.name()
         row["Summary"] = item.summary()
 
