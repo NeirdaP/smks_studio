@@ -122,10 +122,9 @@ class AssetActorInput(BaseInput):
 
     _asset = flow.Parent(4)
 
-    asset = SmksConnection(flow.Object)
-    cast_id = flow.Param()
+    asset = SmksConnection(flow.Object).ui(editable=False)
+    cast_id = flow.Param().ui(editable=False)
     actor = flow.Param("", ActorProductChoice)  # type: ActorProductChoice
-    overridable = flow.BoolParam(False)
 
     def get_priority(self):
         if not self.asset.get():

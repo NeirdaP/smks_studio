@@ -100,7 +100,7 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
     _turn = flow.Parent()
 
     jobs = flow.Child(RenderJobs)
-    submit = flow.Child(SubmitMayaRenderAction)  # type: SubmitMayaRenderAction
+    submit = flow.Child(SubmitMayaRenderAction).ui(hidden=True)  # type: SubmitMayaRenderAction
 
     def get_dispatcher_group(self):
         return self

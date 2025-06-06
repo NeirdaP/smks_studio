@@ -116,7 +116,7 @@ class DependencyItem(BrowserItem):
     positions = flow.Param([]).ui(editable=False)
     dirty = flow.Param(False).ui(editor='bool', editable=False)
 
-    corresponding_object = SmksConnection(flow.Object)
+    corresponding_object = SmksConnection(flow.Object).ui(editable=False)
 
     SEQ_MATCHER = None
 
@@ -435,7 +435,7 @@ class DependencyBrowser(StaticDependencyBrowser):
 
     lock = flow.Computed().ui(editor='bool')
     last_update = flow.Param(0).ui(editor='datetime').ui(editable=False, hidden=True)
-    update_dependencies = flow.Child(UpdateDependencies)
+    update_dependencies = flow.Child(UpdateDependencies).ui(hidden=True)
     set_display_mode = flow.Child(SetDisplayMode).ui(label="Display Mode...")
     
     def compute_child_value(self, child_value):
@@ -760,8 +760,8 @@ class Dependencies(flow.Object):
 
     lock = flow.BoolParam().ui(editable=False)
     list = flow.Child(DependencyBrowser)
-    update_dependencies = flow.Child(UpdateDependenciesList)
-    package_dependencies = flow.Child(PackageAction)
+    update_dependencies = flow.Child(UpdateDependenciesList).ui(hidden=True)
+    package_dependencies = flow.Child(PackageAction).ui(hidden=True)
     package_jobs = flow.Child(PackageJobs).ui(hidden=True)
 
     def _fill_ui(self, ui):
@@ -1150,9 +1150,9 @@ class File(Versionable, FileMixin):
     force_local = flow.Param(LocalModeValue.DEFAULT_VALUE, UserValue).ui(editable=False, hidden=True)
 
     with flow.group("File"):
-        explore = flow.Child(ExploreEditAction)
-        inject_file = flow.Child(InjectFileAction)
-        override_path = flow.Child(OverridePathAction)
+        explore = flow.Child(ExploreEditAction).ui(hidden=True)
+        inject_file = flow.Child(InjectFileAction).ui(hidden=True)
+        override_path = flow.Child(OverridePathAction).ui(hidden=True)
         dependencies = flow.Child(Dependencies)
 
     with flow.group('Local Mode'):
@@ -1183,12 +1183,12 @@ class File(Versionable, FileMixin):
 
     def get_description(self):
         """
-        Gets the publish message from the valid version
-        :return:
+        Gets the publish message from the prod ready version
+        Returns:
+            (str): Prod ready message
+
         """
-        version = self.get_history().get_prod_ready_version_history_entry()
-        if version:
-            return version.message.get()
+        return self.prod_ready_message.get()
 
     def compute_child_value(self, child_value):
         if child_value is self.filename:
@@ -1363,19 +1363,6 @@ class File(Versionable, FileMixin):
             if not self.local_file_is_outdated():
                 return True
         return False
-
-    def can_publish(self):
-        vs_system = self.root().project().versioning_system()
-        if self.is_local():
-            locker, is_you = vs_system.get_locker(self)
-            if not locker or is_you:
-                local_date = File.file_modification_date(self.local_file.get())
-                remote_date = File.file_modification_date(self.original_path())
-                if int(local_date) - int(remote_date) > 25:
-                    return True, ""
-                else:
-                    return False, "Your file version is outdated or not modified"
-        return super(File, self).can_publish()
 
     def do_publish(
             self,
@@ -1786,13 +1773,13 @@ class CreateNewVersionAction(SmksAction):
     """
 
     _task = flow.Parent(2)
-    _folder = flow.Parent()
+    _folder = flow.Parent()  # type: Versionable
 
     OK = 'Create'
     DEFAULT_MESSAGE = "Create a new version"
 
     def allow_context(self, context):
-        return bool(self._folder.is_versioned())
+        return self._folder.is_versioned(ask_versioning=False)
 
     def run(self, button):
         from smks_studio.utils import clipboard
@@ -1816,8 +1803,10 @@ class Folder(Versionable, FolderMixin):
     _basename = flow.Param("")
     _overridden_path = flow.Param("")
 
-    create = flow.Child(CreateFolderAction)
-    create_new_version_action = flow.Child(CreateNewVersionAction).ui(label="Create New Version")
+    create = flow.Child(CreateFolderAction).ui(hidden=True)
+    create_new_version_action = flow.Child(CreateNewVersionAction).ui(
+        label="Create New Version", hidden=True
+    )
 
     explore = flow.Child(ExploreFolderEditAction)
 

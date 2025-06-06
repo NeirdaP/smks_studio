@@ -17,11 +17,12 @@ class Entity(Task):
     TYPENAME = "Group"
 
     status = flow.Param("").ui(hidden=True)
-    # casting = flow.Child(Casting).ui(show_filter=True)  -> TODO: move Casting into flow.common
 
-    tasks = flow.Child(Tasks).ui(expanded=True,
-                                 columns_width=(20, 20, 10, 20),
-                                 default_height=400, auto_fit=False)
+    tasks = flow.Child(Tasks).ui(
+        expanded=True,
+        columns_width=(20, 20, 10, 20),
+        default_height=400, auto_fit=False
+    )
 
     def get_tasks(self):
         return self.tasks

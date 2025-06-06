@@ -38,7 +38,7 @@ class NukeScript(File):
 
     ICON = 'nuke'
 
-    nuke_edit = flow.Child(NukeEdit).ui(label='Open in Nuke')  # type: NukeEdit
+    nuke_edit = flow.Child(NukeEdit).ui(label='Open in Nuke', hidden=True)  # type: NukeEdit
 
     def path_extension(self):
         return 'nk'

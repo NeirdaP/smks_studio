@@ -160,8 +160,7 @@ class VersaSystem(VersioningSystem):
         self.clean_backup_dir()
 
     def send_command(self, message, timeout=20):
-        logger = logging.getLogger('kabaret.smks_studio.file')
-        logger.debug(f"sending command {message} to versa")
+
         if self.connection_attempts > 2:
             return None
 
@@ -231,23 +230,28 @@ class VersaSystem(VersioningSystem):
             return
 
         if file.is_folder():
-            self.send_command('add_folder "%s"' % file.path())
+            self.send_command(f"add_folder '{file.path()}'")
         else:
-            self.send_command('add_file "%s"' % file.path())
-        data = json.dumps({
-            'author': self.root().session().cmds.Flow.current_user()["account_name"], 'message': "First Version",
-            'versions': [], 'from_hero': not file.is_folder()
-        })
-        self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
+            self.send_command(f"add_file '{file.path()}'")
+        data = json.dumps(
+            {
+                "author": self.root().session().cmds.Flow.current_user()["account_name"],
+                "message": "First Version",
+                "versions": [],
+                "from_last_version": not file.is_folder(),
+                "last_version_name": self.get_hero_version()
+            }
+        )
+        self.send_command(list2cmdline(["publish", file.path().replace("\\", "/"), data]))
 
     def get_locker(self, file):
         file = file.path()
-        locker = self.send_command('locker "%s"' % file)
+        locker = self.send_command(f"locker '{file}'")
         return locker, locker == self.root().session().cmds.Flow.current_user()["account_name"]
 
     def lock(self, file):
         result = self.send_command(
-            'lock "%s" %s' % (file.path(), self.root().session().cmds.Flow.current_user()["account_name"]),
+            f"lock '{file.path()}' {self.root().session().cmds.Flow.current_user()['account_name']}"
         )
         file.touch()
         file._mng.parent.touch()

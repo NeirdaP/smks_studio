@@ -14,7 +14,7 @@ from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClien
     AddToAdditionalAnimOutputAction, RemoveFromAdditionalAnimOutputAction, ShowPlayBlastManager, \
     CreateTexturePreviewAction
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
-from smks_studio.flow.common.file.versioning import PublishFileAction
+from smks_studio.flow.common.file.versioning import PublishWorkAction
 
 
 class AnimSupaSave(MayaSupaSaveClientAction):
@@ -794,7 +794,7 @@ class AnimTaskTypeChoice(SmksChoiceValue):
         return status_obj.is_connected()
 
 
-class AnimPublishAction(PublishFileAction):
+class AnimPublishAction(PublishWorkAction):
     """
     We override Publish action as we need to specify what status task to change as Anim has multiple task trackers
     """
@@ -809,5 +809,5 @@ class AnimPublishAction(PublishFileAction):
 
 class MayaAnimWork(BaseMayaAnimWork):
     _maya_context = flow.Child(MayaAnimContext)
-    publish = flow.Child(AnimPublishAction)
+    publish = flow.Child(AnimPublishAction).ui(hidden=True)
 

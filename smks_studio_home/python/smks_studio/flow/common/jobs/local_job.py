@@ -172,20 +172,20 @@ class LocalJob(SmksObject):
     sub_progress = flow.Param(0).ui(editor="percent").ui(editable=False)
     message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
     sub_message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
-    warnings = flow.OrderedStringSetParam()
+    warnings = flow.OrderedStringSetParam().ui(editable=False)
     host = flow.Param('').ui(editable=False)
     pid = flow.Param(0).ui(editable=False)
     origin_pid = flow.Param(0).ui(hidden=True, editable=False)  # process which made the job
 
-    notify_end = flow.BoolParam(True)
+    notify_end = flow.BoolParam(True).ui(editable=False)
 
     log_filename = flow.Param('').ui(editable=False)
-    open_log = flow.Child(LocalJobLogEditAction)
+    open_log = flow.Child(LocalJobLogEditAction).ui(hidden=True)
 
     re_run = flow.Child(ReRunJobAction).ui(hidden=True)
-    stop_action = flow.Child(StopJobAction).ui(label="Stop")
+    stop_action = flow.Child(StopJobAction).ui(label="Stop").ui(hidden=True)
 
-    show_console = flow.Param(False).ui(editor='bool')
+    show_console = flow.Param(False).ui(editor='bool', editable=False)
 
     # if not empty, the job will be cancelled, should contains the name of the canceller
     _should_stop = flow.Param('').ui(editable=False)

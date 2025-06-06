@@ -26,8 +26,8 @@ class BuildHoudiniSceneJob(HoudiniLocalJob):
     """
     _task = flow.Parent(4)
     _work = flow.Parent(2)
-    do_publish = flow.Param()
-    make_prod_ready = flow.Param()
+    do_publish = flow.Param().ui(editable=False)
+    make_prod_ready = flow.Param().ui(editable=False)
 
     def run_job(self, worker):
         self._work.get_work_file().add_to_versioning()

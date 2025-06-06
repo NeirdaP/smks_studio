@@ -23,10 +23,10 @@ from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 class BuildAfterEffectsWorkJob(AfterEffectsJob):
     _work = flow.Parent(2)
 
-    update = flow.BoolParam()
-    do_publish = flow.BoolParam()
-    make_prod_ready = flow.BoolParam()
-    publish_message = flow.Param()
+    update = flow.BoolParam().ui(editable=False)
+    do_publish = flow.BoolParam().ui(editable=False)
+    make_prod_ready = flow.BoolParam().ui(editable=False)
+    publish_message = flow.Param().ui(editable=True)
 
     def __init__(self, parent, name):
         super(BuildAfterEffectsWorkJob, self).__init__(parent, name)

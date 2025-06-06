@@ -13,8 +13,8 @@ class Video(File):
 
     ICON = 'sequence'
 
-    play = flow.Child(VideoPlayersAction)
-    type = flow.Param(VideoExtension.CHOICES[0], VideoExtension)
+    play = flow.Child(VideoPlayersAction).ui(hidden=True)
+    type = flow.Param(VideoExtension.CHOICES[0], VideoExtension).ui(editable=False)
 
     def path_extension(self):
         return self.type.get()

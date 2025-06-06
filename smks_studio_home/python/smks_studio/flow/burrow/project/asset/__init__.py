@@ -441,17 +441,10 @@ class SanityChecksJob(MayaLocalJob):
         self._parent.touch()
 
 
-class SanityChecksJobs(SingleRunningJobs):
-
-    @classmethod
-    def mapped_type(cls):
-        return SanityChecksJob
-
-
 class SanityChecksBatchAssetAction(SmksAction):
 
     ICON = "report"
-    _asset = flow.Parent()
+    _parent = flow.Parent()
     tasks = flow.Param([], SanityCheckBatchTaskChoice)
 
     def needs_dialog(self):
@@ -462,9 +455,24 @@ class SanityChecksBatchAssetAction(SmksAction):
         if button == self.CANCEL:
             return
 
-        job = self._asset.sanity_checks_jobs.create_job()
+        job = self._parent.create_job()
         job.tasks.set(self.tasks.get())
         job.submit()
+
+
+class SanityChecksJobs(SingleRunningJobs):
+
+    sanity_check_batch_action = flow.Child(SanityChecksBatchAssetAction).ui(
+        label="Sanity Check Batch",
+        hidden=True
+    )
+
+    @classmethod
+    def mapped_type(cls):
+        return SanityChecksJob
+
+
+
 
 
 class GenerateAssetAction(SmksAction):
@@ -550,9 +558,9 @@ class Asset(EntityWithCastingAndMontage):
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
     pack = flow.Param("").ui(hidden=True)
-    role = flow.Param("", AssetRoleValue)  # type: AssetRoleValue
-    tags = flow.Param("").ui(editable=False)
-    add_tags = flow.Child(ModifyTags).ui(label="Modify Tags")
+    role = flow.Param("", AssetRoleValue).ui(hidden=True)  # type: AssetRoleValue
+    tags = flow.Param("").ui(editable=False).ui(hidden=True)
+    add_tags = flow.Child(ModifyTags).ui(label="Modify Tags", hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
     montage = flow.Child(AssetMontage).ui(hidden=True)
@@ -566,9 +574,11 @@ class Asset(EntityWithCastingAndMontage):
 
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=100, expanded=True)  # type: AssetTasks
 
-    sanity_check_batch_action = flow.Child(SanityChecksBatchAssetAction).ui(label="Sanity Check Batch")
-    change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
-    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
+    change_pack_action = flow.Child(ChangePack).ui(
+        label="Change Pack",
+        hidden=True
+    )
+    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction).ui(hidden=True)
     open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Mod")
     open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Texturing")
     open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Shading")

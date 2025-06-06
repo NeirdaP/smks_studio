@@ -7,9 +7,9 @@ from kabaret import flow
 class MakeHoudiniProductJob(HoudiniLocalJob):
     _product = flow.Parent(2)
 
-    do_publish = flow.BoolParam()
-    make_prod_ready = flow.BoolParam()
-    publish_message = flow.Param()
+    do_publish = flow.BoolParam().ui(editable=False)
+    make_prod_ready = flow.BoolParam().ui(editable=False)
+    publish_message = flow.Param().ui(editable=False)
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())

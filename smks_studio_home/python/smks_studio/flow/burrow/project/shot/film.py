@@ -238,13 +238,13 @@ class Film(SmksObject, FolderMixin):
     FOLDER = ''
     project = flow.Parent(2)
 
+    _prod_tracker_id = flow.Param()
+
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     edit = flow.Child(Edit).ui(expanded=True)
     open_edit = SmksRelative(default_type=SmksAction).ui(hidden=True)
     settings = flow.Child(FilmSettings)
-
-    _prod_tracker_id = flow.Param()
-    remove = flow.Child(RemoveFilmAction)
+    remove = flow.Child(RemoveFilmAction).ui(hidden=True)
 
     def get_child_relative_oid(self, relation):
         if relation is Film.open_edit:
@@ -384,7 +384,7 @@ class CreateFilmAction(SmksAction):
     DEFAULT_MESSAGE = f"Create new film\nCharacter limit: {CHARACTER_LIMIT}"
 
     _films = flow.Parent()
-    project = flow.Parent(2)
+    _project = flow.Parent(2)
 
     film_name = flow.Param("Film001")
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
@@ -424,10 +424,10 @@ class CreateFilmAction(SmksAction):
 
     def sync_global_settings_to_project(self):
         # Sync global UI settings with the project ones 
-        self.global_settings.shots_start_frame.set(self.project.settings.global_settings.shots_start_frame.get())
-        self.global_settings.bake_start_frame.set(self.project.settings.global_settings.bake_start_frame.get())
-        self.global_settings.bake_samples.set(self.project.settings.global_settings.bake_samples.get())
-        self.global_settings.simulation_preroll.set(self.project.settings.global_settings.simulation_preroll.get())
+        self.global_settings.shots_start_frame.set(self._project.settings.global_settings.shots_start_frame.get())
+        self.global_settings.bake_start_frame.set(self._project.settings.global_settings.bake_start_frame.get())
+        self.global_settings.bake_samples.set(self._project.settings.global_settings.bake_samples.get())
+        self.global_settings.simulation_preroll.set(self._project.settings.global_settings.simulation_preroll.get())
 
     def unit_test(self):
         self.film_type.set(FilmTypeChoice.DEFAULT)

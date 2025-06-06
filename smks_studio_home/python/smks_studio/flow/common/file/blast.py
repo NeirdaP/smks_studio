@@ -429,8 +429,8 @@ class PlayBlastGroup(SmksObject, FolderMixin):
     _task = flow.Parent()
 
     folder = flow.Child(BlastFolder)
-    play = flow.Child(BlastPlayAction)
-    review = flow.Child(OpenReviewMirror)
+    play = flow.Child(BlastPlayAction).ui(hidden=True)
+    review = flow.Child(OpenReviewMirror).ui(hidden=True)
 
     _publish_blast = flow.Child(PublishBlastAction)
 

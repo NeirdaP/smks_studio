@@ -113,8 +113,8 @@ class AssetTurn(Work, DispatcherTaskMixin):
     TYPENAME = "Turn"
 
     # Scenes
-    render_set = indexed_relation(SmksConnection(), 1)
-    initialize_action = flow.Child(InitializeAssetTurnAction).ui(label="Initialize...")
+    render_set = indexed_relation(SmksConnection(), 1).ui(editable=False)
+    initialize_action = flow.Child(InitializeAssetTurnAction).ui(label="Initialize...", hidden=True)
     render_folder = flow.Child(RenderFolder)
     movie = flow.Child(RenderVideo)
     nuke_scene = flow.Child(NukeScript)

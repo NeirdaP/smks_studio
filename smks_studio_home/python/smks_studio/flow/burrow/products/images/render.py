@@ -245,13 +245,13 @@ class RenderProduct(FolderProduct):
     TYPENAME = 'Rendered'
 
     publish = SmksRelative(default_type=flow.Action)
-    open_with = flow.Child(VersionedOpenWithAction)
-    play = flow.Child(BlastPlayAction)    
-    play_video = flow.Child(OpenVideoWithAction)
-    initialize_folder = flow.Child(InitializeRenderProductFolderAction)
+    open_with = flow.Child(VersionedOpenWithAction).ui(hidden=True)
+    play = flow.Child(BlastPlayAction).ui(hidden=True)
+    play_video = flow.Child(OpenVideoWithAction).ui(hidden=True)
+    initialize_folder = flow.Child(InitializeRenderProductFolderAction).ui(hidden=True)
     generate_action = flow.Child(flow.Object).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
-    send_to_prod_tracker = flow.Child(SendToProdTracker)
+    send_to_prod_tracker = flow.Child(SendToProdTracker).ui(hidden=True)
     movie = flow.Child(RenderVideo)  # type: RenderVideo
 
     def _injection_provider(self, slot_name, default_type):

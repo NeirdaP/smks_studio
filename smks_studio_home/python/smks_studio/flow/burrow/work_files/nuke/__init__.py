@@ -26,10 +26,10 @@ from smks_studio.utils.flow_utils import ActionMirror
 class BuildNukeWorkJob(NukeLocalJob):
     _work = flow.Parent(2)
 
-    update = flow.BoolParam()
-    do_publish = flow.BoolParam()
-    make_prod_ready = flow.BoolParam()
-    publish_message = flow.Param()
+    update = flow.BoolParam().ui(editable=False)
+    do_publish = flow.BoolParam().ui(editable=False)
+    make_prod_ready = flow.BoolParam().ui(editable=False)
+    publish_message = flow.Param().ui(editable=False)
 
     def get_nuke_exe(self):
         try:
