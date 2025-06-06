@@ -125,15 +125,6 @@ class ShotCasting(Casting):
         return self._shot.is_sequence()
 
 
-class UpdateAllInputs(SmksAction):
-    ICON = "update"
-    _shot = flow.Parent()
-
-    def run(self, button):
-        for task in self._shot.tasks.mapped_items():
-            task.inputs.update_from_casting()
-
-
 class OpenShotProdTracker(OpenProdTracker):
 
     def run(self, button):
@@ -470,13 +461,12 @@ class Shot(EntityWithCastingAndMontage):
     montage = flow.Child(Montage)  # type: Montage
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
-    explore = flow.Child(ExploreEditAction)
-    connect = flow.Child(ConnectToProdTrackerAction)
+    explore = flow.Child(ExploreEditAction).ui(hidden=True)
+    connect = flow.Child(ConnectToProdTrackerAction).ui(hidden=True)
     remove_task = None
-    remove = flow.Child(ShotRemoveFromMapAction)
-    update_all_inputs = flow.Child(UpdateAllInputs)
-    related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
-    clone_shot = flow.Child(CloneShotAction)
+    remove = flow.Child(ShotRemoveFromMapAction).ui(hidden=True)
+    related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True, hidden=True)
+    clone_shot = flow.Child(CloneShotAction).ui(hidden=True)
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenShotProdTracker).ui(

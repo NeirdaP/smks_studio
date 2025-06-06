@@ -75,11 +75,11 @@ class BaseInput(SmksObject):
     _task = flow.Parent(2)
 
     enabled = flow.BoolParam(True)
-    priority = flow.Param(0)
-    namespace = flow.Param('')
-    version = flow.Param(InputsVersionsChoice.DEFAULT)
-    set_priority = flow.Child(SetPriorityAction)
-    remove_input = flow.Child(RemoveInputAction)
+    priority = flow.Param(0).ui(editable=False)
+    namespace = flow.Param('').ui(editable=False)
+    version = flow.Param(InputsVersionsChoice.DEFAULT).ui(editable=False)
+    set_priority = flow.Child(SetPriorityAction).ui(hidden=True)
+    remove_input = flow.Child(RemoveInputAction).ui(hidden=True)
 
     def get_priority(self):
         return self.INGEST_PRIORITY, self.priority.get()
@@ -109,7 +109,7 @@ class BaseInput(SmksObject):
         except NotImplementedError:
             return "NYI"
         else:
-            return "%s" % os.path.basename(path)
+            return os.path.basename(path)
 
     def _fill_ui(self, ui):
         try:
@@ -138,7 +138,7 @@ class DiskInput(BaseInput):
 
 
 class ProductRefInput(BaseInput):
-    product = SmksConnection(flow.Object)
+    product = SmksConnection(flow.Object).ui(editable=False)
 
     def get_priority(self):
         if self.product.get():
@@ -206,6 +206,9 @@ class ProductRefInput(BaseInput):
                     import traceback
                     logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
                     print("Cannot update ", oid, e)
+
+    def summary(self):
+        return self.name()
 
 
 class RenderActorChoice(flow.values.ChoiceValue):
@@ -305,8 +308,8 @@ class RenderActorChoice(flow.values.ChoiceValue):
 class InitInputJob(PythonLocalJob):
     _input = flow.Parent(2)
 
-    do_publish = flow.Param(False)
-    make_prod_ready = flow.Param(False)
+    do_publish = flow.Param(False).ui(editable=False)
+    make_prod_ready = flow.Param(False).ui(editable=False)
 
     def run_job(self, worker):
         self._input.build(self, worker)
@@ -365,14 +368,13 @@ class CopyPathAction(SmksAction):
 
 class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
     basename = flow.Param("").ui(hidden=True).watched()
-    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
-    copy_path = flow.Child(CopyPathAction)
+    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...", hidden=True)
+    copy_path = flow.Child(CopyPathAction).ui(hidden=True)
 
     with flow.group("Files"):
         file = flow.Child(File).injectable(True).ui(expanded=True)
 
-    with flow.group("Pipe Stuff"):
-        build_input_jobs = flow.Child(InitInputJobs)
+    build_input_jobs = flow.Child(InitInputJobs)
 
     def __init__(self, parent, name):
         super(VersionableInput, self).__init__(parent, name)
@@ -448,7 +450,7 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
 
 
 class VersionableRefInput(BaseInput):
-    file = SmksConnection(flow.Object)
+    file = SmksConnection(flow.Object).ui(editable=False)
 
     def path(self):
         file = self.file.get()
@@ -710,7 +712,7 @@ class Inputs(SmksMap, FolderMixin):
         import datetime
         project_path = self.root().project().path()
         asset_path = self._task.path()
-        row['Input'] = item.summary()
+        row["Input"] = item.summary()
         file = item.get_file()
 
         if file:
@@ -747,20 +749,13 @@ class Inputs(SmksMap, FolderMixin):
             product = item.actor.get_actor()
 
         prod_ready_version = None
-        if product:
-            prod_ready_version_entry = product.file.get_history().get_prod_ready_version_history_entry()
-            if prod_ready_version_entry:
-                versions = prod_ready_version_entry.versions.get()
-                versions = [version for version in versions if version.startswith(versioning.VERSION_PREFIX)]
-                if versions:
-                    prod_ready_version = versions[0]
-        row["Prod ready"] = prod_ready_version
-
-        versions = product.file.get_versions()
         last_version = None
-        if versions:
-            last_version = versions[0]
+
+        if product:
+            prod_ready_version = product.file.prod_ready_version.get()
+            last_version = product.file.prod_ready_version.get()
         row["Last version"] = last_version
+        row["Prod ready"] = prod_ready_version
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)
@@ -902,8 +897,8 @@ class RenderInput(ProductRefInput):
     Used in ConfoRenderTask
     """
     ICON = "alembic"
-    asset = SmksConnection(flow.Object)
-    namespace = flow.Param()
+    asset = SmksConnection(flow.Object).ui(editable=False)
+    namespace = flow.Param().ui(editable=False)
     actor = flow.Param("", RenderActorChoice)  # type: RenderActorChoice
 
     def summary(self):
@@ -933,8 +928,8 @@ class GpuRenderActorInput(BaseInput):
     Similar to a RenderInput but they are contained in a GpuRenderInput
     """
     ICON = "alembic"
-    asset = SmksConnection(flow.Object)
-    namespace = flow.Param("")
+    asset = SmksConnection(flow.Object).ui(editable=False)
+    namespace = flow.Param("").ui(editable=False)
     actor = flow.Param("", RenderActorChoice)
 
     def path(self):
@@ -1087,9 +1082,9 @@ class SetRenderActorInput(BaseInput):
     Similar to a RenderInput but they are contained in a SetRenderInput
     """
     ICON = "Set"
-    product = SmksConnection(flow.Object)
-    asset = SmksConnection(flow.Object)
-    namespace = flow.Param("")
+    product = SmksConnection(flow.Object).ui(editable=False)
+    asset = SmksConnection(flow.Object).ui(editable=False)
+    namespace = flow.Param("").ui(editable=False)
     actors = flow.Child(SetRenderActors)
 
     def path(self):

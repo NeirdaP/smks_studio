@@ -322,10 +322,10 @@ class RenderFolder(ReviewableFolder):
 
     render = flow.Parent(2)
 
-    create_new_version_action = flow.Child(CreateNewRenderVersionAction)
-    open_with = flow.Child(OpenRenderWith).ui(label="Open With...")
-    open = flow.Child(RenderFolderPlayer)
-    export = flow.Child(ExportFolderAction)
+    create_new_version_action = flow.Child(CreateNewRenderVersionAction).ui(hidden=True)
+    open_with = flow.Child(OpenRenderWith).ui(label="Open With...", hidden=True)
+    open = flow.Child(RenderFolderPlayer).ui(hidden=True)
+    export = flow.Child(ExportFolderAction).ui(hidden=True)
     basename = flow.Param('').ui(editable=False)
 
     with flow.group('versioning'):

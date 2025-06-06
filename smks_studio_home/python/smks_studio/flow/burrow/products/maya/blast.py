@@ -263,7 +263,7 @@ class BlastVideo(Video):
 
 
 class MakeBlastProductJob(MakeMayaProductJob):
-    update_prod_tracker = flow.BoolParam(True)
+    update_prod_tracker = flow.BoolParam(True).ui(editable=False)
 
 
 class MayaAnimBlastProduct(MayaProduct):
@@ -274,9 +274,9 @@ class MayaAnimBlastProduct(MayaProduct):
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
 
-    play = flow.Child(BlastPlayAction)
+    play = flow.Child(BlastPlayAction).ui(hidden=True)
     _publish_blast = flow.Child(PublishBlastAction)
-    send_to_prod_tracker = flow.Child(SendAnimBlastToProdTracker)
+    send_to_prod_tracker = flow.Child(SendAnimBlastToProdTracker).ui(hidden=True)
 
     movie = flow.Child(BlastVideo)
 

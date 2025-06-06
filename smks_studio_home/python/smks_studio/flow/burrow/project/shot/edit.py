@@ -471,7 +471,7 @@ class Edit(SmksObject):
 
     _film = flow.Parent()
 
-    open_edit = flow.Child(OpenEdit).ui(hidden=False)
+    open_edit = flow.Child(OpenEdit).ui(hidden=True)
     _resolve_context = flow.Child(ResolveContext)
 
     def get_resolve_context(self):

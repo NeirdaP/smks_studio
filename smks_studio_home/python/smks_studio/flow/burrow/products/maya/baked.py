@@ -222,8 +222,8 @@ class CameraBaked(MayaAnimBaked):
 
 class AssetRef(SmksObject):
     ICON = "asset"
-    ref = SmksConnection(flow.Object)
-    namespace = flow.Param("")
+    ref = SmksConnection(flow.Object).ui(editable=False)
+    namespace = flow.Param("").ui(editable=False)
 
 
 class AssetsRefMap(SmksMap):
@@ -384,9 +384,9 @@ class MayaActorAnimBaked(MayaAnimBaked):
     TYPENAME = "ActorAnimBaked"
 
     namespace = flow.Param("").ui(editable=False)
-    asset_from = SmksConnection(flow.Object)
-    parallel = flow.BoolParam(False)
-    force_copy_vertices = flow.BoolParam(False)
+    asset_from = SmksConnection(flow.Object).ui(editable=False)
+    parallel = flow.BoolParam(False).ui(editable=False)
+    force_copy_vertices = flow.BoolParam(False).ui(editable=False)
 
     def get_related_input(self):
         return self._task.inputs.get_mapped(self.namespace.get())

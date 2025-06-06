@@ -19,7 +19,7 @@ class TexturesLib(Folder):
     # remove this class
     """
 
-    files = flow.HashParam()
+    files = flow.HashParam().ui(editable=False)
 
     def add_file(self, source_path, subfolder):
         destination_dir = os.path.join(self.path(), subfolder)
@@ -98,9 +98,9 @@ class MayaAov(CommonResourceJsonFile):
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
     maya_file = flow.Child(MayaSceneAov)
-    is_default = flow.BoolParam().watched()
+    is_default = flow.BoolParam().watched().ui(editable=False)
 
-    change_to_default = flow.Child(SelectDefaultMap)
+    change_to_default = flow.Child(SelectDefaultMap).ui(hidden=True)
 
     def child_value_changed(self, child_value):
         if child_value.get():
@@ -117,9 +117,9 @@ class MayaAov(CommonResourceJsonFile):
 class MayaRenderSettings(CommonResourceJsonFile):
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
-    is_default = flow.BoolParam().watched()
+    is_default = flow.BoolParam().watched().ui(editable=False)
 
-    change_to_default = flow.Child(SelectDefaultMap)
+    change_to_default = flow.Child(SelectDefaultMap).ui(hidden=True)
 
     def child_value_changed(self, child_value):
         if child_value.get():

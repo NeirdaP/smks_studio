@@ -180,7 +180,10 @@ class SmksProject(SmksObject, FolderMixin):
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
 
     with flow.group("Admin"):
-        initialize_project_action = flow.Child(InitializeProject).ui(label="Initialize Project").ordered(99)
+        initialize_project_action = flow.Child(InitializeProject).ui(
+            label="Initialize Project",
+            hidden=True
+        ).ordered(99)
         environments = flow.Child(EnvironmentManager).ordered(99)
 
         change_store = flow.Child(ChangeStoreAction).ui(hidden=True).ordered(100)

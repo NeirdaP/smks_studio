@@ -102,8 +102,8 @@ class InitializeWorkAction(SmksAction):
 
     _work = flow.Parent()  # type: Work
     inputs_version = flow.Param(InputsVersionsChoice.DEFAULT, InputsVersionsChoice).ui(icon="input")
-    publish = flow.BoolParam(True).ui(icon="rvs_publish")
-    generate_products = flow.BoolParam(False).ui(icon="gears")
+    publish = flow.BoolParam(True).ui(icon="rvs_publish", hidden=True)
+    generate_products = flow.BoolParam(False).ui(icon="gears", hidden=True)
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
@@ -155,9 +155,9 @@ class InitializeWorkAction(SmksAction):
 class InitWorkJob(PythonLocalJob):
     _work = flow.Parent(2)  # type: BaseWork
 
-    update = flow.Param(False)
-    do_publish = flow.Param(False)
-    make_prod_ready = flow.Param(False)
+    update = flow.Param(False).ui(editable=False)
+    do_publish = flow.Param(False).ui(editable=False)
+    make_prod_ready = flow.Param(False).ui(editable=False)
 
     def run_job(self, worker):
         self._work.build(self, worker)
@@ -244,7 +244,7 @@ class UpdateWorkAction(SmksAction):
             return False
         if not super(UpdateWorkAction, self).allow_context(context):
             return False
-        return self._work.file.is_versioned()
+        return self._work.file.is_versioned(ask_versioning=False)
 
     def get_buttons(self):
         path = self._work.file.path()
@@ -328,14 +328,14 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     _task = flow.Parent(2)
     _asset = flow.Parent(4)
 
-    main_source = SmksConnection(flow.Object)
+    main_source = SmksConnection(flow.Object).ui(editable=False)
     products_generated_from = flow.Param("None").ui(editable=False)
-    basename = flow.Param("").ui(hidden=True).watched()
+    basename = flow.Param("").ui(hidden=True, editable=False).watched()
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
     initialize_action = flow.Child(InitializeWorkAction).ui(
-        label="Initialize...")  # type: InitializeWorkAction
-    edit = smks_flow.SmksRelative(default_type=flow.Action)  # Hidden for non-contextual menu
+        label="Initialize...", hidden=True)  # type: InitializeWorkAction
+    edit = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
 
     last_sanity_check_result = flow.Param(None).ui(hidden=True)  # type: flow.values.Value
     """
@@ -343,28 +343,27 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     a timestamp and check results
     """
 
-    publish = flow.Child(PublishWorkAction)
-    generate_products = flow.Child(GenerateProductsAction)
+    publish = flow.Child(PublishWorkAction).ui(hidden=True)
+    generate_products = flow.Child(GenerateProductsAction).ui(hidden=True)
 
-    update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
+    update_action = flow.Child(UpdateWorkAction).ui(label="Update...", hidden=True)
 
     with flow.group("Versioning"):
-        steal_work = smks_flow.SmksRelative(default_type=flow.Action)
-        open_history = smks_flow.SmksRelative(default_type=flow.Action)
-        trash_work = smks_flow.SmksRelative(default_type=flow.Action)
+        steal_work = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+        open_history = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+        trash_work = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
 
     with flow.group("File"):
-        explore = smks_flow.SmksRelative(default_type=flow.Action)
-        inject_file = smks_flow.SmksRelative(default_type=flow.Action)
-        copy_save_path = flow.Child(CopyWritePath)
+        explore = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+        inject_file = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+        copy_save_path = flow.Child(CopyWritePath).ui(hidden=True)
 
     with flow.group("More Actions"):
-        reset_main_source = flow.Child(ResetMainSourceAction)
-        change_work_type = flow.Child(ChangeWorkTypeAction)
-        remove = flow.Child(RemoveWorkAction)
+        reset_main_source = flow.Child(ResetMainSourceAction).ui(hidden=True)
+        change_work_type = flow.Child(ChangeWorkTypeAction).ui(hidden=True)
+        remove = flow.Child(RemoveWorkAction).ui(hidden=True)
 
-    with flow.group("Pipe Stuff"):
-        build_work_jobs = flow.Child(InitWorkJobs)  # type: InitWorkJobs
+    build_work_jobs = flow.Child(InitWorkJobs)  # type: InitWorkJobs
 
     def __init__(self, parent, name):
         from smks_studio.flow.common.file.file import File, Folder
@@ -931,12 +930,8 @@ class Works(SmksMap, FolderMixin):
         row['Type'] = item.type_name()
         row['Summary'] = item.summary()
 
-        row['Last saved'] = self.format_date(item.file.last_modification.get())
-        versions = item.file.get_versions()
-        last_version = None
-        if versions:
-            last_version = versions[0]
-        row["Last version"] = last_version
+        row["Last saved"] = self.format_date(item.file.last_modification.get())
+        row["Last version"] = item.file.last_version.get()
         row["Products"] = f"Generated from {item.products_generated_from.get()}"
 
     def _fill_row_style(self, style, item, row):

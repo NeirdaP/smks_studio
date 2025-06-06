@@ -96,7 +96,7 @@ class KitsuClient(ProdTrackerClient):
     project_name = flow.Param("")  # type: flow.values.Value
     project_type = flow.Param("").ui(editable=False)  # type: flow.values.Value
 
-    create_kitsu_project = flow.Child(CreateKitsuProject)
+    create_kitsu_project = flow.Child(CreateKitsuProject).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(KitsuClient, self).__init__(parent, name)
