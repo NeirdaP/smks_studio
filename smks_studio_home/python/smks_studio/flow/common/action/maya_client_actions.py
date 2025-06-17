@@ -31,6 +31,20 @@ def _do_remove_selection_from_set(name):
     maya_assets_module.remove_selection_from_set(name)
 
 
+class OpenMayaSceneUpdaterAction(SmksAction):
+    _work = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.burrow.project.scene_updater import SceneUpdater
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        if button == self.CANCEL:
+            return
+        SceneUpdater(
+            task=self._work.get_task(),
+            parent=maya_utils.get_main_window()).show()
+
+
 class MayaSupaSaveClientAction(SupaSaveClientAction):
     _task = flow.Parent(4)
     make_thumbnail = flow.BoolParam(False).ui(
@@ -582,6 +596,7 @@ class MayaContext(SmksObject):
     with flow.group("Publish"):
         supa_save = SmksRelative(default_type=flow.Action)  # type: SmksAction
         make_last_version_prod_ready_action = SmksRelative(default_type=flow.Action).ui(label="Make Prod Ready")
+        scene_updater = flow.Child(OpenMayaSceneUpdaterAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:

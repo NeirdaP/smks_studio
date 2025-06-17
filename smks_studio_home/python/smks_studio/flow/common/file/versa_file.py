@@ -160,7 +160,8 @@ class VersaSystem(VersioningSystem):
         self.clean_backup_dir()
 
     def send_command(self, message, timeout=20):
-
+        logger = logging.getLogger('kabaret.smks_studio.file')
+        logger.debug(f"sending command {message} to versa")
         if self.connection_attempts > 2:
             return None
 

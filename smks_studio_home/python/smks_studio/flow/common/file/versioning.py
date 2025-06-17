@@ -1587,9 +1587,12 @@ class Versionable(smks_flow.SmksObject):
         locked_by = flow.Param("").ui(editable=False)
         last_version_message = flow.Param("").ui(editable=False)
         prod_ready_message = flow.Param("").ui(editable=False)
+        versions = flow.Param([]).ui(editable=False)
 
     def __init__(self, parent, name):
         super(Versionable, self).__init__(parent, name)
+        if not self.versions.get():
+            self.versions.set(self.get_versions())
 
     def __repr__(self):
         return f"{self.__class__.__name__}:{self.path()}"
@@ -1715,11 +1718,14 @@ class Versionable(smks_flow.SmksObject):
     def add_to_versioning(self):
         self.root().project().versioning_system().add_to_versioning(self)
 
-    def get_versions(self):
-        vs_system = self.root().project().versioning_system()
-        if not vs_system.is_versioned(self):
-            return []
-        return vs_system.get_versions(self)
+    def get_versions(self, ask_versioning=True):
+        if ask_versioning:
+            vs_system = self.root().project().versioning_system()
+            if not vs_system.is_versioned(self):
+                return []
+            return vs_system.get_versions(self)
+        else:
+            return self.versions.get()
 
     def compute_new_version(self, default_prefix=VERSION_PREFIX):
         import re
@@ -1797,9 +1803,11 @@ class Versionable(smks_flow.SmksObject):
         else:
             vs_system.publish(self, publish_message, make_prod_ready)
 
-        last_version = self.get_versions()[0]
+        versions = self.get_versions()
+        last_version = versions[0]
         self.last_version.set(last_version)
         self.last_version_message.set(publish_message)
+        self.versions.set(versions)
         self.locked_by.set("")
         if make_prod_ready:
             self.prod_ready_version.set(last_version)

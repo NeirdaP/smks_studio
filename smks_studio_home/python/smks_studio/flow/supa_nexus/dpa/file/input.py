@@ -167,7 +167,7 @@ class ProductRefInput(BaseInput):
         product = self.product.get()
         version = self.version.get()
         if product:
-            if not version or version == "VALID":
+            if not version or version == versioning.HERO:
                 path = product.get_direct_read_path()
                 if path and os.path.exists(path):
                     return path
