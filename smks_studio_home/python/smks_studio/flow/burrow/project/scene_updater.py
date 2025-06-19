@@ -13,7 +13,7 @@ VERSION_LABEL = "Version"
 TYPE_LABEL = "Type"
 AVAILABLE_VERSIONS_LABEL = "Available Versions"
 PRODUCT_LABEL = "Product"
-
+INVALID_LABEL = "???"
 COLUMNS = [NAME_LABEL, COUNT_LABEL, VERSION_LABEL, TYPE_LABEL]
 
 
@@ -153,35 +153,47 @@ class SceneUpdater(QtWidgets.QWidget):
             inputs_data = list()
 
             for kabaret_input in inputs:
-                if isinstance(kabaret_input, AssetActorInput):
-                    available_products = [
-                        kabaret_input.actor.get_actor(actor_name) for actor_name in kabaret_input.actor.choices()
-                    ]
+                if not product:
+                    input_data = ItemData(
+                        name=kabaret_input.name(),
+                        version=kabaret_input.version.get(),
+                        product_name=INVALID_LABEL,
+                        product_type=INVALID_LABEL,
+                        available_versions_by_types={},
+                        available_types=[],
+                        enabled=kabaret_input.enabled.get(),
+                        children=[]
+                    )
                 else:
-                    available_products = [product]
+                    if isinstance(kabaret_input, AssetActorInput):
+                        available_products = [
+                            kabaret_input.actor.get_actor(actor_name) for actor_name in kabaret_input.actor.choices()
+                        ]
+                    else:
+                        available_products = [product]
 
-                available_types = [product.type_name() for product in available_products]
-                available_versions = {}
-                for available_product in available_products:
-                    available_versions[product.type_name()] = available_product.file.get_versions(ask_versioning=False)
+                    available_types = [product.type_name() for product in available_products]
+                    available_versions = {}
+                    for available_product in available_products:
+                        available_versions[product.type_name()] = available_product.file.get_versions(ask_versioning=False)
 
-                input_data = ItemData(
-                    name=kabaret_input.name(),
-                    version=kabaret_input.version.get(),
-                    product_name=product.name(),
-                    product_type=product.type_name(),
-                    available_versions_by_types=available_versions,
-                    available_types=available_types,
-                    enabled=kabaret_input.enabled.get(),
-                    children=[]
-                )
+                    input_data = ItemData(
+                        name=kabaret_input.name(),
+                        version=kabaret_input.version.get(),
+                        product_name=product.name(),
+                        product_type=product.type_name(),
+                        available_versions_by_types=available_versions,
+                        available_types=available_types,
+                        enabled=kabaret_input.enabled.get(),
+                        children=[]
+                    )
                 inputs_data.append(input_data)
 
             product_data = ItemData(
-                name=product.name(),
+                name=product.name() if product else INVALID_LABEL,
                 version=inputs_data[0].version,
-                product_name=product.name(),
-                product_type=product.type_name(),
+                product_name=product.name() if product else INVALID_LABEL,
+                product_type=product.type_name() if product else INVALID_LABEL,
                 available_versions_by_types=inputs_data[0].available_versions_by_types,
                 available_types=inputs_data[0].available_types,
                 enabled=any([input_data.enabled for input_data in inputs_data]),
@@ -487,15 +499,17 @@ class SceneUpdaterModel(QtGui.QStandardItemModel):
         count_item = QtGui.QStandardItem(data.count)
         version_item = QtGui.QStandardItem(data.version)
         type_item = QtGui.QStandardItem(data.product_type)
-        if version_item.text() not in (data.available_versions[0], versioning.HERO):
+        if not data.available_versions or version_item.text() not in (data.available_versions[0], versioning.HERO):
             version_item.setForeground(QtGui.QBrush(QtGui.QColor(color.ERROR_COLOR)))
         else:
             version_item.setForeground(QtGui.QBrush(QtGui.QColor(color.VALID_COLOR)))
 
         items = [name_item, count_item, version_item, type_item]
-        if not data.enabled:
-            for item in items:
+        for item in items:
+            if not data.enabled:
                 item.setForeground(QtGui.QBrush(QtGui.QColor(color.DISABLED_COLOR)))
+            if item.text() == INVALID_LABEL:
+                item.setForeground(QtGui.QBrush(QtGui.QColor(color.ERROR_COLOR)))
 
         return [name_item, count_item, version_item, type_item]
 
