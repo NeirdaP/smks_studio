@@ -166,7 +166,7 @@ class SceneUpdater(QtWidgets.QWidget):
                     available_versions[product.type_name()] = available_product.file.get_versions(ask_versioning=False)
 
                 input_data = ItemData(
-                    name=kabaret_input.namespace.get(),
+                    name=kabaret_input.name(),
                     version=kabaret_input.version.get(),
                     product_name=product.name(),
                     product_type=product.type_name(),
