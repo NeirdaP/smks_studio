@@ -285,7 +285,7 @@ class SceneUpdater(QtWidgets.QWidget):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.cmds.select(clear=True)
         for item_data in items_data:
-            inputs_data = item_data.children or item_data
+            inputs_data = item_data.children or [item_data]
             for input_data in inputs_data:
                 nodes = maya_utils.cmds.referenceQuery(f"{input_data.name}RN", nodes=True)
                 maya_utils.cmds.select(nodes, add=True)
