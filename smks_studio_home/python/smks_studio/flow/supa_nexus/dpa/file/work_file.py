@@ -530,7 +530,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def do_publish(
             self,
-            message,
+            publish_message,
             make_prod_ready,
             allow_hooks=False,
             trigger_on_prod_ready=True,
@@ -542,7 +542,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             except Exception as e:
                 self.logger.warning("Cannot apply hooks: {}".format(e))
         return self.file.do_publish(
-            message=message,
+            publish_message=publish_message,
             make_prod_ready=make_prod_ready,
             trigger_on_prod_ready=trigger_on_prod_ready,
             trigger_makes_prod_ready=trigger_makes_prod_ready)
