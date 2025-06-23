@@ -2321,7 +2321,7 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
 
     messager('Importing File (%s:)%s as %s' % (namespace, file_path, file_type))
     if not os.path.isfile(compute_smart_path(file_path)):
-        raise RuntimeError("%s (%s) is not a valid file to import" % (file_path, file_type))
+        raise RuntimeError(f"path '{file_path}' ({file_type}) is not a valid file to import")
 
     if namespace:
         new_nodes = cmds.file(
