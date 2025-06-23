@@ -341,7 +341,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             trigger_on_prod_ready=True,
             trigger_makes_prod_ready=False):
         self.file.do_publish(
-            message=publish_message,
+            publish_message=publish_message,
             make_prod_ready=make_prod_ready,
             trigger_on_prod_ready=trigger_on_prod_ready,
             trigger_makes_prod_ready=trigger_makes_prod_ready)
