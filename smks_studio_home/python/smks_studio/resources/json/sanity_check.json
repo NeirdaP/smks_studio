@@ -475,7 +475,7 @@
       "category": "Hierarchy",
       "parent": "",
       "priority": 0,
-      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_hierarchy.check_objects_under_meshes", "fix":""},
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_hierarchy.check_objects_under_meshes_fnc", "fix":""},
       "description": "Check for any unexpected objects under mesh in the scene",
       "set_name": "",
       "input": "",
