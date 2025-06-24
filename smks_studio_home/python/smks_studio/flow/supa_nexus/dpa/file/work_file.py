@@ -141,6 +141,25 @@ class InitializeWorkAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
+        task = self._work.get_task()
+        entity = task.get_entity()
+        entity_path = entity.path()
+        task_path = task.path().replace("\\", "/")
+        works_folder_path = f"{task_path}/WORKS".replace("\\", "/")
+        versions_folder_path = f"{works_folder_path}/VERSIONS".replace("\\", "/")
+        versa_folder_path = f"{works_folder_path}/.versa".replace("\\", "/")
+
+        if not os.path.exists(entity_path):
+            os.mkdir(entity_path)
+        if not os.path.exists(task_path):
+            os.mkdir(task_path)
+        if not os.path.exists(works_folder_path):
+            os.mkdir(works_folder_path)
+        if not os.path.exists(versions_folder_path):
+            os.mkdir(versions_folder_path)
+        if not os.path.exists(versa_folder_path):
+            os.mkdir(versa_folder_path)
+
         if button != self.STOP_N_RERUN and self._work.build_is_running():
             self._rerun_warn = True
             return self.get_result(close=False, refresh=True)
