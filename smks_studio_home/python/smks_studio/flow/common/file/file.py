@@ -1132,7 +1132,7 @@ class LocalModeValue(flow.values.ChoiceValue):
 class File(Versionable, FileMixin):
 
     ICON = 'file'
-
+    EXPECTED_FOLDERS = []
     IS_TEXT_FILE = False
 
     _parent = flow.Parent()
@@ -1749,7 +1749,7 @@ class CreateFolderAction(SmksAction):
     
     def run(self, button):
         self.message.set('Creating Path %r' % (self._folder.path()))
-        self._folder.path_ensure_exists()
+        self._folder.ensure_path_exists()
         self._folder.add_to_versioning()
         self.message.set('Path created and added to versioning')
         self._folder.touch()
@@ -1797,7 +1797,7 @@ class CreateNewVersionAction(SmksAction):
 
 class Folder(Versionable, FolderMixin):
     
-    ICON = 'folder'
+    ICON = "folder"
 
     dirname = flow.Computed()
     _basename = flow.Param("")

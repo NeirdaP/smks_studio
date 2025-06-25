@@ -272,8 +272,8 @@ class ProductTask(Task):
     connect_to_prod_tracker_action = flow.Child(ConnectTaskToProdTrackerAction)
 
     works = flow.Child(Works).ui(expanded=True)  # type: Works
-    inputs = flow.Child(Inputs).ui(expanded=False)
-    outputs = flow.Child(Products).ui(expanded=False)
+    inputs = flow.Child(Inputs).ui(expanded=False)  # type: Inputs
+    outputs = flow.Child(Products).ui(expanded=False)  # type: Products
 
     open_work = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
 
@@ -487,6 +487,11 @@ class ProductTask(Task):
 
     def unit_test(self):
         self.get_default_work().unit_test()
+
+    def ensure_expected_folders_exist(self):
+        super().ensure_expected_folders_exist()
+        self.works.ensure_expected_folders_exist()
+        self.outputs.ensure_expected_folders_exist()
 
 
 class ProductTypes(flow.values.MultiChoiceValue):

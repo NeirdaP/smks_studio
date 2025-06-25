@@ -99,7 +99,7 @@ class InputsVersionsChoice(SmksChoiceValue):
 
 class InitializeWorkAction(SmksAction):
     ICON = 'build'
-
+    _works = flow.Parent(2) # type: Works
     _work = flow.Parent()  # type: Work
     inputs_version = flow.Param(InputsVersionsChoice.DEFAULT, InputsVersionsChoice).ui(icon="input")
     publish = flow.BoolParam(True).ui(icon="rvs_publish", hidden=True)
@@ -144,6 +144,8 @@ class InitializeWorkAction(SmksAction):
         if button != self.STOP_N_RERUN and self._work.build_is_running():
             self._rerun_warn = True
             return self.get_result(close=False, refresh=True)
+
+        self._work.get_task().ensure_expected_folders_exist()
         self._work.initialize(
             force=True,
             do_publish=self.publish.get(),
@@ -899,10 +901,10 @@ class CopyInputsIntoWorks(SmksAction):
 
 
 class Works(SmksMap, FolderMixin):
-    ICON = 'work'
+    ICON = "work"
+    EXPECTED_FOLDERS = [".thumbnail", ".versa", "VERSIONS"]
 
     _task = flow.Parent()
-
     copy_inputs_into_works = flow.Child(CopyInputsIntoWorks)
     add_work_file = flow.Child(AddWorkAction)  # type: AddWorkAction
 

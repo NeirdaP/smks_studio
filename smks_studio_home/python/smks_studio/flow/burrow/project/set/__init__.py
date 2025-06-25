@@ -228,10 +228,10 @@ class AddSet(AddTask):
             self.set_error_message(f"Set name can't have more than {self.CHARACTER_LIMIT} characters")
             return self.get_result(close=False)
 
-        added_set = self._sets.add(self.task_name.get())
+        added_set = self._sets.add(self.task_name.get())  # type: Set
         added_set.montage.set_montage_range(1, 1)
         added_set.montage.simulation_preroll.set(0)
-
+        added_set.ensure_path_exists()
         self._sets.touch()
 
         if button is self.OK_N_KEEP_GOING:

@@ -85,6 +85,7 @@ class MakeProductJobs(SingleRunningJobs):
 class GenerateProductAction(SmksAction):
     ICON = "build"
 
+    _products = flow.Parent(2)
     _product = flow.Parent()
     make_prod_ready = flow.BoolParam(False, MakeProdReadyValue)
     DEFAULT_MESSAGE = "Initialize:"
@@ -103,6 +104,8 @@ class GenerateProductAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
+
+        self._product.get_task().ensure_expected_folders_exist()
         self._product.generate(
             force=True,
             do_publish=True,
@@ -704,6 +707,7 @@ class ClearOutputs(SmksAction):
 
 class Products(SmksMap, FolderMixin):
     ICON = "output"
+    EXPECTED_FOLDERS = [".versa", "VERSIONS"]
 
     _task = flow.Parent()
     _asset = flow.Parent(3)

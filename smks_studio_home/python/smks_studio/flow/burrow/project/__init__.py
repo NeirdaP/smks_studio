@@ -400,7 +400,6 @@ class BurrowProject(SmksProject):
         system_choice = self.admin.versioning_system.system
         if system_choice.get() == system_choice.VERSA:
             return self.admin.versioning_system.versa_system
-        return self.admin.versioning_system.reversion_system
 
     def get_work_path(self):
         return self.path_dirname()

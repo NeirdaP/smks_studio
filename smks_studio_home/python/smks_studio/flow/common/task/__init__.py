@@ -437,6 +437,12 @@ class Task(SmksObject, FolderMixin):
     def is_connected(self):
         return self.get_prod_tracker_id() != 0
 
+    def init_folders(self):
+        """
+        Create Related folders of this task if they don't exist
+        """
+        self.ensure_path_exists()
+
     def connect_to_prod_tracker(self):
         """
         This method should be implemented to connect the task to a prod tracker

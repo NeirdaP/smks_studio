@@ -208,13 +208,10 @@ class Browser(smks_flow.SmksDynamicMap):
         return self._path.get()
 
     def get_root_path(self):
-        '''
-        Subclasses must implemented this and return the path to browse.
-        '''
+        """
+        Subclasses must implement this and return the path to browse.
+        """
         raise NotImplementedError()
-
-    def rvs_path(self):
-        return self.path().replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/')
 
     def compute_child_value(self, child_value):
         if child_value == self._path:

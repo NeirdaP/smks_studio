@@ -1248,6 +1248,7 @@ class AddAsset(AddTask):
         asset = self._assets.add(asset_name, self._assets.available_task_types().get(self.asset_type.currentText()))
         asset.role.set(self.role.currentText())
         asset.set_tags(self.tags_edit.get_tags())
+        asset.ensure_path_exists()
         self._assets.touch()
         if self.prod_tracker.isChecked():
             self._connect_task_to_prod_tracker(asset)
