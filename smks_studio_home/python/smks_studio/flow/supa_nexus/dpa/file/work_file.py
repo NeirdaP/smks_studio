@@ -846,6 +846,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         if file_size(self.file_path()) == 0:
             raise RuntimeError("Work initialize goes wrong.")
 
+    def get_version_path(self, version, in_repo=True):
+        return self.file.get_version_path(version, in_repo=in_repo)
+
 
 class Work(BaseWork):
     TYPENAME = "Work"
