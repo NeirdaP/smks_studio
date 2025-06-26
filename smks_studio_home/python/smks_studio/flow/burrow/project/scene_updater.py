@@ -100,16 +100,34 @@ class ItemData:
         """
         return self.available_versions_by_types.get(self.product_type)
 
+    def is_up_to_date(self):
+        items = self.children
+        items.append(self)
+
+        return all([item.version in (self.available_versions, versioning.HERO) for item in items])
+
 
 class SceneUpdater(QtWidgets.QWidget):
     def __init__(self, task, parent=None):
         super().__init__(parent, QtCore.Qt.Window)
         self.task = task
         self.data = []
-        self.items_to_data = {}
 
         # Tree view
         self.view = SceneUpdaterView(self)
+        self.view.setStyleSheet(
+            """
+            QHeaderView::up-arrow, QHeaderView::down-arrow {
+                width: 8px;
+                height: 4px;
+            }
+            QHeaderView::section {
+                font-weight: bold;
+                color: white;
+            }
+            """
+        )
+
         self.view.setModel(SceneUpdaterModel())
         self.update(keep_view_settings=False)
 
@@ -118,9 +136,9 @@ class SceneUpdater(QtWidgets.QWidget):
 
         self.view.setAlternatingRowColors(True)
 
-        self.header_widget = HeaderWidget(self)
+        self.top_line_widget = TopLineWidget(self)
 
-        self.layout().addWidget(self.header_widget)
+        self.layout().addWidget(self.top_line_widget)
         self.layout().addWidget(self.view)
 
         # Sorting
@@ -205,6 +223,22 @@ class SceneUpdater(QtWidgets.QWidget):
             data.append(product_data)
 
         return data
+
+    def get_items_data(self):
+        """
+        Returns:
+            (list[ItemData]): list of all item data contained in the model
+        """
+        items_data = []
+        model = self.view.model()
+        for row_index in range(self.view.model().rowCount()):
+            item = model.item(row_index, 0)
+            item_data = item.data(QtCore.Qt.UserRole + 1)
+            items_data.append(item_data)
+        return items_data
+
+    def is_all_up_to_date(self):
+        return all([item_data.is_up_to_date() for item_data in self.get_items_data()])
 
     def change_to_hero(self, items_data):
         """
@@ -550,6 +584,7 @@ class SceneUpdaterView(QtWidgets.QTreeView):
         self.controller = controller
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.open_menu)
+        self.header().setFixedHeight(35)
 
     def open_menu(self, position):
         index = self.indexAt(position)
@@ -606,7 +641,7 @@ class SceneUpdaterView(QtWidgets.QTreeView):
         return super().model()
 
 
-class HeaderWidget(QtWidgets.QWidget):
+class TopLineWidget(QtWidgets.QWidget):
     
     def __init__(self, scene_updater, parent=None):
         """

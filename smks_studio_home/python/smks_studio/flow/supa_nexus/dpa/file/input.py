@@ -210,6 +210,17 @@ class ProductRefInput(BaseInput):
     def summary(self):
         return self.name()
 
+    def is_latest_version(self):
+        product = self.product.get()
+        if not product:
+            return False
+
+        available_versions = product.file.versions.get()
+        if not available_versions:
+            return False
+
+        return self.version.get() in [available_versions[0], versioning.HERO]
+
 
 class RenderActorChoice(flow.values.ChoiceValue):
 

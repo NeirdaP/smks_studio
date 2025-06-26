@@ -31,18 +31,34 @@ def _do_remove_selection_from_set(name):
     maya_assets_module.remove_selection_from_set(name)
 
 
-class OpenMayaSceneUpdaterAction(SmksAction):
+class ShowMayaSceneUpdaterAction(SmksAction):
     _work = flow.Parent()
 
-    def run(self, button):
+    def __init__(self, parent, name):
         from smks_studio.flow.burrow.project.scene_updater import SceneUpdater
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
+        super().__init__(parent, name)
+        self.scene_updater = SceneUpdater(
+            task=self._work.get_task(),
+            parent=maya_utils.get_main_window()
+        )
+
+    def run(self, button):
+
         if button == self.CANCEL:
             return
-        SceneUpdater(
-            task=self._work.get_task(),
-            parent=maya_utils.get_main_window()).show()
+        self.update()
+        self.scene_updater.show()
+
+    def update(self):
+        self.scene_updater.update()
+
+    def _fill_ui(self, ui):
+        super()._fill_ui(ui)
+        ui["icon"] = "ok"
+        if not self.scene_updater.is_all_up_to_date():
+            ui["icon"] = "cancel"
 
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
@@ -596,7 +612,6 @@ class MayaContext(SmksObject):
     with flow.group("Publish"):
         supa_save = SmksRelative(default_type=flow.Action)  # type: SmksAction
         make_last_version_prod_ready_action = SmksRelative(default_type=flow.Action).ui(label="Make Prod Ready")
-        scene_updater = flow.Child(OpenMayaSceneUpdaterAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
@@ -675,9 +690,11 @@ class MayaContext(SmksObject):
             pass
 
         if os.environ.get("KABARET_FILE_LOCK") == "0":
-            res = maya_utils.cmds.confirmDialog(title='Save Scene?', \
-                                                message=' You just opened a non-locked scene. Do you want to lock it in your name ?', \
-                                                button=['Yes', 'No'])
+            res = maya_utils.cmds.confirmDialog(
+                title="Save Scene",
+                message="You just opened a non-locked scene. Do you want to lock it in your name ?",
+                button=["Yes", "No"]
+            )
             if res == "Yes":
                 maya_utils.cmds.file(save=True)
 
@@ -698,6 +715,7 @@ class MayaContext(SmksObject):
 class MayaWorkContext(MayaContext):
 
     with flow.group("Publish"):
+        scene_updater = flow.Child(ShowMayaSceneUpdaterAction)  # type: ShowMayaSceneUpdaterAction
         make_last_version_prod_ready_action = flow.Param().ui(hidden=True)
         sanity_checks = flow.Child(SanityChecksAction)
         check_supa_save = flow.Child(MayaCheckAndPublish).ui(label="Supa Save")
@@ -706,8 +724,39 @@ class MayaWorkContext(MayaContext):
     with flow.group("Inputs"):
         update_inputs = flow.Child(UpdateInputsAction)
 
+    def __init__(self, parent, name):
+        from qtpy import QtCore
+
+        super().__init__(parent, name)
+
+        # Timer to update scene updater every 30 minutes
+        self.update_timer = QtCore.QTimer()
+        self.update_timer.timeout.connect(self.update_scene_updater)
+        self.update_timer.start(1800000)  # 1800000 ms = 30 minutes
+
     def get_work(self):
         return self._parent
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        super().on_maya_load()
+
+        # Check if all inputs are up-to-date
+        if not self.is_all_up_to_date():
+            maya_utils.cmds.confirmDialog(
+                title="Old versions",
+                message="Some inputs are not in the latest version, check the Scene Updater for more info",
+                button=["Ok"],
+                icon="warning"
+            )
+
+    def is_all_up_to_date(self):
+        return all([kabaret_input.is_latest_version() for kabaret_input in self._work.get_task().inputs.mapped_items()])
+
+    def update_scene_updater(self):
+        logging.getLogger("kabaret.smks_studio.maya").debug("Updating scene updater data")
+        self.scene_updater.update()
 
 
 class AddToSelectionSetAction(SmksAction):
