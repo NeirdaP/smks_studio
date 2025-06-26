@@ -56,17 +56,6 @@ class ItemData:
     def __repr__(self):
         return f"<ItemData name={self.name} version={self.version} product_type={self.product_type}>"
 
-    def __eq__(self, other):
-        return (isinstance(self, other) and
-                self.name == other.name and
-                self.version == other.name and
-                self.product_type == other.product_type and
-                self.product_name == other.product_name and
-                self.enabled == other.enabled and
-                self.available_versions == other.available_version and
-                self.available_types == other.available_types
-            )
-
     def set_children(self, children):
         """
         Args:
@@ -270,54 +259,64 @@ class SceneUpdater(QtWidgets.QWidget):
     def set_version(self, items_data):
         """
         Opens a dialog for the user to select the version he wants
+        If multiple items are given, they should have the same available_versions
+        (filter items before giving them to this function)
+        Choices will be taken from the first item
         Args:
             items_data (list[ItemData]): list of items to set the version
         """
+        available_versions = items_data[0].available_versions
+        version_selector_dialog = SelectorDialog(
+            title="Select version",
+            description="Set version to",
+            choices=available_versions
+        )
+        result = version_selector_dialog.exec_()
+        if not result == QtWidgets.QDialog.Accepted:
+            return
+
+        version = version_selector_dialog.get_selected()
         for item_data in items_data:
             inputs_data = item_data.children or [item_data]
+            for input_data in inputs_data:
+                input_name = getattr(input_data, NAME_LABEL.lower())
+                self.change_input_version(input_name, version)
 
-            available_versions = item_data.available_versions
-
-            version_selector_dialog = SelectorDialog(
-                title="Select version",
-                description="Set version to",
-                choices=available_versions
-            )
-            result = version_selector_dialog.exec_()
-
-            if result == QtWidgets.QDialog.Accepted:
-                version = version_selector_dialog.get_selected()
-                for input_data in inputs_data:
-                    input_name = getattr(input_data, NAME_LABEL.lower())
-                    self.change_input_version(input_name, version)
         self.update()
 
     def change_type(self, items_data):
         """
+        Opens a dialog for the user to select the type he wants
+        If multiple items are given, they should have the same available_types
+        (filter items before giving them to this function)
+        Choices will be taken from the first item
         Args:
             items_data (list[ItemData]): list of items to change type
         """
+        available_types = items_data[0].available_types
+
+        type_selector_dialog = SelectorDialog(
+            title="Select type",
+            description="Set type to",
+            choices=available_types
+        )
+        result = type_selector_dialog.exec_()
+        if not result == QtWidgets.QDialog.Accepted:
+            return
+
+        product_type_name = type_selector_dialog.get_selected()
         for item_data in items_data:
-            available_types = item_data.available_types
             inputs_data = item_data.children or [item_data]
+            for input_data in inputs_data:
+                input_name = getattr(input_data, NAME_LABEL.lower())
+                self.change_product_type(input_name, product_type_name)
 
-            type_selector_dialog = SelectorDialog(
-                title="Select type",
-                description="Set type to",
-                choices=available_types
-            )
-
-            result = type_selector_dialog.exec_()
-            if result == QtWidgets.QDialog.Accepted:
-                product_type_name = type_selector_dialog.get_selected()
-                for input_data in inputs_data:
-                    input_name = getattr(input_data, NAME_LABEL.lower())
-                    self.change_product_type(input_name, product_type_name)
         self.update()
 
     def select_in_outliner(self, items_data):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.cmds.select(clear=True)
+
         for item_data in items_data:
             inputs_data = item_data.children or [item_data]
             for input_data in inputs_data:
@@ -332,7 +331,7 @@ class SceneUpdater(QtWidgets.QWidget):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         for item_data in items_data:
-            inputs_data = item_data.children or items_data
+            inputs_data = item_data.children or [item_data]
             for input_data in inputs_data:
                 enabled = item_data.enabled
                 toggled = not enabled
@@ -584,6 +583,8 @@ class SceneUpdaterView(QtWidgets.QTreeView):
         self.controller = controller
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.open_menu)
+        self.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
         self.header().setFixedHeight(35)
 
     def open_menu(self, position):
@@ -591,45 +592,86 @@ class SceneUpdaterView(QtWidgets.QTreeView):
         if not index.isValid():
             return
 
-        # Get the item in the first column of the clicked row
-        model = self.model()
-        row_index = index.row()
-        parent_index = index.parent()
-        first_col_index = model.index(row_index, 0, parent_index)
-        item = model.itemFromIndex(first_col_index)
+        # Get the items of the first column of all selected rows
 
-        data = item.data(QtCore.Qt.UserRole + 1)  # type:ItemData
+        model = self.model()
+        selected_indexes = self.selectedIndexes()
+        data_indexes = [index for index in selected_indexes if index.column() == 0]
+        items = [model.itemFromIndex(index) for index in data_indexes]
+
+        items_data = [item.data(QtCore.Qt.UserRole + 1) for item in items]  # type:list[ItemData]
+        inputs_items_data = []
+
+        for item_data in items_data:
+            if item_data.children:
+                for child_item in item_data.children:
+                    if child_item not in inputs_items_data:
+                        inputs_items_data.append(child_item)
+            else:
+                if item_data not in inputs_items_data:
+                    inputs_items_data.append(item_data)
 
         menu = QtWidgets.QMenu()
-
-        update_to_latest_action = QtWidgets.QAction("Update to latest", self)
-        update_to_latest_action.triggered.connect(partial(self.controller.update_to_latest, [data]))
+        update_to_lasted_label = "Update to latest"
+        update_to_latest_action = QtWidgets.QAction(update_to_lasted_label, self)
         menu.addAction(update_to_latest_action)
 
-        change_to_hero_action = QtWidgets.QAction("Change to hero", self)
-        change_to_hero_action.triggered.connect(partial(self.controller.change_to_hero, [data]))
+        change_to_hero_label = "Change to hero"
+        change_to_hero_action = QtWidgets.QAction(change_to_hero_label, self)
         menu.addAction(change_to_hero_action)
 
-        set_version_action = QtWidgets.QAction("Set version", self)
-        set_version_action.triggered.connect(partial(self.controller.set_version, [data]))
+        set_version_label = "Set version"
+        set_version_action = QtWidgets.QAction(set_version_label, self)
         menu.addAction(set_version_action)
 
-        if len(data.available_types) > 1:
-            change_type_action = QtWidgets.QAction("Change type", self)
-            change_type_action.triggered.connect(partial(self.controller.change_type, [data]))
-            menu.addAction(change_type_action)
+        change_type_label = "Change type"
+        change_type_action = QtWidgets.QAction(change_type_label, self)
+        menu.addAction(change_type_action)
 
-        if data.enabled:
-            toggle_label = "Disable"
-            select_in_outline_action = QtWidgets.QAction("Select in outliner", self)
-            select_in_outline_action.triggered.connect(partial(self.controller.select_in_outliner, [data]))
-            menu.addAction(select_in_outline_action)
+        if all([item.available_versions for item in inputs_items_data]):
+            update_to_latest_action.triggered.connect(partial(self.controller.update_to_latest, inputs_items_data))
         else:
-            toggle_label = "Enable"
+            update_to_latest_action.setDisabled(True)
+            update_to_latest_action.setText(f"{update_to_latest_action} (Versions not for selection)")
 
-        toggle_action = QtWidgets.QAction(toggle_label, self)
-        toggle_action.triggered.connect(partial(self.controller.toggle_enabled, [data]))
-        menu.addAction(toggle_action)
+        if all([versioning.HERO in item.available_versions for item in inputs_items_data]):
+            change_to_hero_action.triggered.connect(partial(self.controller.change_to_hero, inputs_items_data))
+        else:
+            change_to_hero_action.setDisabled(True)
+            change_to_hero_action.setText(f"{change_to_hero_label} (Hero not available for selection)")
+        if all([item.available_versions == inputs_items_data[0].available_versions for item in inputs_items_data]):
+            set_version_action.triggered.connect(partial(self.controller.set_version, inputs_items_data))
+        else:
+            set_version_action.setDisabled(True)
+            set_version_action.setText(f"{set_version_label} (Available versions mismatch for selection)")
+
+        if all(
+            [
+                len(inputs_items_data[0].available_types) > 1
+                and item.available_types == inputs_items_data[0].available_types for item in inputs_items_data
+            ]
+        ):
+            change_type_action.triggered.connect(partial(self.controller.change_type, inputs_items_data))
+
+        else:
+            change_type_action.setDisabled(True)
+            change_type_action.setText(f"{change_type_label} (Available types mismatch for selection)")
+        enabled_items = [item for item in inputs_items_data if item.enabled]
+        disabled_items = [item for item in inputs_items_data if not item.enabled]
+
+        if enabled_items:
+            select_in_outline_action = QtWidgets.QAction("Select in outliner", self)
+            select_in_outline_action.triggered.connect(partial(self.controller.select_in_outliner, enabled_items))
+            menu.addAction(select_in_outline_action)
+
+            disable_action = QtWidgets.QAction("Disable")
+            disable_action.triggered.connect(partial(self.controller.toggle_enabled, enabled_items))
+            menu.addAction(disable_action)
+
+        if disabled_items:
+            enable_action = QtWidgets.QAction("Enable")
+            enable_action.triggered.connect(partial(self.controller.toggle_enabled, disabled_items))
+            menu.addAction(enable_action)
 
         menu.exec_(self.viewport().mapToGlobal(position))
 
