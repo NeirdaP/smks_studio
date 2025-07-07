@@ -937,7 +937,11 @@ class Works(SmksMap, FolderMixin):
 
         row["Last saved"] = self.format_date(item.file.last_modification.get())
         row["Last version"] = item.file.last_version.get()
-        row["Products"] = f"Generated from {item.products_generated_from.get()}"
+        
+        if item.products_generated_from.get() == item.file.last_version.get():
+            row["Products"] = f"Generated from latest publish"
+        else:
+            row["Products"] = f"Not generated from latest publish"
 
     def _fill_row_style(self, style, item, row):
         item.file._fill_ui(style)
