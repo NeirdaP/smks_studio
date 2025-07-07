@@ -1448,7 +1448,7 @@ class PublishWorkAction(PublishFileAction):
                     if value is not None:
                         result[key] = value
             if generate_products:
-                last_version = self._work.file.get_versions()[-1]
+                last_version = self._work.file.get_versions()[0]
                 self._work.products_generated_from.set(last_version)
         file.touch()
 
