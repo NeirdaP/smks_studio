@@ -91,49 +91,6 @@ class SyncWithDiskAction(ParentLoggedFuncAction):
     FUNC_NAME = '_sync_with_disk'
 
 
-class OnValidateOptions(flow.Object):
-
-    def __init__(self, parent, name):
-        super(OnValidateOptions, self).__init__(parent, name)
-        for rel in self._mng.relations():
-            if rel._ui.get('editor_type') == 'bool':
-                rel.watched()
-
-    def child_value_changed(self, child_value):
-        self.touch()
-        self._mng.parent.touch()
-
-    def _fill_ui(self, ui):
-        from smks_kabaret.flow.user import UserType
-        try:
-            current_user = self.root().session().cmds.Flow.current_user()
-        except AttributeError:
-            return
-        if not ui.get('hidden'):
-            ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
-
-    def summary(self):
-        result = []
-        oid = self.oid()
-        session = self.root().session()
-        relations, mapped_names = session.cmds.Flow.ls(oid)
-        for (child_oid, name, relation_type, is_action, is_map, ui_config) in relations:
-            if relation_type == 'Param':
-                value = session.cmds.Flow.get_value(child_oid)
-                if ui_config.get("editor_type") == "bool":
-                    try:
-                        value = bool(value)
-                    except (ValueError, TypeError):
-                        continue
-                    else:
-                        value = "<font color='#0A0'>ON</font>" if value \
-                            else "<font color='#A00'>OFF</font>"
-                else:
-                    value = "<b>{}</b>".format(value)
-                result.append("\t{}:\t{}".format(name.replace('_', ' ').title(), value))
-        return '<ul>{}</ul>'.format('\n'.join(['<li>{}</li>'.format(item) for item in result]))
-
-
 class ActionMirror(flow.Action):
 
     def allow_context(self, context):

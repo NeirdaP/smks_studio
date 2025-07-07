@@ -147,7 +147,7 @@ class BlastRenderJob(MayaLocalJob):
     display_types = flow.Param('').ui(editable=False)
     display_options = flow.Param('').ui(editable=False)
     publish_message = flow.Param('').ui(editable=False)
-    validate = flow.Param(False).ui(editor='bool', editable=False)
+    make_prod_ready = flow.Param(False).ui(editor='bool', editable=False)
     version = flow.Param(NEW_VERSION).ui(editable=False)
 
     def get_shot(self):
@@ -354,7 +354,7 @@ class PublishBlastAction(flow.Action):
         '''
         The button must be a dict like:
             publish_message: <message to use to publish>
-            validate: <bool, should the blast and the scene be validated to trigger pipeline actions>
+            make_prod_ready: <bool, should the blast and the scene be prod ready to trigger pipeline actions>
             blast_path: <path to the local store blast folder>,
             blast_pattern: <pattern to select all the blast files inside blast_path>,
             meta_file: sequence meta data file
@@ -367,7 +367,7 @@ class PublishBlastAction(flow.Action):
         vs_system = self.root().project().versioning_system()
 
         publish_message = blast_info["publish_message"]
-        validate = blast_info["validate"]
+        make_prod_ready = blast_info["make_prod_ready"]
 
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
@@ -379,7 +379,7 @@ class PublishBlastAction(flow.Action):
 
         if can_publish:
             try:
-                anim_scene.do_publish("(Blast version: {}) {}".format(next_version, publish_message), validate)
+                anim_scene.do_publish(f"(Blast version: {next_version}) {publish_message}", make_prod_ready)
             except Exception as e:
                 raise Exception('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST: %r' % e)
 

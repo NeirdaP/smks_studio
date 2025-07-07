@@ -32,10 +32,6 @@ class TexturingProducts(Products):
             row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
         else:
             row['Date'] = "?"
-        try:
-            row["Last Prod Ready Version Optimized"] = item.file.is_validated_images_optimized.get()
-        except AttributeError:
-            row["Last Prod Ready Version Optimized"] = ""
 
 
 class TexturingTaskTracker(TaskTracker):

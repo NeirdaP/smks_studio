@@ -127,10 +127,10 @@ class InitializeWorkAction(SmksAction):
         filename = os.path.basename(path)
         if os.path.isfile(path):
             self.set_warning_message(
-                "The file {} already exists".format(filename), "Override it ?"
+                f"The file '{filename}' already exists, Override it ?"
             )
             return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize %r" % filename)
+        self.message.set(f"Initialize {filename}")
         return [self.CANCEL, self.OK]
 
     def _fill_ui(self, ui):
@@ -236,7 +236,6 @@ class UpdateWorkAction(SmksAction):
     _work = flow.Parent()  # type: BaseWork
 
     publish = flow.BoolParam(False)
-    # validate = flow.BoolParam(False)
 
     DEFAULT_MESSAGE = 'Update inputs:'
     OK = 'Update'
@@ -584,30 +583,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                     len(sanity_result.get(State.VALID.value, []))
                 )
         return "\n**Pipe Comment**\n\n{}".format(message)
-
-    def can_validate_and_why(self):
-        """
-        :return: a tuple (bool, str) which tell if we can validate the work. First value
-        is True if it is possible otherwise False. The second one tell why.
-        For example if a sanity check returns some errors, it can return (False, "The sanity check
-        failed !")
-        """
-        from smks_studio.utils.file import file_modification_date
-
-        if not self.get_sanity_checks():
-            return True, ""
-
-        sanity_result = self.get_sanity_result()
-
-        if not sanity_result:
-            return False, "No Checks have been executed"
-
-        time = sanity_result.get("timestamp", 0)
-        if time + 5 < file_modification_date(self.file_path()):
-            return False, "Sanity Checks are obsolete, please re-execute them"
-        elif sanity_result.get(State.BLOCKING.value):
-            return False, "Sanity Checks Failed"
-        return True, ""
 
     def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
         return self.file.pull_valid(pull_dependencies, progress_visitor, force_local)

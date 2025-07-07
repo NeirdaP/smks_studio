@@ -7,7 +7,6 @@ from . exception import AssetNotFoundException
 
 def get_asset(kabaret_project, asset_name):
     """
-
     Args:
         kabaret_project (str | smks_studio.flow.burrow.project.BurrowProject): project of the asset
         asset_name (str): name of the asset

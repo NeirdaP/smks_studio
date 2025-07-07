@@ -374,7 +374,7 @@ class MayaRenderShader(MayaShader):
         sphere_radius = 1.0
         for i, shading_engine in enumerate(shading_engines.keys()):
             shading_sphere_transform = maya_utils.cmds.polySphere(
-                name=f"{shading_engine}_shd", radius=sphere_radius, sx=10, sy=10)[0]
+                name=f"{shading_engine}_shd_msh", radius=sphere_radius, sx=10, sy=10)[0]
             maya_utils.cmds.parent(shading_sphere_transform, spheres_group)
             sphere_shape = maya_utils.cmds.listRelatives(shading_sphere_transform, shapes=True)[0]
             # Shift spheres of each other
@@ -388,7 +388,7 @@ class MayaRenderShader(MayaShader):
         return export_list
 
     def get_shading_spheres_group_name(self):
-        return f"{self.get_asset().name()}_shd"
+        return f"{self.get_asset().name()}_shd_grp"
 
 
 class MayaDisplayShader(MayaShader):
@@ -563,7 +563,7 @@ def import_and_assign_render_shader(asset, namespace=""):
 
     # Make shaders hierarchy and parent shading spheres under it
     shading_spheres_group = f"{namespace}:{shader_product.get_shading_spheres_group_name()}"
-    parent_group = f"|SHADERS|{asset.ASSET_SHORT_TYPE}_SHD|{asset.name()}_shd"
+    parent_group = f"|SHADERS|{asset.ASSET_SHORT_TYPE}_SHD|{asset.name()}_shd_grp"
     utils.ensure_group_exists(parent_group)
 
     if not utils.cmds.objExists(shading_spheres_group):

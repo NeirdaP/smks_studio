@@ -1075,7 +1075,7 @@ class InjectFileAction(SmksAction):
     _file = flow.Parent()
 
     source_file = flow.Param('').ui(editor='path', mode='r')
-    validate = flow.SessionParam(False).ui(editor='bool')
+    generate_products = flow.SessionParam(False).ui(editor='bool')
 
     OK = 'Inject !'
 
@@ -1097,12 +1097,14 @@ class InjectFileAction(SmksAction):
 
         if button == self.CANCEL:
             return
+        self._file.get_task().ensure_expected_folders_exist()
+
         src = self.source_file.get()
         if not os.path.isfile(src):
             self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
             return self.get_result(close=False)
 
-        self._file.inject(src, self.validate.get())
+        self._file.inject(src, self.generate_products.get())
 
 
 class LocalModeValue(flow.values.ChoiceValue):
@@ -1262,12 +1264,17 @@ class File(Versionable, FileMixin):
                 return attribute
         return None
 
-    def inject(self, path, validate=False):
+    def inject(self, path, generate_products=False):
         import shutil
         if not self.is_versioned():
             self.add_to_versioning()
         shutil.copyfile(path, self.path())
-        self.do_publish("Copy from %s" % os.path.basename(path), validate)
+        self.do_publish(
+            f"Copy from {os.path.basename(path)}",
+            make_prod_ready=False,
+            trigger_on_prod_ready=generate_products,
+            trigger_makes_prod_ready=generate_products
+        )
         self.touch()
         self._mng.parent.touch()
 
@@ -1871,9 +1878,9 @@ class Folder(Versionable, FolderMixin):
         return path
 
     def create_new_versions(
-            self, versions, also_validate, in_repo=False, inherit_previous_version=False, message=''
+            self, versions, also_make_prod_ready, in_repo=False, inherit_previous_version=False, message=''
     ):
-        # TODO: remove also_validate option
+        # TODO: remove also_make_prod_ready option
         path = self.path()
         if not os.path.isdir(path):
             os.makedirs(path)
@@ -1884,7 +1891,7 @@ class Folder(Versionable, FolderMixin):
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
-            if also_validate:
+            if also_make_prod_ready:
                 vs_system.add_version_to_version(self, valid_version, head_version)
         else:
             old_version_path = ''
@@ -1892,7 +1899,7 @@ class Folder(Versionable, FolderMixin):
                 old_version_path = vs_system.get_path(self, version=valid_version, in_repo=True)
 
             vs_system.publish(
-                self, message or "New Version", also_validate, version_name=versions[0]
+                self, message or "New Version", also_make_prod_ready, version_name=versions[0]
             )
 
             if inherit_previous_version and valid_version:
@@ -1923,12 +1930,12 @@ class Folder(Versionable, FolderMixin):
 
         return versioned_path
 
-    def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
+    def create_new_version(self, version, also_make_prod_ready, in_repo=False, inherit_previous_version=False, message=''):
         if not version:
             version = self.compute_new_version()
 
         return self.create_new_versions(
-            [version], also_validate, in_repo,
+            [version], also_make_prod_ready, in_repo,
             inherit_previous_version=inherit_previous_version, message=message
         )
 

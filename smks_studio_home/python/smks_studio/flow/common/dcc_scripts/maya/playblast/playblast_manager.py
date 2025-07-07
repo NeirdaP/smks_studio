@@ -971,13 +971,13 @@ class MayaBlastManager(PlayblastManager):
             return []
         return maya.cmds.ls(type='audio')
 
-    def publish_layout_blast(self, blast, publish_message, shots_by_status, status, validate):
+    def publish_layout_blast(self, blast, publish_message, shots_by_status, status, make_prod_ready):
         action_params = {
             "publish_message": publish_message,
             "status": status,
             "shots_by_status": shots_by_status,
             "task_type": None,
-            "validate": validate,
+            "make_prod_ready": make_prod_ready,
             "blast_path": blast.seq_path(),
             "blast_pattern": blast.seq_pattern(),
             "meta_file": blast.meta_file,
@@ -987,13 +987,13 @@ class MayaBlastManager(PlayblastManager):
 
         self.publish_blast(blast, action_params)
 
-    def publish_anim_blast(self, blast, publish_message, status, task_type, validate):
+    def publish_anim_blast(self, blast, publish_message, status, task_type, make_prod_ready):
         action_params = {
             "publish_message": publish_message,
             "status": status,
             "shots_by_status": None,
             "task_type": task_type,
-            "validate": validate,
+            "make_prod_ready": make_prod_ready,
             "blast_path": blast.seq_path(),
             "blast_pattern": blast.seq_pattern(),
             "meta_file": blast.meta_file,

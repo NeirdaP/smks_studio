@@ -577,7 +577,7 @@ class VersionExploreAction(ExploreEditAction):
 
 
 class MakeVersionProdReadyAction(smks_flow.SmksAction):
-    ICON = 'validate'
+    ICON = "validate"
 
     _entry = flow.Parent()
     _history = flow.Parent(2)
@@ -1103,7 +1103,7 @@ class MakeLastVersionProdReadyAction(VersioningAction):
     """
     _file = flow.Parent()  # type: Versionable
 
-    ICON = 'validate'
+    ICON = "validate"
 
     OK = 'Make Prod Ready'
     PUBLISH = "Publish and make Prod Ready"
@@ -1142,7 +1142,8 @@ class MakeLastVersionProdReadyAction(VersioningAction):
 
 class MakeLastVersionProdReadyNoDialogAction(MakeLastVersionProdReadyAction):
     """
-    Override of the ValidateLastVersionAction to permit to select multiple products and validate them in one action
+    Override of the MakeLastVersionProdReadyAction to permit to select multiple products and make them prod ready
+    in one action
     """
 
     _parent = flow.Parent()

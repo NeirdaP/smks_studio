@@ -423,7 +423,7 @@ class ProductTask(Task):
 
     def on_prod_ready(self, product, *args, **kwargs):
         """
-        Callback called when a product or a work has been validated
+        Callback called when a product or a work has been prod ready
         """
         pass
 
