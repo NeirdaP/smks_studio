@@ -291,8 +291,11 @@ class MayaShader(MayaProduct):
         for shading_engine, shape_list in shading_engines_assignations.items():
 
             # extra attribute to save objects with the currently assigned shader
-            cmds.addAttr(shading_engine, ln=self.SHADER_ATTRIBUTE, dt="string")
-
+            try:
+                cmds.addAttr(shading_engine, ln=self.SHADER_ATTRIBUTE, dt="string")
+            except RuntimeError:
+                #  Attribute already exists, can happen if shaders are copied from lighting scenes
+                pass
             cmds.setAttr(f"{shading_engine}.{self.SHADER_ATTRIBUTE}", ";".join(shape_list), type="string")
 
     @staticmethod
