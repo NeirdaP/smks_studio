@@ -1821,11 +1821,10 @@ class Versionable(smks_flow.SmksObject):
 
     def make_version_prod_ready(self, version):
         vs_system = self.root().project().versioning_system()
-
         revision_name = vs_system.get_version_revision(self, version)
         if revision_name is None:
             raise ValueError(f"Could not make version {version} prod ready (version not found).")
-        vs_system.make_revision_prod_ready(revision_name)
+        vs_system.make_revision_prod_ready(self, revision_name)
         version_entry = self.get_version_entry(version)
         message = version_entry[3]
         self.prod_ready_message.set(message)
@@ -1833,8 +1832,7 @@ class Versionable(smks_flow.SmksObject):
 
     def make_last_version_prod_ready(self):
         vs_system = self.root().project().versioning_system()
-        revision_name = vs_system.get_hero_revision(self)
-        self.make_version_prod_ready(revision_name)
+        self.make_version_prod_ready(HERO)
         return self.trigger_on_prod_ready()
 
     def trigger_on_prod_ready(self, make_prod_ready=False):

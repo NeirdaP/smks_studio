@@ -987,7 +987,14 @@ class MayaBlastManager(PlayblastManager):
 
         self.publish_blast(blast, action_params)
 
-    def publish_anim_blast(self, blast, publish_message, status, task_type, make_prod_ready):
+    def publish_anim_blast(
+            self,
+            blast,
+            publish_message,
+            status,
+            task_type,
+            make_prod_ready
+    ):
         action_params = {
             "publish_message": publish_message,
             "status": status,

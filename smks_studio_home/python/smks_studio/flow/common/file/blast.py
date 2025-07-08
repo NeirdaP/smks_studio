@@ -276,8 +276,6 @@ class PublishBlastAction(flow.Action):
 
     def _publish_process(self, blast_info, blast_folder, next_version, dst):
         from smks_studio.utils.file import copy_file, copy_folder
-        from smks_studio.utils.python import profiling
-        import glob
 
         log = logging.getLogger('kabaret.smks_studio.maya')
 
@@ -302,8 +300,6 @@ class PublishBlastAction(flow.Action):
         log.debug(src_path)
         log.debug(src_pattern)
 
-        # to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)] + sounds_files
-        # copy_windows(sounds_files, dst)
         copy_folder(src_path, dst)
         for file in sounds_files:
             copy_file(file, dst)
@@ -379,15 +375,18 @@ class PublishBlastAction(flow.Action):
 
         if can_publish:
             try:
-                anim_scene.do_publish(f"(Blast version: {next_version}) {publish_message}", make_prod_ready)
+                anim_scene.do_publish(
+                    f"(Blast version: {next_version}) {publish_message}",
+                    make_prod_ready=False,
+                    trigger_on_prod_ready=make_prod_ready,
+                )
             except Exception as e:
-                raise Exception('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST: %r' % e)
+                raise Exception(f"ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST: {e}")
 
         blast_folder.add_to_versioning()
-        blast_folder.create_new_version(next_version, False)
+        blast_folder.create_new_version(next_version, make_prod_ready)
         dst = blast_folder.get_version_path(next_version, in_repo=True)
         vs_system.add_version_to_version(anim_scene, next_version, vs_system.get_hero_version())
-
         threading.Thread(target=self._publish_process, args=[blast_info, blast_folder, next_version, dst]).start()
         time.sleep(0.5)
 
