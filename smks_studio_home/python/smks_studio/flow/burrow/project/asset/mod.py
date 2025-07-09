@@ -211,6 +211,7 @@ class MayaModContext(MayaWorkContext):
 
     def on_maya_save(self):
         import maya.cmds as cmds
+        super().on_maya_save()
         all_scene_sets = cmds.listSets(allSets=True)
 
         facial_set_name = self.get_task().get_entity().get_mod_facial_output_set_name()
