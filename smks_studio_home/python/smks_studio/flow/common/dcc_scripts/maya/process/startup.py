@@ -291,11 +291,9 @@ def install_kabaret_ui_client():
 
             view = show_kabaret_context()
             if self.kabaret_context:
-                print("CONTEXT LOADING %r" % self.kabaret_context.oid())
-                try:
-                    self.kabaret_context.on_maya_load()
-                except (AttributeError, NotImplementedError):
-                    print(" -- No custom loading")
+                logging.getLogger("kabaret.smks_studio.maya").debug(
+                    f"Loading context {self.kabaret_context.oid()}"
+                )
                 try:
                     self.kabaret_context.on_maya_save
                 except AttributeError:
@@ -304,6 +302,11 @@ def install_kabaret_ui_client():
                     self._save_callback_id = OpenMaya.MEventMessage.addEventCallback(
                         "SceneSaved", lambda *args: self.kabaret_context.on_maya_save()
                     )
+                try:
+                    self.kabaret_context.on_maya_load()
+                except (AttributeError, NotImplementedError):
+                    print(" -- No custom loading")
+
                 print("-----------------------------------------------")
             self._session_timer = QtCore.QTimer(view)
             self._session_timer.timeout.connect(self.tick)
