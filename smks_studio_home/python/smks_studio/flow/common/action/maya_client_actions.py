@@ -600,7 +600,51 @@ class MayaCheckAndPublish(SmksAction):
         QtCore.QTimer.singleShot(200, self._save_before_publish)
 
 
-class MayaContext(SmksObject):
+class EmptyMayaContext(SmksObject):
+    _parent = flow.Parent()
+
+    def get_main_window(self):
+        try:
+            return self.root().session().main_window_manager.main_window
+        except AttributeError as e:
+            import logging
+            logging.getLogger('kabaret.smks_studio.maya').warning("Cannot find MainWindow: %r", e)
+        return None
+
+    def get_edited_object(self):
+        return None
+
+    def on_maya_save(self):
+        """
+        Called before maya save
+        """
+        import maya.cmds as cmds
+
+        logger = logging.getLogger("kabaret.smks_studio.maya")
+
+        # Clean the scene from useless plugin
+        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
+            try:
+                logger.debug("Removing unknown plugin '{}'".format(plugin))
+                cmds.unknownPlugin(plugin, remove=True)
+            except RuntimeError as e:
+                logger.debug("Failed to remove unknown plugin '{}': {}".format(plugin, e))
+
+        try:
+            self._parent.on_maya_save()
+        except AttributeError:
+            pass
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        maya_utils.apply_maya_settings(self.root().project().settings.as_dict(), messager=print)
+
+    def get_parent(self):
+        return self._parent
+
+
+class MayaContext(EmptyMayaContext):
     _work = flow.Parent()
 
     ICON = 'maya_tools'
@@ -642,27 +686,6 @@ class MayaContext(SmksObject):
         message explaining why
         """
         return True, "No Sanity Check"
-
-    def on_maya_save(self):
-        """
-        Called before maya save
-        """
-        import maya.cmds as cmds
-
-        logger = logging.getLogger("kabaret.smks_studio.maya")
-
-        # Clean the scene from useless plugin
-        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
-            try:
-                logger.debug("Removing unknown plugin '{}'".format(plugin))
-                cmds.unknownPlugin(plugin, remove=True)
-            except RuntimeError as e:
-                logger.debug("Failed to remove unknown plugin '{}': {}".format(plugin, e))
-
-        try:
-            self._parent.on_maya_save()
-        except AttributeError:
-            pass
 
     def on_maya_load(self):
         """
@@ -707,9 +730,6 @@ class MayaContext(SmksObject):
             return self._parent.get_task()
         except AttributeError:
             return None
-
-    def get_parent(self):
-        return self._parent
 
 
 class MayaWorkContext(MayaContext):
@@ -1373,3 +1393,5 @@ class ImportAssignMayaDisplayShader(SmksAction):
     def run(self, button):
         from smks_studio.flow.burrow.project.asset.shading import import_and_assign_display_shader
         import_and_assign_display_shader(self.work.asset)
+
+
