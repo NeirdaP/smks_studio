@@ -1474,7 +1474,9 @@ class CreateAssetWindow(QtWidgets.QDialog):
 
         gpu_cache_actor.file.push_to_remote(True)
 
-        gpu_cache_actor.do_publish("", True, False)  # Don't validate otherwise he will make gpu actor himself
+        # Don't trigger on prod ready otherwise
+        # he will make gpu actor himself
+        gpu_cache_actor.do_publish("", True, False)
 
     def make_gpu_actor(self, asset, objects):
         from smks_studio.flow.common.dcc_scripts.maya import utils

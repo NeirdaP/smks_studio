@@ -555,10 +555,10 @@ class DoPublishValue(flow.values.BoolValue):
         vs_system = self.root().project().versioning_system()
         render_file = self._submit_group.get_render_file_object()
 
-        ui["tooltip"] = "Publish and validate {} last save before submitting".format(render_file.path_basename())
+        ui["tooltip"] = f"Publish and make prod ready {render_file.path_basename()} last save before submitting"
         if not render_file.can_publish()[0] and vs_system.is_prod_ready(render_file):
             ui["editable"] = False
-            ui["tooltip"] += "\nIt's already published and validated"
+            ui["tooltip"] += "\nIt's already published and prod ready"
 
 
 class SubmitAction(Dispatcher_MIXIN, SmksAction):
@@ -695,11 +695,12 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
             "Start submitting\nprogress:0"
         )
 
+
 class SubmitRenderAction(SubmitAction):
     """
     Base class for submitting a render job to the dispatcher.
-    In addition to the SubmitAction, it allow to publish and validate the
-    work file before submitting (for now, we render only the valid version) and
+    In addition to the SubmitAction, it allow to publish
+    work file before submitting and
     also allow to get the previous rendered images as a base of the new render
     folder.
     the _submit_job() method of the parent should handle the "inherit_previous_render"
@@ -711,13 +712,13 @@ class SubmitRenderAction(SubmitAction):
         tooltip="If ON, the previous rendered images will be copied "
                 "in the new folder version before rendering"
     )
-    publish_n_validate = flow.BoolParam(True, DoPublishValue)  # type: DoPublishValue
+    publish_n_make_prod_ready = flow.BoolParam(True, DoPublishValue)  # type: DoPublishValue
 
     def run(self, button):
         if button == self.CANCEL:
             return
         render_object = self._dispatcher_group.get_render_file_object()
-        if render_object and self.publish_n_validate.get():
+        if render_object and self.publish_n_make_prod_ready.get():
             render_object.do_publish("Auto Publish Before Rendering", True)
             render_object.touch()
         try:
@@ -741,7 +742,7 @@ class SubmitRenderAction(SubmitAction):
     def as_dict(self):
         settings_dict = super().as_dict()
         settings_dict["inherit_previous_render"] = self.inherit_previous_render.get()
-        settings_dict["publish_n_validate"] = self.publish_n_validate.get()
+        settings_dict["publish_n_make_prod_ready"] = self.publish_n_make_prod_ready.get()
         settings_dict["version"] = ""  # retro compatibility
         return settings_dict
 

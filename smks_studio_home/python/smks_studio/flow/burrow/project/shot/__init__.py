@@ -1203,7 +1203,8 @@ class AddShot(AddTask):
                 self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
-                shot = shots.add(shot_name)
+                shot = shots.add(shot_name)  # type: Shot
+                shot.ensure_path_exists()
             shots.touch()
 
             # Connect to prod tracker
@@ -1291,9 +1292,9 @@ class AddMultiShots(AddShot):
         for name in self._compute_shot_names():
             new_shot = None
             try:
-                new_shot = self._shots.add(name)
+                new_shot = self._shots.add(name)  # type: Shot
             except ValueError:
-                new_shot = self._shots.get_mapped(name)
+                new_shot = self._shots.get_mapped(name)  # type: Shot
             except Exception as err:
                 warnings.append('Error creating shot %r: %s' % (name, err))
 
@@ -1301,6 +1302,7 @@ class AddMultiShots(AddShot):
                 last = first + duration
                 new_shot.montage.first.set(first)
                 new_shot.montage.last.set(last)
+                new_shot.ensure_path_exists()
                 first = last + 1
                 self.message.set('Shot %r created.' % name)
 

@@ -52,11 +52,12 @@ class ExportData(SmksAction):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
-        if button is not self.CANCEL:
-            import threading
-
-            self.process = threading.Thread(target=self.thread_process)
-            self.process.start()
+        import threading
+        if button is self.CANCEL:
+            return
+        self._task.ensure_expected_folders_exist()
+        self.process = threading.Thread(target=self.thread_process)
+        self.process.start()
 
     def generate_bakes(self):
         job = self._task.actors_to_bake.jobs.create_job(force=True)

@@ -158,8 +158,6 @@ class NukeLocalRenderFromNukeGUIAction(SmksAction):
     _comp = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.comp.CompTask
     _work = flow.Parent(2)  # type: smks_studio.flow.burrow.work_files.nuke.NukeWork
 
-    validate_scene = flow.BoolParam(True)  # type: flow.values.BoolValue
-
     nodes = flow.Param([], NukeWriteNodesChoices)  # type: NukeWriteNodesChoices
     version = flow.Param(CompVersionChoice.get_default_value(), CompVersionChoice)  # type: CompVersionChoice
 
@@ -186,7 +184,7 @@ class NukeLocalRenderFromNukeGUIAction(SmksAction):
 
         # Set the version on the files we render:
         if script_object.can_publish()[0]:
-            script_object.do_publish("Publish before rendering", self.validate_scene.get())
+            script_object.do_publish("Publish before rendering", False)
 
         start, end = self._work.get_shot().get_scene_range()
 

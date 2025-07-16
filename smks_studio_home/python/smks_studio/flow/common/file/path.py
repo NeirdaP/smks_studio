@@ -4,74 +4,100 @@ import logging
 
 from kabaret import flow
 
+
 class PathMixin(object):
-    '''
+    """
     This mix-in class provides to Object subclasses the interface of a file-system path.
-    '''
-    
+    """
+    EXPECTED_FOLDERS = []  # Expected folders under the current object's path
+
     def debug_info(self):
-        '''
-        Usefull from client GUI to print(debug info. )
-        '''
-        return 'PATH: '+self.path()
+        """
+        Usefull for client GUI to print(debug info. )
+        """
+        return f"PATH: {self.path()}"
     
     def _get_path_folder_object(self):
-        '''
-        Subclasses may override this to return the objectslib representing the folder
+        """
+        Subclasses may override this to return the object representing the folder
         of this path.
         The default is to use the Object's parent.
-        '''
+        """
         return self._mng.parent
     
     def path_extension(self):
-        '''
+        """
         Subclasses may override this to return the extension to use for this path.
         The default is to retun None which discards the extension.
-        '''
-        return ''
+        """
+        return ""
     
     def path_basename(self):
-        '''
+        """
         Subclasses may override this to return the basename to use for this path.
         The default is to use the Object's name.
-        '''
+        """
         ext = self.path_extension()
         ext = ext and ('.'+ext) or ''
-        return self.name()+ext 
+        return f"{self.name()}{ext}"
 
     def path_dirname(self):
-        folder = self._get_path_folder_object()
-        if folder is None:
+        """
+        Gets the directory name via the parent object (with his path() function)
+        You can override _get_path_folder_object to get another object than the direct parent
+        Returns:
+            (str): directory name
+        """
+        parent_object = self._get_path_folder_object()
+        if parent_object is None:
             return 'NO_ROOT_PATH'
         try:
-            return folder.path()
+            return parent_object.path()
         except (AttributeError, TypeError) as err:
             logging.getLogger('kabaret.smks_studio.file').warning(' '.join((
-                '!!!! NOT PathMixin', str(err), str(folder), str(folder.__class__.__mro__)
+                '!!!! NOT PathMixin', str(err), str(parent_object), str(parent_object.__class__.__mro__)
             )))
             return 'NO_PARENT_PATH'
         
     def path(self):
+        """
+        Path of the object in the file system, combination of the path_dirname() function and path_basename() function
+        this path might not exist in file system, it's just a representation of the object
+        Returns:
+            (str): path
+        """
         return os.path.join(self.path_dirname(), self.path_basename())
 
     def repo_path(self):
         repo_root, repo_path = self.root().project().get_repo_path(self.path())
         return os.path.join(repo_root, repo_path)
 
-    def rvs_path(self):
-        return self.path().replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/')
-
     def path_exists(self):
+        """
+        Returns:
+            (bool): does the path exists in file system
+        """
         return os.path.exists(self.path())
         
-    def _path_create_leaf(self, path):
-        '''
-        Called by path_ensure_exists if the leaf does not exists.
-        ''' 
+    def _create_leaf_path(self, path):
+        """
+        Called by path_ensure_exists if the leaf does not exist in file system
+        (leaf is the last bit of the path).
+
+        Args:
+            path (str): full path of the leaf
+
+        Returns:
+            (str): path
+        """
         raise NotImplementedError('You must use one of the subclasses: FileMixin or FolderMixin.')
             
-    def path_ensure_exists(self):
-        # we need to get them from path()
+    def ensure_path_exists(self):
+        """
+        Ensures the path exists in file system, if not creates it
+        Returns:
+            (str): path
+        """
         path = self.path()
         dirname, basename = os.path.split(path)
             
@@ -80,19 +106,46 @@ class PathMixin(object):
             
         path = os.path.join(dirname, basename)
         if not os.path.exists(path):
-            self._path_create_leaf(path)
+            self._create_leaf_path(path)
         
         return path
-    
-    def path_reset_content(self):
-        self._path_create_leaf(self.path())
+
+    def ensure_expected_folders_exist(self):
+        """
+        This will create folders expected under the current's object's path in file system, if they don't exist
+        These folders will not (and should not) be represented in Kabaret
+        """
+        self.ensure_path_exists()
+        for folder_name in self._expected_folders():
+            folder_path = os.path.join(self.path(), folder_name)
+            if not os.path.isdir(folder_path):
+                os.mkdir(folder_path)
+
+    def _expected_folders(self):
+        """
+        You can override this function or the EXPECTED_FOLDERS variable
+        by returning a list folders that should be created under the current object's path
+        These folders will not (and should not) be represented in Kabaret
+        Returns:
+            list[str]: list of folder names that are expected
+        """
+        return self.EXPECTED_FOLDERS
+
+    def reset_path_content(self):
+        self._create_leaf_path(self.path())
 
     @classmethod
     def filename_is_older_than_filename(cls, path, other_path):
-        '''
+        """
         Same as path_is_older_than_path, but you can specify arbitrary filenames.
-        :return: bool
-        '''
+
+        Args:
+            path (str): first file path to compare
+            other_path: second file path to compare
+
+        Returns (bool): is the {path} older than the {other_path}
+
+        """
         if not os.path.exists(path):
             return os.path.exists(other_path)
         elif not os.path.exists(other_path):
@@ -152,15 +205,19 @@ class PathMixin(object):
 
 
 class FileMixin(PathMixin):
-
-    def _path_create_leaf(self, path):
+    """
+    Override of PathMixin to implement files
+    """
+    def _create_leaf_path(self, path):
         with open(path, 'w') as fh:
-            fh.write('#\n# init file for %s\n#\n' % (self.oid(),))
+            fh.write(f"#\n# init file for {self.oid()}\n#\n")
 
 
 class FolderMixin(PathMixin):
-    
-    def _path_create_leaf(self, path):
+    """
+    Override of PathMixin to implement folders
+    """
+    def _create_leaf_path(self, path):
         os.makedirs(path)
 
 

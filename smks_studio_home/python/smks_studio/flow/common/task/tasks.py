@@ -101,6 +101,7 @@ class AddTask(SmksAction):
             return None
 
         task = tasks.add(task_name, self.task_type.get_task_type())
+        task.init_folders()
         tasks.touch()
         if connect_to_prod_tracker:
             self._connect_task_to_prod_tracker(task)
@@ -122,7 +123,8 @@ class AddTask(SmksAction):
                                and self.connect_to_prod_tracker.get()
 
         task = self._add_task(connect_prod_tracker)
-
+        task.ensure_path_exists()
+        task.ensure_expected_folders_exist()
         if task and button is self.OK:
             return self.get_result(close=True)
         else:

@@ -160,8 +160,9 @@ class VersaSystem(VersioningSystem):
         self.clean_backup_dir()
 
     def send_command(self, message, timeout=20):
-        logger = logging.getLogger('kabaret.smks_studio.file')
-        logger.debug(f"sending command {message} to versa")
+        logger = logging.getLogger("kabaret.smks_studio.versa")
+        logger.debug(f"Sending command '{message}' to versa")
+
         if self.connection_attempts > 2:
             return None
 
@@ -335,9 +336,7 @@ class VersaSystem(VersioningSystem):
         self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
 
     def revision_is_prod_ready(self, file, rev_id):
-        versions = dict(self.send_command("revision_versions %s" % rev_id))
-        print("revision_is_prod_ready")
-        print(versions)
+        versions = dict(self.send_command(f"revision_versions {rev_id}"))
         return self.get_prod_ready_version() in versions
 
     def get_version_from_path(self, path):
@@ -347,26 +346,26 @@ class VersaSystem(VersioningSystem):
 
     def get_version_revision(self, file, version_id):
         file = file.path()
-        return self.send_command("version_revision \"%s\" \"%s\"" % (file, version_id))
+        return self.send_command(f"version_revision \"{file}\" \"{version_id}\"")
 
     def get_revision_versions(self, file, revision_id):
-        revision_versions = self.send_command("revision_versions %s" % revision_id)
+        revision_versions = self.send_command(f"revision_versions {revision_id}")
         versions = dict(revision_versions)
         return versions
 
     def add_version_to_revision(self, file, new_version, revision_name):
-        return self.send_command("add_version \"%s\" \"%s\"" % (revision_name, new_version))
+        return self.send_command(f"add_version \"{revision_name}\" \"{new_version}\"")
 
     def trash_work(self, file):
         return self.send_command(f"trash_work '{file.path()}' {self.get_hero_version()}")
 
     def get_versions(self, file):
-        '''
+        """
         Returns a sorted list of the versions with one letter and trailing number(s).
-        '''
+        """
         file = file.path()
         return list(reversed([
-            entry[0] for entry in self.send_command("versions \"%s\"" % file)
+            entry[0] for entry in self.send_command(f"versions \"{file}\"")
             if entry[0] not in (
                 self.get_work_version()
             )

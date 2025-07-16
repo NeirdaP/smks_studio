@@ -494,7 +494,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
     ICON = "set"
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
-    set_alembics = flow.Child(SetAlembics)
+    set_alembics = flow.Child(SetAlembics)  # type: SetAlembics
 
     def _injection_provider(self, slot_name, default_type):
         """
@@ -518,11 +518,10 @@ class MayaActorSetBaked(MayaActorAnimBaked):
     def pre_make_product(self):
         # Add alembics from referenced actor of corresponding set input
         set_input = self._task.inputs.get_mapped(self.namespace.get())
-        if not set_input:
-            # Clear existing referenced actors
-            self.set_alembics.clear()
-            return
 
+        self.set_alembics.clear()
+        if not set_input:
+            return
         for ref_actor in set_input.actors.mapped_items():
             if not ref_actor.enabled.get():
                 continue

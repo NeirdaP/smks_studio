@@ -64,7 +64,10 @@ class ImportFromJson(SmksAction):
 
     def import_and_apply(self, json_object):
         json_path = json_object.get_direct_read_path()
-
+        if not json_path:
+            logging.getLogger("kabaret.smks_studio").warning(
+                f"{json_object} '{json_object.name()}' does not exist in file system, skipping import")
+            return
         self.pre_configure_scene(json_object)
         self.import_json(json_path)
         self.post_configure_scene(json_object)

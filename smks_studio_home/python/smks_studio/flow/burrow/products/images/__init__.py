@@ -383,11 +383,14 @@ class SendToProdTracker(ProdTrackerAction):
         """
         Main function called by the main _process method of this class
         This will create a preview movie and send it to prod tracker with the given status and comment
-        :param str prod_tracker_task_id: prod tracker task id to send the preview to
-        :param ConversionPreset preset: Presets of the created video
-        :param str status: Status to set on prod tracker when sending the preview
-        :param str comment: Comment to add on prod tracker when sending the preview
-        :param str render_version: version of render to send to prod tracker
+
+        Args:
+            prod_tracker_task_id (str): prod tracker task id to send the preview to
+            preset (ConversionPreset): Presets of the created video
+            status (str): Status to set on prod tracker when sending the preview
+            comment (str): Comment to add on prod tracker when sending the preview
+            render_version (str): version of render to send to prod tracker
+
         """
         project = self.root().project()
         prod_tracker = project.production_tracker_client()

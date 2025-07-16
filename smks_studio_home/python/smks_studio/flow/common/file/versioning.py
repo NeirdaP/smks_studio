@@ -576,7 +576,7 @@ class VersionExploreAction(ExploreEditAction):
 
 
 class MakeVersionProdReadyAction(smks_flow.SmksAction):
-    ICON = 'validate'
+    ICON = "validate"
 
     _entry = flow.Parent()
     _history = flow.Parent(2)
@@ -1102,7 +1102,7 @@ class MakeLastVersionProdReadyAction(VersioningAction):
     """
     _file = flow.Parent()  # type: Versionable
 
-    ICON = 'validate'
+    ICON = "validate"
 
     OK = 'Make Prod Ready'
     PUBLISH = "Publish and make Prod Ready"
@@ -1141,7 +1141,8 @@ class MakeLastVersionProdReadyAction(VersioningAction):
 
 class MakeLastVersionProdReadyNoDialogAction(MakeLastVersionProdReadyAction):
     """
-    Override of the ValidateLastVersionAction to permit to select multiple products and validate them in one action
+    Override of the MakeLastVersionProdReadyAction to permit to select multiple products and make them prod ready
+    in one action
     """
 
     _parent = flow.Parent()
@@ -1447,7 +1448,7 @@ class PublishWorkAction(PublishFileAction):
                     if value is not None:
                         result[key] = value
             if generate_products:
-                last_version = self._work.file.get_versions()[-1]
+                last_version = self._work.file.get_versions()[0]
                 self._work.products_generated_from.set(last_version)
         file.touch()
 
@@ -1827,11 +1828,10 @@ class Versionable(smks_flow.SmksObject):
 
     def make_version_prod_ready(self, version):
         vs_system = self.root().project().versioning_system()
-
         revision_name = vs_system.get_version_revision(self, version)
         if revision_name is None:
             raise ValueError(f"Could not make version {version} prod ready (version not found).")
-        vs_system.make_revision_prod_ready(revision_name)
+        vs_system.make_revision_prod_ready(self, revision_name)
         version_entry = self.get_version_entry(version)
         message = version_entry[3]
         self.prod_ready_message.set(message)
@@ -1839,8 +1839,7 @@ class Versionable(smks_flow.SmksObject):
 
     def make_last_version_prod_ready(self):
         vs_system = self.root().project().versioning_system()
-        revision_name = vs_system.get_hero_revision(self)
-        self.make_version_prod_ready(revision_name)
+        self.make_version_prod_ready(HERO)
         return self.trigger_on_prod_ready()
 
     def trigger_on_prod_ready(self, make_prod_ready=False):

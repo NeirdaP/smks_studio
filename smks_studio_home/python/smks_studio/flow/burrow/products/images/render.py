@@ -298,7 +298,7 @@ class RenderProduct(FolderProduct):
         vs_system = self.root().project().versioning_system()
         new_version = self.folder.compute_new_version()
 
-        self.folder.create_new_version(new_version, also_validate=make_prod_ready)
+        self.folder.create_new_version(new_version, also_make_prod_ready=make_prod_ready)
         path = vs_system.get_path(self.folder, version=new_version, in_repo=False)
 
         return new_version, path

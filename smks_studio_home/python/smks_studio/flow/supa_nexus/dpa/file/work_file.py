@@ -99,7 +99,7 @@ class InputsVersionsChoice(SmksChoiceValue):
 
 class InitializeWorkAction(SmksAction):
     ICON = 'build'
-
+    _works = flow.Parent(2) # type: Works
     _work = flow.Parent()  # type: Work
     inputs_version = flow.Param(InputsVersionsChoice.DEFAULT, InputsVersionsChoice).ui(icon="input")
     publish = flow.BoolParam(True).ui(icon="rvs_publish", hidden=True)
@@ -127,10 +127,10 @@ class InitializeWorkAction(SmksAction):
         filename = os.path.basename(path)
         if os.path.isfile(path):
             self.set_warning_message(
-                "The file {} already exists".format(filename), "Override it ?"
+                f"The file '{filename}' already exists, Override it ?"
             )
             return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize %r" % filename)
+        self.message.set(f"Initialize {filename}")
         return [self.CANCEL, self.OK]
 
     def _fill_ui(self, ui):
@@ -144,6 +144,8 @@ class InitializeWorkAction(SmksAction):
         if button != self.STOP_N_RERUN and self._work.build_is_running():
             self._rerun_warn = True
             return self.get_result(close=False, refresh=True)
+
+        self._work.get_task().ensure_expected_folders_exist()
         self._work.initialize(
             force=True,
             do_publish=self.publish.get(),
@@ -234,7 +236,6 @@ class UpdateWorkAction(SmksAction):
     _work = flow.Parent()  # type: BaseWork
 
     publish = flow.BoolParam(False)
-    # validate = flow.BoolParam(False)
 
     DEFAULT_MESSAGE = 'Update inputs:'
     OK = 'Update'
@@ -530,7 +531,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def do_publish(
             self,
-            message,
+            publish_message,
             make_prod_ready,
             allow_hooks=False,
             trigger_on_prod_ready=True,
@@ -542,7 +543,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             except Exception as e:
                 self.logger.warning("Cannot apply hooks: {}".format(e))
         return self.file.do_publish(
-            message=message,
+            publish_message=publish_message,
             make_prod_ready=make_prod_ready,
             trigger_on_prod_ready=trigger_on_prod_ready,
             trigger_makes_prod_ready=trigger_makes_prod_ready)
@@ -582,30 +583,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                     len(sanity_result.get(State.VALID.value, []))
                 )
         return "\n**Pipe Comment**\n\n{}".format(message)
-
-    def can_validate_and_why(self):
-        """
-        :return: a tuple (bool, str) which tell if we can validate the work. First value
-        is True if it is possible otherwise False. The second one tell why.
-        For example if a sanity check returns some errors, it can return (False, "The sanity check
-        failed !")
-        """
-        from smks_studio.utils.file import file_modification_date
-
-        if not self.get_sanity_checks():
-            return True, ""
-
-        sanity_result = self.get_sanity_result()
-
-        if not sanity_result:
-            return False, "No Checks have been executed"
-
-        time = sanity_result.get("timestamp", 0)
-        if time + 5 < file_modification_date(self.file_path()):
-            return False, "Sanity Checks are obsolete, please re-execute them"
-        elif sanity_result.get(State.BLOCKING.value):
-            return False, "Sanity Checks Failed"
-        return True, ""
 
     def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
         return self.file.pull_valid(pull_dependencies, progress_visitor, force_local)
@@ -844,6 +821,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         if file_size(self.file_path()) == 0:
             raise RuntimeError("Work initialize goes wrong.")
 
+    def get_version_path(self, version, in_repo=True):
+        return self.file.get_version_path(version, in_repo=in_repo)
+
 
 class Work(BaseWork):
     TYPENAME = "Work"
@@ -899,10 +879,10 @@ class CopyInputsIntoWorks(SmksAction):
 
 
 class Works(SmksMap, FolderMixin):
-    ICON = 'work'
+    ICON = "work"
+    EXPECTED_FOLDERS = [".thumbnail", ".versa", "VERSIONS"]
 
     _task = flow.Parent()
-
     copy_inputs_into_works = flow.Child(CopyInputsIntoWorks)
     add_work_file = flow.Child(AddWorkAction)  # type: AddWorkAction
 
@@ -932,7 +912,11 @@ class Works(SmksMap, FolderMixin):
 
         row["Last saved"] = self.format_date(item.file.last_modification.get())
         row["Last version"] = item.file.last_version.get()
-        row["Products"] = f"Generated from {item.products_generated_from.get()}"
+        
+        if item.products_generated_from.get() == item.file.last_version.get():
+            row["Products"] = f"Generated from latest publish"
+        else:
+            row["Products"] = f"Not generated from latest publish"
 
     def _fill_row_style(self, style, item, row):
         item.file._fill_ui(style)

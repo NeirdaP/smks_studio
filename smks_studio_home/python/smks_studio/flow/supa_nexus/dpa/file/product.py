@@ -85,6 +85,7 @@ class MakeProductJobs(SingleRunningJobs):
 class GenerateProductAction(SmksAction):
     ICON = "build"
 
+    _products = flow.Parent(2)
     _product = flow.Parent()
     make_prod_ready = flow.BoolParam(False, MakeProdReadyValue)
     DEFAULT_MESSAGE = "Initialize:"
@@ -103,6 +104,8 @@ class GenerateProductAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
+
+        self._product.get_task().ensure_expected_folders_exist()
         self._product.generate(
             force=True,
             do_publish=True,
@@ -336,12 +339,12 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     def do_publish(
             self,
-            message,
+            publish_message,
             make_prod_ready=False,
             trigger_on_prod_ready=True,
             trigger_makes_prod_ready=False):
         self.file.do_publish(
-            message=message,
+            publish_message=publish_message,
             make_prod_ready=make_prod_ready,
             trigger_on_prod_ready=trigger_on_prod_ready,
             trigger_makes_prod_ready=trigger_makes_prod_ready)
@@ -449,7 +452,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         """
         Update the product with the given source
         It is mainly called after validating a Work
-        See :py:func:`smks_studio.flow.supa_nexus.dpa.file.work_file.BaseWork.on_validate`
+        See :py:func:`smks_studio.flow.supa_nexus.dpa.file.work_file.BaseWork.on_prod_ready`
         > session.cmds.Flow.call(referenced_oid, "update_from_source", [self], dict())
 
         :param source: can be a BaseProduct or work_file.BaseWork, it will be used as
@@ -704,6 +707,7 @@ class ClearOutputs(SmksAction):
 
 class Products(SmksMap, FolderMixin):
     ICON = "output"
+    EXPECTED_FOLDERS = [".versa", "VERSIONS"]
 
     _task = flow.Parent()
     _asset = flow.Parent(3)

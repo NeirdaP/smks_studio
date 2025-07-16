@@ -329,7 +329,7 @@ class RenderFolder(ReviewableFolder):
     basename = flow.Param('').ui(editable=False)
 
     with flow.group('versioning'):
-        # Override of the validate_last_version action of Versionable class
+        # Override of the make_last_version_prod_ready action of Versionable class
         make_last_version_prod_ready_action = flow.Child(MakeLastVersionProdReadyNoDialogAction)
 
     DEFAULT_PASS = ('rgb', 'rgba')
