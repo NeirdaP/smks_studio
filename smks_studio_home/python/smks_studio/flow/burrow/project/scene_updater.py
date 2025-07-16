@@ -1,3 +1,4 @@
+import kabaret.flow
 from qtpy import QtWidgets, QtCore, QtGui
 from collections import defaultdict
 from functools import partial
@@ -93,7 +94,10 @@ class ItemData:
         items = self.children
         items.append(self)
 
-        return all([item.version in (self.available_versions, versioning.HERO) for item in items])
+        return all([item.version in (
+            self.available_versions[0],
+            versioning.HERO, versioning.PROD_READY
+        ) for item in items])
 
 
 class SceneUpdater(QtWidgets.QWidget):
@@ -116,8 +120,14 @@ class SceneUpdater(QtWidgets.QWidget):
             }
             """
         )
+        # Model with filtering
+        self.model = SceneUpdaterModel()
+        self.filter_proxy_model = RecursiveFilterProxyModel()
+        self.filter_proxy_model.setSourceModel(self.model)
+        self.filter_proxy_model.setFilterCaseSensitivity(QtCore.Qt.CaseInsensitive)
+        self.filter_proxy_model.setFilterKeyColumn(0)
 
-        self.view.setModel(SceneUpdaterModel())
+        self.view.setModel(self.filter_proxy_model)
         self.update(keep_view_settings=False)
 
         self.setWindowTitle("Scene Updater")
@@ -139,6 +149,15 @@ class SceneUpdater(QtWidgets.QWidget):
 
         self.load_view_settings()
 
+    def get_model(self):
+        return self.model
+
+    def get_filter_proxy_model(self):
+        return self.filter_proxy_model
+
+    def set_filtering(self, text):
+        self.filter_proxy_model.setFilterRegularExpression(text)
+
     def get_data_from_task(self, task):
         """
         Args:
@@ -157,6 +176,7 @@ class SceneUpdater(QtWidgets.QWidget):
                 products_to_inputs[product].append(kabaret_input)
 
         for product, inputs in products_to_inputs.items():
+
             inputs_data = list()
 
             for kabaret_input in inputs:
@@ -175,6 +195,7 @@ class SceneUpdater(QtWidgets.QWidget):
                     if isinstance(kabaret_input, AssetActorInput):
                         available_products = [
                             kabaret_input.actor.get_actor(actor_name) for actor_name in kabaret_input.actor.choices()
+                            if kabaret_input.actor.get_actor(actor_name)
                         ]
                     else:
                         available_products = [product]
@@ -182,7 +203,9 @@ class SceneUpdater(QtWidgets.QWidget):
                     available_types = [product.type_name() for product in available_products]
                     available_versions = {}
                     for available_product in available_products:
-                        available_versions[product.type_name()] = available_product.file.get_versions(ask_versioning=False)
+                        available_versions[available_product.type_name()] = available_product.file.get_versions(
+                            ask_versioning=False
+                        )
 
                     input_data = ItemData(
                         name=kabaret_input.name(),
@@ -195,7 +218,6 @@ class SceneUpdater(QtWidgets.QWidget):
                         children=[]
                     )
                 inputs_data.append(input_data)
-
             product_data = ItemData(
                 name=product.name() if product else INVALID_LABEL,
                 version=inputs_data[0].version,
@@ -219,8 +241,8 @@ class SceneUpdater(QtWidgets.QWidget):
             (list[ItemData]): list of all item data contained in the model
         """
         items_data = []
-        model = self.view.model()
-        for row_index in range(self.view.model().rowCount()):
+        model = self.model
+        for row_index in range(model.rowCount()):
             item = model.item(row_index, 0)
             item_data = item.data(QtCore.Qt.UserRole + 1)
             items_data.append(item_data)
@@ -228,6 +250,26 @@ class SceneUpdater(QtWidgets.QWidget):
 
     def is_all_up_to_date(self):
         return all([item_data.is_up_to_date() for item_data in self.get_items_data()])
+
+    def set_filter_outdated(self, filter_outdated):
+        self.filter_proxy_model.set_filter_outdated(filter_outdated)
+        self.filter_proxy_model.invalidateFilter()
+
+    def update_all_to_hero(self):
+        items_data = self.model.get_all_items_data()
+        self.change_to_hero(items_data)
+
+    def update_all_to_prod_ready(self):
+        items_data = self.model.get_all_items_data()
+        self.change_to_prod_ready(items_data)
+
+    def update_all_to_latest(self):
+        items_data = self.model.get_all_items_data()
+        self.update_to_latest(items_data)
+
+    def change_to_prod_ready(self, items_data):
+        self.set_version(versioning.PROD_READY, items_data)
+        self.update()
 
     def change_to_hero(self, items_data):
         """
@@ -256,7 +298,7 @@ class SceneUpdater(QtWidgets.QWidget):
                 self.change_input_version(input_name, latest_version)
         self.update()
 
-    def set_version(self, items_data):
+    def set_version_dialog(self, items_data):
         """
         Opens a dialog for the user to select the version he wants
         If multiple items are given, they should have the same available_versions
@@ -276,13 +318,21 @@ class SceneUpdater(QtWidgets.QWidget):
             return
 
         version = version_selector_dialog.get_selected()
+        self.set_version(version, items_data)
+        self.update()
+
+    def set_version(self, version, items_data):
+        """
+        Sets the inputs version in Kabaret for the given items data
+        Args:
+            version (str): version to set
+            items_data (list[ItemData]): items data to retrieve inputs in Kabaret
+        """
         for item_data in items_data:
             inputs_data = item_data.children or [item_data]
             for input_data in inputs_data:
                 input_name = getattr(input_data, NAME_LABEL.lower())
                 self.change_input_version(input_name, version)
-
-        self.update()
 
     def change_type(self, items_data):
         """
@@ -364,18 +414,22 @@ class SceneUpdater(QtWidgets.QWidget):
         if keep_view_settings:
             self.save_view_settings()
 
-        self.view.model().clear()
-        self.view.model().setHorizontalHeaderLabels(COLUMNS)
+        self.model.clear()
+        self.model.setHorizontalHeaderLabels(COLUMNS)
         self.data = self.get_data_from_task(self.task)
 
         for product_data in self.data:
-            self.view.model().add_rows(product_data)
+            self.model.add_rows(product_data)
 
         if keep_view_settings:
             self.load_view_settings()
 
     def change_input_version(self, input_name, version):
-        kabaret_input = self.task.inputs.get_mapped(input_name)
+        try:
+            kabaret_input = self.task.inputs.get_mapped(input_name)
+        except kabaret.flow.MappedNameError:
+            print(f"Input {input_name} not found, skipping change input version")
+            return
         kabaret_input.version.set(version)
         scene_path = kabaret_input.get_direct_read_path()
         if not scene_path:
@@ -390,7 +444,12 @@ class SceneUpdater(QtWidgets.QWidget):
         self.change_reference(input_name, scene_path)
 
     def change_product_type(self, input_name, product_type_name):
-        kabaret_input = self.task.inputs.get_mapped(input_name)
+        try:
+            kabaret_input = self.task.inputs.get_mapped(input_name)
+        except kabaret.flow.MappedNameError:
+            print(f"Input {input_name} not found, skipping change product type")
+            return
+
         kabaret_input.actor.set(product_type_name)
         scene_path = kabaret_input.get_direct_read_path()
         self.change_reference(input_name, scene_path)
@@ -399,7 +458,7 @@ class SceneUpdater(QtWidgets.QWidget):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         reference_node = f"{namespace}RN"
         if not maya_utils.cmds.objExists(reference_node) or not maya_utils.cmds.objectType(reference_node):
-            maya_utils.add_reference(scene_path)
+            maya_utils.add_reference(scene_path, namespace=namespace)
         else:
             maya_utils.change_reference(reference_node, scene_path)
 
@@ -426,7 +485,7 @@ class SceneUpdater(QtWidgets.QWidget):
         # Save expanded items
         expanded = []
 
-        model = self.view.model()
+        model = self.model
 
         def walk(index):
             for row in range(model.rowCount(index)):
@@ -461,7 +520,7 @@ class SceneUpdater(QtWidgets.QWidget):
         # Load expanded items
         expanded = settings.value("expanded_items", [])
 
-        model = self.view.model()
+        model = self.model
 
         def walk(index):
             for row in range(model.rowCount(index)):
@@ -504,6 +563,30 @@ class SelectorDialog(QtWidgets.QDialog):
 
 class SceneUpdaterModel(QtGui.QStandardItemModel):
 
+    def get_all_items_data(self, recursive=False):
+        """
+        Get all top-level ItemData objects from the model.
+
+        Args:
+            recursive (bool): If true, also returns the children of top-level items
+
+        Returns:
+            list[ItemData]: Top-level items with their children already in `.children`
+        """
+        root = self.invisibleRootItem()
+        results = []
+
+        for row in range(root.rowCount()):
+            item = root.child(row, 0)
+            item_data = item.data(QtCore.Qt.UserRole + 1)
+
+            if item_data:
+                results.append(item_data)
+                if item_data.children and recursive:
+                    results.extend(item_data.children)
+
+        return results
+
     def add_rows(self, item_data):
         """
         add row with given item data
@@ -532,7 +615,10 @@ class SceneUpdaterModel(QtGui.QStandardItemModel):
         count_item = QtGui.QStandardItem(data.count)
         version_item = QtGui.QStandardItem(data.version)
         type_item = QtGui.QStandardItem(data.product_type)
-        if not data.available_versions or version_item.text() not in (data.available_versions[0], versioning.HERO):
+        if not data.available_versions or version_item.text() not in (
+                data.available_versions[0],
+                versioning.HERO,
+                versioning.PROD_READY):
             version_item.setForeground(QtGui.QBrush(QtGui.QColor(color.ERROR_COLOR)))
         else:
             version_item.setForeground(QtGui.QBrush(QtGui.QColor(color.VALID_COLOR)))
@@ -594,11 +680,12 @@ class SceneUpdaterView(QtWidgets.QTreeView):
 
         # Get the items of the first column of all selected rows
 
-        model = self.model()
+        model = self.controller.get_model()
         selected_indexes = self.selectedIndexes()
         data_indexes = [index for index in selected_indexes if index.column() == 0]
-        items = [model.itemFromIndex(index) for index in data_indexes]
-
+        items = [
+            model.itemFromIndex(self.controller.get_filter_proxy_model().mapToSource(index)) for index in data_indexes
+        ]
         items_data = [item.data(QtCore.Qt.UserRole + 1) for item in items]  # type:list[ItemData]
         inputs_items_data = []
 
@@ -614,18 +701,22 @@ class SceneUpdaterView(QtWidgets.QTreeView):
         menu = QtWidgets.QMenu()
         update_to_lasted_label = "Update to latest"
         update_to_latest_action = QtWidgets.QAction(update_to_lasted_label, self)
+        update_to_latest_action.setIcon(resources.get_icon(("icons.flow", "up_arrow")))
         menu.addAction(update_to_latest_action)
 
         change_to_hero_label = "Change to hero"
         change_to_hero_action = QtWidgets.QAction(change_to_hero_label, self)
+        change_to_hero_action.setIcon(resources.get_icon(("icons.flow", "hero")))
         menu.addAction(change_to_hero_action)
 
         set_version_label = "Set version"
         set_version_action = QtWidgets.QAction(set_version_label, self)
+        set_version_action.setIcon(resources.get_icon(("icons.flow", "versions")))
         menu.addAction(set_version_action)
 
         change_type_label = "Change type"
         change_type_action = QtWidgets.QAction(change_type_label, self)
+        change_type_action.setIcon(resources.get_icon(("icons.flow", "disguise")))
         menu.addAction(change_type_action)
 
         if all([item.available_versions for item in inputs_items_data]):
@@ -640,7 +731,7 @@ class SceneUpdaterView(QtWidgets.QTreeView):
             change_to_hero_action.setDisabled(True)
             change_to_hero_action.setText(f"{change_to_hero_label} (Hero not available for selection)")
         if all([item.available_versions == inputs_items_data[0].available_versions for item in inputs_items_data]):
-            set_version_action.triggered.connect(partial(self.controller.set_version, inputs_items_data))
+            set_version_action.triggered.connect(partial(self.controller.set_version_dialog, inputs_items_data))
         else:
             set_version_action.setDisabled(True)
             set_version_action.setText(f"{set_version_label} (Available versions mismatch for selection)")
@@ -661,15 +752,18 @@ class SceneUpdaterView(QtWidgets.QTreeView):
 
         if enabled_items:
             select_in_outline_action = QtWidgets.QAction("Select in outliner", self)
+            select_in_outline_action.setIcon(resources.get_icon(("icons.flow", "cursor")))
             select_in_outline_action.triggered.connect(partial(self.controller.select_in_outliner, enabled_items))
             menu.addAction(select_in_outline_action)
 
             disable_action = QtWidgets.QAction("Disable")
+            disable_action.setIcon(resources.get_icon(("icons.flow", "hidden")))
             disable_action.triggered.connect(partial(self.controller.toggle_enabled, enabled_items))
             menu.addAction(disable_action)
 
         if disabled_items:
             enable_action = QtWidgets.QAction("Enable")
+            enable_action.setIcon(resources.get_icon(("icons.flow", "visible")))
             enable_action.triggered.connect(partial(self.controller.toggle_enabled, disabled_items))
             menu.addAction(enable_action)
 
@@ -696,11 +790,79 @@ class TopLineWidget(QtWidgets.QWidget):
 
         self.setLayout(QtWidgets.QHBoxLayout())
         self.label = QtWidgets.QLabel("Search")
-        self.search_line_edit = QtWidgets.QLineEdit()
-        self.search_line_edit.setPlaceholderText("Filter by name...")
-        self.update_button = QtWidgets.QPushButton()
-        self.update_button.clicked.connect(partial(scene_updater.update, True))
-        self.update_button.setIcon(resources.get_icon(("icons.flow", "update")))
+        self.filter_line_edit = QtWidgets.QLineEdit()
+        self.filter_line_edit.setPlaceholderText("Filter by name...")
+        self.filter_line_edit.textChanged.connect(scene_updater.set_filtering)
+
+        self.filter_outdated_check_box = QtWidgets.QCheckBox()
+        self.filter_outdated_check_box.setText("Filter outdated")
+        self.filter_outdated_check_box.toggled.connect(
+                scene_updater.set_filter_outdated,
+        )
+
+        self.update_all_to_hero_button = QtWidgets.QPushButton()
+        self.update_all_to_hero_button.setToolTip("Update all to hero")
+        self.update_all_to_hero_button.setIcon(resources.get_icon(("icons.flow", "hero")))
+        self.update_all_to_hero_button.clicked.connect(scene_updater.update_all_to_hero)
+
+        self.update_all_to_prod_ready_button = QtWidgets.QPushButton()
+        self.update_all_to_prod_ready_button.setToolTip("Update all to prod ready")
+        self.update_all_to_prod_ready_button.setIcon(resources.get_icon(("icons.flow", "validate")))
+        self.update_all_to_prod_ready_button.clicked.connect(scene_updater.update_all_to_prod_ready)
+
+        self.update_all_to_latest_button = QtWidgets.QPushButton()
+        self.update_all_to_latest_button.setToolTip("Update all to latest")
+        self.update_all_to_latest_button.setIcon(resources.get_icon(("icons.flow", "up_arrow")))
+        self.update_all_to_latest_button.clicked.connect(scene_updater.update_all_to_latest)
+
+        self.refresh_button = QtWidgets.QPushButton()
+        self.refresh_button.setToolTip("Refresh")
+        self.refresh_button.clicked.connect(partial(scene_updater.update, True))
+        self.refresh_button.setIcon(resources.get_icon(("icons.flow", "update")))
+
         self.layout().addWidget(self.label)
-        self.layout().addWidget(self.search_line_edit)
-        self.layout().addWidget(self.update_button)
+        self.layout().addWidget(self.filter_line_edit)
+        self.layout().addWidget(self.filter_outdated_check_box)
+        self.layout().addWidget(self.update_all_to_hero_button)
+        self.layout().addWidget(self.update_all_to_prod_ready_button)
+        self.layout().addWidget(self.update_all_to_latest_button)
+        self.layout().addWidget(self.refresh_button)
+
+
+class RecursiveFilterProxyModel(QtCore.QSortFilterProxyModel):
+
+    def __init__(self):
+        super().__init__()
+        self.filter_outdated = False
+
+    def filterAcceptsRow(self, source_row, source_parent):
+        model = self.sourceModel()
+        index = model.index(source_row, 0, source_parent)  # first column only
+        item = model.itemFromIndex(index)
+        if not item:
+            return False
+
+        item_data = item.data(QtCore.Qt.UserRole + 1)
+        if item_data is None:
+            return False
+
+        if self.filter_outdated:
+            print("Filter outdated")
+
+            if item_data.is_up_to_date():
+                return False
+
+        # Check current row
+        self.filterRegularExpression()
+        if self.filterRegularExpression().match(index.data(QtCore.Qt.DisplayRole)).hasMatch():
+            return True
+
+        # Recursively check children
+        for i in range(model.rowCount(index)):
+            if self.filterAcceptsRow(i, index):
+                return True
+
+        return False
+
+    def set_filter_outdated(self, filter_outdated):
+        self.filter_outdated = filter_outdated

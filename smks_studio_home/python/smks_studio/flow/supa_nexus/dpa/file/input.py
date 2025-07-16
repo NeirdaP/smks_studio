@@ -218,7 +218,6 @@ class ProductRefInput(BaseInput):
         available_versions = product.file.versions.get()
         if not available_versions:
             return False
-
         return self.version.get() in [available_versions[0], versioning.HERO]
 
 
@@ -286,7 +285,6 @@ class RenderActorChoice(flow.values.ChoiceValue):
         """
         self.compute_choices()
         for name, existing_type in self._choices.items():
-            print(name, existing_type)
             if existing_type is actor_type:
                 self.set(name)
                 return

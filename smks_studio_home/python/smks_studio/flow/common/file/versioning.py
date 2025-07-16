@@ -24,8 +24,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task.status import PublishTrackedTask
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 _TestFile = None
-PROD_READY = "PROD_READY"
-PROD_READY_SHORT_NAME = "PREADY"
+PROD_READY = "PREADY"
 HERO = "HERO"
 WORK = "WORK"
 VERSION_PREFIX = "V"
@@ -411,7 +410,7 @@ class VersioningSystem(smks_flow.SmksObject):
         returns the prod ready version id
         :param file: smks_studio.flow.common.file.file.File object
         """
-        return PROD_READY_SHORT_NAME
+        return PROD_READY
 
     def revision_is_prod_ready(self, file, rev_id):
         """
@@ -794,7 +793,7 @@ class FileHistory(flow.DynamicMap):
         """
         for i in self.mapped_items():
             versions = i.versions.get()
-            if PROD_READY_SHORT_NAME in versions:
+            if PROD_READY in versions:
                 return i
 
     def refresh_cache(self):
@@ -1591,7 +1590,7 @@ class Versionable(smks_flow.SmksObject):
 
     def __init__(self, parent, name):
         super(Versionable, self).__init__(parent, name)
-        if not self.versions.get():
+        if not self.versions.get() or HERO not in self.versions.get():
             self.versions.set(self.get_versions())
 
     def __repr__(self):
