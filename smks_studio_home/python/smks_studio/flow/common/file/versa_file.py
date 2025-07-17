@@ -367,8 +367,6 @@ class VersaSystem(VersioningSystem):
         return list(reversed([
             entry[0] for entry in self.send_command(f"versions \"{file}\"")
             if entry[0] not in (
-                self.get_prod_ready_version(),
-                self.get_hero_version(),
                 self.get_work_version()
             )
         ]))

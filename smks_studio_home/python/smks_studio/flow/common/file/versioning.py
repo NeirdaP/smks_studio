@@ -24,8 +24,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task.status import PublishTrackedTask
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 _TestFile = None
-PROD_READY = "PROD_READY"
-PROD_READY_SHORT_NAME = "PREADY"
+PROD_READY = "PREADY"
 HERO = "HERO"
 WORK = "WORK"
 VERSION_PREFIX = "V"
@@ -411,7 +410,7 @@ class VersioningSystem(smks_flow.SmksObject):
         returns the prod ready version id
         :param file: smks_studio.flow.common.file.file.File object
         """
-        return PROD_READY_SHORT_NAME
+        return PROD_READY
 
     def revision_is_prod_ready(self, file, rev_id):
         """
@@ -794,7 +793,7 @@ class FileHistory(flow.DynamicMap):
         """
         for i in self.mapped_items():
             versions = i.versions.get()
-            if PROD_READY_SHORT_NAME in versions:
+            if PROD_READY in versions:
                 return i
 
     def refresh_cache(self):
@@ -1588,9 +1587,12 @@ class Versionable(smks_flow.SmksObject):
         locked_by = flow.Param("").ui(editable=False)
         last_version_message = flow.Param("").ui(editable=False)
         prod_ready_message = flow.Param("").ui(editable=False)
+        versions = flow.Param([]).ui(editable=False)
 
     def __init__(self, parent, name):
         super(Versionable, self).__init__(parent, name)
+        if not self.versions.get() or HERO not in self.versions.get():
+            self.versions.set(self.get_versions())
 
     def __repr__(self):
         return f"{self.__class__.__name__}:{self.path()}"
@@ -1716,11 +1718,14 @@ class Versionable(smks_flow.SmksObject):
     def add_to_versioning(self):
         self.root().project().versioning_system().add_to_versioning(self)
 
-    def get_versions(self):
-        vs_system = self.root().project().versioning_system()
-        if not vs_system.is_versioned(self):
-            return []
-        return vs_system.get_versions(self)
+    def get_versions(self, ask_versioning=True):
+        if ask_versioning:
+            vs_system = self.root().project().versioning_system()
+            if not vs_system.is_versioned(self):
+                return []
+            return vs_system.get_versions(self)
+        else:
+            return self.versions.get()
 
     def compute_new_version(self, default_prefix=VERSION_PREFIX):
         import re
@@ -1798,9 +1803,11 @@ class Versionable(smks_flow.SmksObject):
         else:
             vs_system.publish(self, publish_message, make_prod_ready)
 
-        last_version = self.get_versions()[0]
+        versions = self.get_versions()
+        last_version = versions[0]
         self.last_version.set(last_version)
         self.last_version_message.set(publish_message)
+        self.versions.set(versions)
         self.locked_by.set("")
         if make_prod_ready:
             self.prod_ready_version.set(last_version)

@@ -14,6 +14,8 @@ from smks_studio.flow.common.action.video import ConvertVideo
 from smks_studio.flow.common.file.blast import BlastPlayAction, PublishBlastAction
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.versioning import Versionable
+from smks_studio.flow.common.file import versioning
+
 from smks_studio.flow.common.file.video import Video
 from smks_studio.utils.file import file_modification_date
 from . import MakeMayaProductJob, MayaProduct
@@ -50,7 +52,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
 
     def send_to_prod_tracker(
             self, prod_tracker_task_id, preset=None,
-            status=None, comment="", render_version="PROD_READY"
+            status=None, comment="", render_version=versioning.PROD_READY
     ):
 
         super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
