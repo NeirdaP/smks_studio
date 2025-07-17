@@ -35,11 +35,11 @@ class ShowMayaSceneUpdaterAction(SmksAction):
     _work = flow.Parent()
 
     def __init__(self, parent, name):
-        from smks_studio.flow.burrow.project.scene_updater import SceneUpdater
+        from smks_studio.flow.burrow.project.scene_updater.scene_updater import MayaSceneUpdater
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         super().__init__(parent, name)
-        self.scene_updater = SceneUpdater(
+        self.scene_updater = MayaSceneUpdater(
             task=self._work.get_task(),
             parent=maya_utils.get_main_window()
         )
@@ -776,7 +776,11 @@ class MayaWorkContext(MayaContext):
 
     def update_scene_updater(self):
         logging.getLogger("kabaret.smks_studio.maya").debug("Updating scene updater data")
-        self.scene_updater.update()
+        try:
+            self.scene_updater.update()
+        except AttributeError:
+            # Scene updater not initialized
+            pass
 
 
 class AddToSelectionSetAction(SmksAction):
