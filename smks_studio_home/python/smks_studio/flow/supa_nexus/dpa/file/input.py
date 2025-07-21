@@ -167,7 +167,7 @@ class ProductRefInput(BaseInput):
         product = self.product.get()
         version = self.version.get()
         if product:
-            if not version or version == "VALID":
+            if not version or version == versioning.HERO:
                 path = product.get_direct_read_path()
                 if path and os.path.exists(path):
                     return path
@@ -209,6 +209,16 @@ class ProductRefInput(BaseInput):
 
     def summary(self):
         return self.name()
+
+    def is_latest_version(self):
+        product = self.product.get()
+        if not product:
+            return False
+
+        available_versions = product.file.versions.get()
+        if not available_versions:
+            return False
+        return self.version.get() in [available_versions[0], versioning.HERO]
 
 
 class RenderActorChoice(flow.values.ChoiceValue):
@@ -275,7 +285,6 @@ class RenderActorChoice(flow.values.ChoiceValue):
         """
         self.compute_choices()
         for name, existing_type in self._choices.items():
-            print(name, existing_type)
             if existing_type is actor_type:
                 self.set(name)
                 return

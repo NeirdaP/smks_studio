@@ -31,6 +31,36 @@ def _do_remove_selection_from_set(name):
     maya_assets_module.remove_selection_from_set(name)
 
 
+class ShowMayaSceneUpdaterAction(SmksAction):
+    _work = flow.Parent()
+
+    def __init__(self, parent, name):
+        from smks_studio.flow.burrow.project.scene_updater.scene_updater import MayaSceneUpdater
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        super().__init__(parent, name)
+        self.scene_updater = MayaSceneUpdater(
+            task=self._work.get_task(),
+            parent=maya_utils.get_main_window()
+        )
+
+    def run(self, button):
+
+        if button == self.CANCEL:
+            return
+        self.update()
+        self.scene_updater.show()
+
+    def update(self):
+        self.scene_updater.update()
+
+    def _fill_ui(self, ui):
+        super()._fill_ui(ui)
+        ui["icon"] = "ok"
+        if not self.scene_updater.is_all_up_to_date():
+            ui["icon"] = "cancel"
+
+
 class MayaSupaSaveClientAction(SupaSaveClientAction):
     _task = flow.Parent(4)
     make_thumbnail = flow.BoolParam(False).ui(
@@ -570,7 +600,51 @@ class MayaCheckAndPublish(SmksAction):
         QtCore.QTimer.singleShot(200, self._save_before_publish)
 
 
-class MayaContext(SmksObject):
+class EmptyMayaContext(SmksObject):
+    _parent = flow.Parent()
+
+    def get_main_window(self):
+        try:
+            return self.root().session().main_window_manager.main_window
+        except AttributeError as e:
+            import logging
+            logging.getLogger('kabaret.smks_studio.maya').warning("Cannot find MainWindow: %r", e)
+        return None
+
+    def get_edited_object(self):
+        return None
+
+    def on_maya_save(self):
+        """
+        Called before maya save
+        """
+        import maya.cmds as cmds
+
+        logger = logging.getLogger("kabaret.smks_studio.maya")
+
+        # Clean the scene from useless plugin
+        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
+            try:
+                logger.debug("Removing unknown plugin '{}'".format(plugin))
+                cmds.unknownPlugin(plugin, remove=True)
+            except RuntimeError as e:
+                logger.debug("Failed to remove unknown plugin '{}': {}".format(plugin, e))
+
+        try:
+            self._parent.on_maya_save()
+        except AttributeError:
+            pass
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        maya_utils.apply_maya_settings(self.root().project().settings.as_dict(), messager=print)
+
+    def get_parent(self):
+        return self._parent
+
+
+class MayaContext(EmptyMayaContext):
     _work = flow.Parent()
 
     ICON = 'maya_tools'
@@ -613,27 +687,6 @@ class MayaContext(SmksObject):
         """
         return True, "No Sanity Check"
 
-    def on_maya_save(self):
-        """
-        Called before maya save
-        """
-        import maya.cmds as cmds
-
-        logger = logging.getLogger("kabaret.smks_studio.maya")
-
-        # Clean the scene from useless plugin
-        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
-            try:
-                logger.debug("Removing unknown plugin '{}'".format(plugin))
-                cmds.unknownPlugin(plugin, remove=True)
-            except RuntimeError as e:
-                logger.debug("Failed to remove unknown plugin '{}': {}".format(plugin, e))
-
-        try:
-            self._parent.on_maya_save()
-        except AttributeError:
-            pass
-
     def on_maya_load(self):
         """
         Called after maya is opened
@@ -660,9 +713,11 @@ class MayaContext(SmksObject):
             pass
 
         if os.environ.get("KABARET_FILE_LOCK") == "0":
-            res = maya_utils.cmds.confirmDialog(title='Save Scene?', \
-                                                message=' You just opened a non-locked scene. Do you want to lock it in your name ?', \
-                                                button=['Yes', 'No'])
+            res = maya_utils.cmds.confirmDialog(
+                title="Save Scene",
+                message="You just opened a non-locked scene. Do you want to lock it in your name ?",
+                button=["Yes", "No"]
+            )
             if res == "Yes":
                 maya_utils.cmds.file(save=True)
 
@@ -676,13 +731,11 @@ class MayaContext(SmksObject):
         except AttributeError:
             return None
 
-    def get_parent(self):
-        return self._parent
-
 
 class MayaWorkContext(MayaContext):
 
     with flow.group("Publish"):
+        scene_updater = flow.Child(ShowMayaSceneUpdaterAction)  # type: ShowMayaSceneUpdaterAction
         make_last_version_prod_ready_action = flow.Param().ui(hidden=True)
         sanity_checks = flow.Child(SanityChecksAction)
         check_supa_save = flow.Child(MayaCheckAndPublish).ui(label="Supa Save")
@@ -691,8 +744,43 @@ class MayaWorkContext(MayaContext):
     with flow.group("Inputs"):
         update_inputs = flow.Child(UpdateInputsAction)
 
+    def __init__(self, parent, name):
+        from qtpy import QtCore
+
+        super().__init__(parent, name)
+
+        # Timer to update scene updater every 30 minutes
+        self.update_timer = QtCore.QTimer()
+        self.update_timer.timeout.connect(self.update_scene_updater)
+        self.update_timer.start(1800000)  # 1800000 ms = 30 minutes
+
     def get_work(self):
         return self._parent
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        super().on_maya_load()
+
+        # Check if all inputs are up-to-date
+        if not self.is_all_up_to_date():
+            maya_utils.cmds.confirmDialog(
+                title="Old versions",
+                message="Some inputs are not in the latest version, check the Scene Updater for more info",
+                button=["Ok"],
+                icon="warning"
+            )
+
+    def is_all_up_to_date(self):
+        return all([kabaret_input.is_latest_version() for kabaret_input in self._work.get_task().inputs.mapped_items()])
+
+    def update_scene_updater(self):
+        logging.getLogger("kabaret.smks_studio.maya").debug("Updating scene updater data")
+        try:
+            self.scene_updater.update()
+        except AttributeError:
+            # Scene updater not initialized
+            pass
 
 
 class AddToSelectionSetAction(SmksAction):
@@ -1309,3 +1397,5 @@ class ImportAssignMayaDisplayShader(SmksAction):
     def run(self, button):
         from smks_studio.flow.burrow.project.asset.shading import import_and_assign_display_shader
         import_and_assign_display_shader(self.work.asset)
+
+

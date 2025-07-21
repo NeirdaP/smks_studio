@@ -11,7 +11,7 @@ from smks_kabaret.utils import copy_param, copy_child
 from smks_studio.flow.common.action.edit_action import EditAction
 from smks_studio.flow.common.action.maya import MayaEdit
 from smks_studio.flow.common.action.houdini import HoudiniEdit
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.maya_client_actions import EmptyMayaContext
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.action.krita import KritaEdit
 from smks_studio.flow.common.action.resolve import ResolveEdit
@@ -21,17 +21,6 @@ from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, RVPlayer, MrViewer
 from smks_studio.flow.common.action.video import ConvertVideoAction
 from smks_studio.utils.file import is_image
-
-
-class EmptyMayaContext(MayaContext):
-
-    def get_edited_object(self):
-        return None
-
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        maya_utils.apply_maya_settings(self.root().project().settings.as_dict(), messager=print)
 
 
 class OpenEmptyMayaAction(MayaEdit):

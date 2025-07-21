@@ -15,6 +15,7 @@ from smks_studio.flow.common.task.product_task import ProductTask
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
+from smks_studio.flow.common.file import versioning
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.versioning import Versionable, VersionChoice
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
@@ -377,7 +378,7 @@ class SendToProdTracker(ProdTrackerAction):
 
     def send_to_prod_tracker(
             self, prod_tracker_task_id, preset=None,
-            status=None, comment="", render_version="PROD_READY"
+            status=None, comment="", render_version=versioning.PROD_READY
     ):
         """
         Main function called by the main _process method of this class
@@ -423,7 +424,7 @@ class SendToProdTracker(ProdTrackerAction):
         raise NotImplementedError()
 
     def create_preview_movie(
-        self, preset, fps, supa_burnin=False, render_version="PROD_READY", duration=None
+        self, preset, fps, supa_burnin=False, render_version=versioning.PROD_READY, duration=None
     ):
         """
         Creates a preview movie with the images contained in the product folder
@@ -748,7 +749,7 @@ class SendToProdTracker(ProdTrackerAction):
             new_filename = re.sub(frame_expr, str(i + 1).zfill(n_digits), file)
             os.rename(os.path.join(source_folder, file), os.path.join(source_folder, new_filename))
 
-    def get_product_images_info(self, render_version="PROD_READY"):
+    def get_product_images_info(self, render_version=versioning.PROD_READY):
         """
         :return: tuple (sequence directory, start frame, duration)
         """

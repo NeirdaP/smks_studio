@@ -5,7 +5,7 @@ import logging
 import os
 from kabaret import flow
 from smks_kabaret.flow import SmksConnection
-from smks_studio.flow.supa_nexus.dpa.file.input import BaseInput
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
 class ActorProductChoice(flow.values.ChoiceValue):
@@ -116,7 +116,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
                 return
 
 
-class AssetActorInput(BaseInput):
+class AssetActorInput(ProductRefInput):
 
     ICON = "asset"
 
@@ -124,7 +124,20 @@ class AssetActorInput(BaseInput):
 
     asset = SmksConnection(flow.Object).ui(editable=False)
     cast_id = flow.Param().ui(editable=False)
-    actor = flow.Param("", ActorProductChoice)  # type: ActorProductChoice
+    actor = flow.Param("", ActorProductChoice).watched()  # type: ActorProductChoice
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        if not self.product.get():
+            self.compute_product()
+
+    def child_value_changed(self, child_value):
+        if child_value is self.actor:
+            self.compute_product()
+
+    def compute_product(self):
+        self.product.set(self.actor.get_actor())
+
 
     def get_priority(self):
         if not self.asset.get():

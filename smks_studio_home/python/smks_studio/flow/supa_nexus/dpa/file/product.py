@@ -330,8 +330,8 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         :param in_repo: this parameter is actually relevant only for Reversion system which
         has a mirrored folder which is connected to the actual repo (it is faster to read from the
         actual repo)
-        :param ensure_version: In current supa systems, read version is named "PROD_READY", if ensure_version
-        is True, ensure to get "PROD_READY" version and if not exists it raise an error, otherwise it
+        :param ensure_version: In current supa systems, read version is named "PREADY", if ensure_version
+        is True, ensure to get "PREADY" version and if not exists it raise an error, otherwise it
         returns the last available version
         :rtype: str
         """
