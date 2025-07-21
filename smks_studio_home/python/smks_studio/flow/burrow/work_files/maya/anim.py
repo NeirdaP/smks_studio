@@ -475,7 +475,7 @@ class BaseMayaAnimWork(MayaWork):
             existing = [namespace for namespace in cmds.namespaceInfo(listOnlyNamespaces=True) if '_id' in namespace]
 
             for i, ipt in enumerate(self._task.inputs.mapped_items()):
-                if isinstance(ipt, ProductRefInput):
+                if type(ipt) is ProductRefInput:
                     continue
                 try:
                     existing.remove(ipt.namespace.get())
