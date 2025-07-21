@@ -541,7 +541,7 @@ class BaseMayaAnimWork(MayaWork):
         reference = ''
 
         vs_system = self.root().project().versioning_system()
-        if isinstance(input, ProductRefInput):
+        if type(input) is ProductRefInput:
             return
 
         if isinstance(input, AssetActorInput):
