@@ -80,6 +80,8 @@ class ItemData:
     def is_up_to_date(self):
         items = self.children
         items.append(self)
+        if not self.available_versions:
+            return False
 
         return all([item.version in (
             self.available_versions[0],
