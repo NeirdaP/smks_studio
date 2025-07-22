@@ -1367,7 +1367,7 @@ class CreateTexturePreviewAction(SmksAction):
                         continue
                     list_reference_nodes = maya_utils.cmds.referenceQuery(reference, nodes=True)
                     if not list_reference_nodes:
-                        return
+                        continue
                     for ref_node in list_reference_nodes:
                         try:
                             if maya_utils.cmds.nodeType(ref_node) == "file":
