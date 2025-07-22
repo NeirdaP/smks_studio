@@ -1366,6 +1366,8 @@ class CreateTexturePreviewAction(SmksAction):
                     if "_CH_" not in ref_filename:
                         continue
                     list_reference_nodes = maya_utils.cmds.referenceQuery(reference, nodes=True)
+                    if not list_reference_nodes:
+                        return
                     for ref_node in list_reference_nodes:
                         try:
                             if maya_utils.cmds.nodeType(ref_node) == "file":
