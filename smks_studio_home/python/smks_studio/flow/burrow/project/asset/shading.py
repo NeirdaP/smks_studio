@@ -635,6 +635,5 @@ def import_and_assign_display_shader(asset, namespace="MayaDisplayShader"):
         for obj in assignation.split(";"):
             shapes = utils.cmds.ls("*" + obj.split(":")[-1], recursive=True)
             for shape in shapes:
-                if shape.split(":")[0] not in asset.casting.mapped_names():  # exclude shapes from casting
-                    relative = utils.cmds.listRelatives(shape, parent=True, fullPath=True)
-                    utils.cmds.sets(relative, e=True, forceElement=shading_engine)
+                relative = utils.cmds.listRelatives(shape, parent=True, fullPath=True)
+                utils.cmds.sets(relative, e=True, forceElement=shading_engine)
