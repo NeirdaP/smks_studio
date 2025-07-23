@@ -548,17 +548,13 @@ class MayaConfoRenderWork(MayaWork):
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
             )
             namespace_content = set(namespace_content)
-            try:
-                namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
-            except IndexError:
-                raise RuntimeError(
-                    "An error occurred, please open the animation scene, "
-                    "publish/make it prod ready and redo the exports\n"
-                    "If it persists, contact support.\n\n"
-                    "Extra Info: {}: {} objects. roots: {}".format(
-                        namespace, len(namespace_content), len(namespace_dict["roots"])
-                    )
-                )
+            namespace_gpu_root = list(namespace_content - namespace_dict["roots"])
+            if not namespace_gpu_root:
+                logger.warning(f"Asset '{namespace}' has no content in ActorGPUBaked alembic")
+                continue
+            else:
+                namespace_gpu_root = namespace_gpu_root[0]
+
             # Check if roots are empty, if it is, it means proxy actor is empty.
             # We cant just let the cmds.parent happen even if given objects is None,
             # as if None is given, it will parent selection instead and we don't want that
@@ -573,7 +569,6 @@ class MayaConfoRenderWork(MayaWork):
 
             if namespace_dict["parent"]:
                 maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
-
 
     def make_parent_object_from_asset_ref(self, asset_ref):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
