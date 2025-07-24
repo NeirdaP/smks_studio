@@ -662,9 +662,7 @@ class MayaContext(EmptyMayaContext):
             task = self.get_task()
             return task.status.oid() if task else None
         elif relation is MayaContext.supa_save:
-            return self._work.file.publish.oid()
-        elif relation is MayaContext.make_last_version_prod_ready_action:
-            return self._work.file.make_version_prod_ready_action.oid()
+            return self.get_edited_object().publish.oid()
 
     def get_main_window(self):
         try:
@@ -676,7 +674,7 @@ class MayaContext(EmptyMayaContext):
 
     def get_edited_object(self):
         try:
-            return self._parent.scene
+            return self._parent.file
         except AttributeError:
             return self._parent
 
@@ -753,6 +751,11 @@ class MayaWorkContext(MayaContext):
         self.update_timer = QtCore.QTimer()
         self.update_timer.timeout.connect(self.update_scene_updater)
         self.update_timer.start(1800000)  # 1800000 ms = 30 minutes
+
+    def get_child_relative_oid(self, relation):
+        super().get_child_relative_oid(relation)
+        if relation is MayaContext.make_last_version_prod_ready_action:
+            return self.get_edited_object().make_version_prod_ready_action.oid()
 
     def get_work(self):
         return self._parent
