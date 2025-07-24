@@ -89,8 +89,8 @@ class SceneUpdaterView(QtWidgets.QTreeView):
                     inputs_items_data.append(item_data)
 
         menu = QtWidgets.QMenu()
-        update_to_lasted_label = "Update to latest"
-        update_to_latest_action = QtWidgets.QAction(update_to_lasted_label, self)
+        update_to_latest_label = "Update to latest"
+        update_to_latest_action = QtWidgets.QAction(update_to_latest_label, self)
         update_to_latest_action.setIcon(resources.get_icon(("icons.flow", "up_arrow")))
         menu.addAction(update_to_latest_action)
 
@@ -112,8 +112,9 @@ class SceneUpdaterView(QtWidgets.QTreeView):
         if all([item.available_versions for item in inputs_items_data]):
             update_to_latest_action.triggered.connect(partial(self.controller.update_to_latest, inputs_items_data))
         else:
+            print([item.available_versions for item in inputs_items_data])
             update_to_latest_action.setDisabled(True)
-            update_to_latest_action.setText(f"{update_to_latest_action} (Versions not for selection)")
+            update_to_latest_action.setText(f"{update_to_latest_label} (No version available for selection)")
 
         if all([versioning.HERO in item.available_versions for item in inputs_items_data]):
             change_to_hero_action.triggered.connect(partial(self.controller.change_to_hero, inputs_items_data))

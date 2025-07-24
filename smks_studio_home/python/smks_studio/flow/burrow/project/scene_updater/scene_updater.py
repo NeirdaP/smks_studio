@@ -209,7 +209,10 @@ class MayaSceneUpdater(QtWidgets.QWidget):
             inputs_data = item_data.children or [item_data]
             for input_data in inputs_data:
                 input_name = getattr(input_data, NAME_LABEL.lower())
-                latest_version = input_data.available_versions[0]
+                available_versions = input_data.available_versions
+                if not available_versions:
+                    continue
+                latest_version = available_versions[0]
                 self.change_input_version(input_name, latest_version)
         self.update()
 
@@ -398,18 +401,8 @@ class MayaSceneUpdater(QtWidgets.QWidget):
         settings.setValue("sort_order", int(header.sortIndicatorOrder()))
 
         # Save expanded items
-        expanded = []
-
-        model = self.model
-
-        def walk(index):
-            for row in range(model.rowCount(index)):
-                child = model.index(row, 0, index)
-                if self.view.isExpanded(child):
-                    expanded.append(model.data(child))
-                walk(child)
-
-        walk(QtCore.QModelIndex())
+        expanded = self.get_expanded_items()
+        print(f"saving expander with {expanded}")
         settings.setValue("expanded_items", expanded)
 
     def load_view_settings(self):
@@ -434,16 +427,44 @@ class MayaSceneUpdater(QtWidgets.QWidget):
 
         # Load expanded items
         expanded = settings.value("expanded_items", [])
+        self.restore_expanded_items(expanded)
 
+    def get_expanded_items(self):
         model = self.model
+        proxy = self.filter_proxy_model
+        expanded = []
 
         def walk(index):
             for row in range(model.rowCount(index)):
                 child = model.index(row, 0, index)
-                if model.data(child) in expanded:
-                    self.view.expand(child)
+                proxy_index = proxy.mapFromSource(child)
+
+                if proxy_index.isValid() and self.view.isExpanded(proxy_index):
+                    item = model.itemFromIndex(child)
+                    item_data = item.data(QtCore.Qt.UserRole + 1)
+                    if item_data:
+                        expanded.append(item_data.as_dict())
+
                 walk(child)
 
         walk(QtCore.QModelIndex())
+        return expanded
 
+    def restore_expanded_items(self, expanded: list):
+        model = self.model
+        proxy = self.filter_proxy_model
 
+        def walk(index):
+            for row in range(model.rowCount(index)):
+                child = model.index(row, 0, index)
+                item = model.itemFromIndex(child)
+                item_data = item.data(QtCore.Qt.UserRole + 1)
+                print(item_data.as_dict())
+                print(item_data.as_dict() in expanded)
+                if item_data.as_dict() in expanded:
+                    proxy_index = proxy.mapFromSource(child)
+                    if proxy_index.isValid():
+                        self.view.expand(proxy_index)
+                walk(child)
+
+        walk(QtCore.QModelIndex())

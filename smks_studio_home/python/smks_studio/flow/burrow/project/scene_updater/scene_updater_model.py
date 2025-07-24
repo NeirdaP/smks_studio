@@ -44,6 +44,15 @@ class ItemData:
     def __repr__(self):
         return f"<ItemData name={self.name} version={self.version} product_type={self.product_type}>"
 
+    def as_dict(self):
+        return dict(
+            name=self.name,
+            version=self.version,
+            product_type=self.product_type,
+            product_name=self.product_name,
+            enabled=self.enabled,
+        )
+
     def set_children(self, children):
         """
         Args:
@@ -146,7 +155,7 @@ class SceneUpdaterModel(QtGui.QStandardItemModel):
         if not data.available_versions or version_item.text() not in (
                 data.available_versions[0],
                 versioning.HERO,
-                versioning.PROD_READY):
+            ):
             version_item.setForeground(QtGui.QBrush(QtGui.QColor(color.ERROR_COLOR)))
         else:
             version_item.setForeground(QtGui.QBrush(QtGui.QColor(color.VALID_COLOR)))
@@ -189,6 +198,10 @@ class SceneUpdaterModel(QtGui.QStandardItemModel):
                 if found:
                     return found
         return None
+
+    def flags(self, index):
+        # Return default flags but exclude ItemIsEditable
+        return QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled
 
 
 class RecursiveFilterProxyModel(QtCore.QSortFilterProxyModel):
