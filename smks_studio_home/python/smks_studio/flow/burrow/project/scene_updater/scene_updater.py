@@ -288,8 +288,10 @@ class MayaSceneUpdater(QtWidgets.QWidget):
         for item_data in items_data:
             inputs_data = item_data.children or [item_data]
             for input_data in inputs_data:
-                nodes = maya_utils.cmds.referenceQuery(f"{input_data.name}RN", nodes=True)
-                maya_utils.cmds.select(nodes, add=True)
+                nodes = maya_utils.cmds.referenceQuery(f"{input_data.name}RN", nodes=True, dagPath=True)
+                nodes = [node for node in nodes if maya_utils.cmds.objectType(node) == "transform"]
+                root_nodes = maya_utils.roots_of(nodes)
+                maya_utils.cmds.select(root_nodes, add=True)
 
     def toggle_enabled(self, items_data):
         """
@@ -402,7 +404,6 @@ class MayaSceneUpdater(QtWidgets.QWidget):
 
         # Save expanded items
         expanded = self.get_expanded_items()
-        print(f"saving expander with {expanded}")
         settings.setValue("expanded_items", expanded)
 
     def load_view_settings(self):
@@ -459,8 +460,6 @@ class MayaSceneUpdater(QtWidgets.QWidget):
                 child = model.index(row, 0, index)
                 item = model.itemFromIndex(child)
                 item_data = item.data(QtCore.Qt.UserRole + 1)
-                print(item_data.as_dict())
-                print(item_data.as_dict() in expanded)
                 if item_data.as_dict() in expanded:
                     proxy_index = proxy.mapFromSource(child)
                     if proxy_index.isValid():
