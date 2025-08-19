@@ -159,7 +159,7 @@ class VersaSystem(VersioningSystem):
         shutil.copyfile(file_path, bck_file)
         self.clean_backup_dir()
 
-    def send_command(self, message, timeout=20):
+    def send_command(self, message, timeout=60):
         logger = logging.getLogger("kabaret.smks_studio.versa")
         logger.debug(f"Sending command '{message}' to versa")
 
