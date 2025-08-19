@@ -293,7 +293,7 @@ class ExportRenderLayers(ExportJson):
 
 
 class ImportRenderSettings(ImportFromJson):
-    DEFAULT_MESSAGE = "Import Aovs in the current scene"
+    DEFAULT_MESSAGE = "Import render settings in the current scene"
     json_name = flow.Param([], AvailableRenderSettings).ui(label="Render Settings")
 
     def json_map(self):
