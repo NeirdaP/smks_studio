@@ -11,6 +11,7 @@ import shutil
 import socket
 import time
 from threading import Thread
+import stat
 
 import select
 from six import string_types as basestring
@@ -25,6 +26,17 @@ DATA_BITS_CHUNK = 2048
 # If VersaError happens because the retrieved data is too big,
 # raising the RETRIEVE_DATA_COUNT_LIMIT value will fix the problem
 RETRIEVE_DATA_COUNT_LIMIT = 150
+
+
+READ_ONLY_RIGHTS = stat.S_IRUSR | stat.S_IRGRP
+DEFAULT_RIGHTS = READ_ONLY_RIGHTS | stat.S_IWUSR | stat.S_IWGRP
+ALL_RIGHTS = DEFAULT_RIGHTS | stat.S_IROTH | stat.S_IWOTH
+
+
+READ_ONLY_RIGHTS_DIR = READ_ONLY_RIGHTS | stat.S_IXUSR | stat.S_IXGRP
+RESTRICTED_USER_DIR_RIGHTS = READ_ONLY_RIGHTS_DIR | stat.S_IWUSR
+DEFAULT_RIGHTS_DIR = READ_ONLY_RIGHTS_DIR | stat.S_IWUSR | stat.S_IWGRP
+ALL_RIGHTS_DIR = DEFAULT_RIGHTS_DIR | stat.S_IROTH | stat.S_IWOTH | stat.S_IXOTH
 
 
 class VersaFileWatcher(Thread):
@@ -206,7 +218,7 @@ class VersaSystem(VersioningSystem):
                 )
                 return
         else:
-            logger.warning("The command {} receive no response from Versa".format(message))
+            logger.warning(f"The command {message} receive no response from Versa")
             return None
 
     def is_versioned(self, file):
@@ -216,10 +228,15 @@ class VersaSystem(VersioningSystem):
         try:
             return self.files_id[file] > 0
         except KeyError:
-            result = self.send_command('file_id "%s"' % file)
+            result = self.send_command(f'file_id "{file}"')
             return result and result > 0
 
     def add_to_versioning(self, file):
+        """
+        Adds given file to versioning, also ensures file exists in file system
+        Args:
+            file (smks_studio.flow.common.file.versioning.Versionable): versionable file
+        """
         from subprocess import list2cmdline
 
         file_path = file.path()
@@ -227,6 +244,8 @@ class VersaSystem(VersioningSystem):
             os.makedirs(os.path.dirname(file_path))
         except OSError:
             pass
+
+        self.ensure_file_exists(file)
 
         if self.is_versioned(file):
             return
@@ -415,3 +434,21 @@ class VersaSystem(VersioningSystem):
             return self.send_command("version_path \"%s\" \"%s\"" % (file, version))
         else:
             return self.send_command("revision_path %s" % revision)
+
+    def ensure_file_exists(self, file):
+        """
+        Ensures given file exists in file system
+        Args:
+            file (File):
+        """
+        file_path = file.path()
+        if not os.path.exists(file_path):
+            if file.is_folder():
+                try:
+                    os.makedirs(os.path.dirname(file_path), exist_ok=True, mode=ALL_RIGHTS_DIR)
+                except OSError:
+                    pass
+
+            else:
+                os.makedirs(os.path.dirname(file_path), exist_ok=True, mode=ALL_RIGHTS_DIR)
+                os.close(os.open(file_path, os.O_CREAT | os.O_WRONLY, ALL_RIGHTS))
