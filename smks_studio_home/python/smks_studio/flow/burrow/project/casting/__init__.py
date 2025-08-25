@@ -283,7 +283,7 @@ class AddAssetToCasting(flow.ConnectAction):
                 if asset:
                     self._casting.add_asset(asset, cast_id=cast_id, origin="User DnD")
                     # Add parent entity to the corresponding map of the added asset
-                    cast_in = self._casting.get_corresponding_cast_in_map_for_entity(o)
+                    cast_in = self._casting.get_corresponding_cast_in_map_for_entity(asset)
                     entity = self._casting.get_entity()
                     cast_in.add_to_cast_in(entity)
 
