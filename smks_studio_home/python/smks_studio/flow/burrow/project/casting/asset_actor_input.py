@@ -170,22 +170,6 @@ class AssetActorInput(ProductRefInput):
             return actor.file
         return None
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
-        if not self.asset.get():
-            return ""
-        actor = self.actor.get_actor()
-        version = version or self.version.get()
-        vs_system = self.root().project().versioning_system()
-        if actor:
-            if not version or version == vs_system.get_prod_ready_version():
-                path = actor.file.get_direct_read_path(revision_path, in_repo)
-                if os.path.exists(path):
-                    return path
-                return actor.file.path()
-            else:
-                return actor.get_version_path(version)
-        return ""
-
     def path(self):
         if not self.asset.get():
             return ""

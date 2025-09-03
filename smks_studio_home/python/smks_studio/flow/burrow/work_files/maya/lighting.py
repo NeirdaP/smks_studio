@@ -427,14 +427,9 @@ class MayaConfoRenderWork(MayaWork):
 
         from smks_studio.flow.supa_nexus.dpa.file.input import SetRenderActorInput
 
-        if isinstance(input, ProductRefInput):
-            product = input.product.get()
-            self.ingest_product_ref_input(worker, product, input)
-
-        elif isinstance(input, SetRenderActorInput):
+        if isinstance(input, SetRenderActorInput):
             for ipt in input.actors.mapped_items():
-                product = ipt.product.get()
-                self.ingest_product_ref_input(worker, product, ipt)
+                super()._ingest_input(worker, main_source_path, ipt, is_update)
 
         else:
             super()._ingest_input(worker, main_source_path, input, is_update)

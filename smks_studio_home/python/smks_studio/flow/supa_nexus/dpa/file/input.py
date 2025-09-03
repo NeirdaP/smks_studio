@@ -220,6 +220,22 @@ class ProductRefInput(BaseInput):
             return False
         return self.version.get() in [available_versions[0], versioning.HERO]
 
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
+        product = self.product.get()
+        if not product:
+            return ""
+
+        version = version or self.version.get()
+        vs_system = self.root().project().versioning_system()
+
+        if not version or version == vs_system.get_prod_ready_version():
+            path = product.file.get_direct_read_path(revision_path, in_repo)
+            if os.path.exists(path):
+                return path
+            return product.file.path()
+        else:
+            return product.get_version_path(version)
+
 
 class RenderActorChoice(flow.values.ChoiceValue):
 
