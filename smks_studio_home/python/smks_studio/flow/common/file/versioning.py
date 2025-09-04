@@ -463,7 +463,7 @@ class VersioningSystem(smks_flow.SmksObject):
         :param str version: get the path for the specified version, if empty or None,
         will get the prod ready version by default
         """
-        version = version or self.get_prod_ready_version()
+        version = version or self.get_hero_version()
         if revision_path:
             path = self.get_path(file, revision=self.get_version_revision(file, version), in_repo=in_repo)
         else:
