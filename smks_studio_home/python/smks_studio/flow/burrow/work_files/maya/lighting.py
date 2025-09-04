@@ -427,51 +427,47 @@ class MayaConfoRenderWork(MayaWork):
 
         from smks_studio.flow.supa_nexus.dpa.file.input import SetRenderActorInput
 
-        if isinstance(input, SetRenderActorInput):
-            for ipt in input.actors.mapped_items():
-                super()._ingest_input(worker, main_source_path, ipt, is_update)
+        if isinstance(input, ProductRefInput):
+            product = input.product.get()
+            self.ingest_product_ref_input(worker, product, input)
 
-        else:
-            super()._ingest_input(worker, main_source_path, input, is_update)
+        elif isinstance(input, SetRenderActorInput):
+            for ipt in input.actors.mapped_items():
+                product = ipt.product.get()
+                self.ingest_product_ref_input(worker, product, ipt)
 
     def ingest_product_ref_input(self, worker, product, input):
+        """
+        Ingests product ref inputs
+        MayaActorGPUBaked and MayaActorAnimBaked need specific treatments in this task,
+        as they also need their shaders to be assigned
+        """
         from smks_studio.flow.burrow.products.maya.baked import MayaActorGPUBaked, MayaActorAnimBaked
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         if isinstance(product, MayaActorGPUBaked):
-            self.ingest_actor_gpu_baked(product, worker)
+            self.ingest_actor_gpu_baked(product, input.version.get(), worker)
         elif isinstance(product, MayaActorAnimBaked):
             parent = self.make_parent_object_from_product_input(input)
-            self.ingest_actor_anim_baked(product, parent, worker)
+            self.ingest_actor_anim_baked(product, parent, input.version.get(), worker)
         else:
             maya_utils.ensure_reference(
                 product.get_direct_read_path(),
                 namespace=input.namespace.get()
             )
 
-    def ingest_actor_set_baked(self, product, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.cmds.namespace(add=product.namespace.get())
-        for set_alembic in product.set_alembics.mapped_items():
-            if isinstance(set_alembic, MayaSetActorAnimBaked):
-                parent = self.make_parent_object_from_set_alembic(set_alembic)
-                self.ingest_actor_anim_baked(set_alembic, parent, worker)
-            else:
-                self.ingest_actor_gpu_baked(set_alembic, worker)
-
-    def ingest_actor_anim_baked(self, product, parent, worker):
+    def ingest_actor_anim_baked(self, product, parent, version, worker):
         import os
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         namespace = product.namespace.get()
 
-        product_path = product.get_direct_read_path().replace("\\", "/")
         # Check if a corresponding render actor exists in inputs
 
         asset = product.asset_from.get()
         if isinstance(product.asset_from.get(), CameraAsset):
             maya_utils.ensure_reference(
-                product.get_direct_read_path(),
+                product.get_direct_read_path(version=version),
                 namespace=namespace,
                 parent=parent)
             return
@@ -491,13 +487,13 @@ class MayaConfoRenderWork(MayaWork):
             pass
 
         maya_utils.ensure_reference(
-            product.get_direct_read_path(),
+            product.get_direct_read_path(version=version),
             namespace=namespace,
             parent=parent
         )
         import_and_assign_render_shader(asset, namespace=f"{namespace}:shd")
 
-    def ingest_actor_gpu_baked(self, product, worker):
+    def ingest_actor_gpu_baked(self, product, version, worker):
 
         # Here we will parent the actor renders under the groups created by the gpu alembic
         # To do so, we use namespaces to match actor renders to their corresponding groups in the gpu alembic
@@ -536,7 +532,7 @@ class MayaConfoRenderWork(MayaWork):
                 parent = self.make_parent_object_from_asset_ref(asset_ref)
             actor_roots_dict[namespace] = {"roots": set(render_actor_roots), "parent": parent}
 
-        maya_utils.import_alembic(product.get_direct_read_path())
+        maya_utils.import_alembic(product.get_direct_read_path(version=version))
 
         for namespace, namespace_dict in actor_roots_dict.items():
             namespace_content = maya_utils.roots_of(
