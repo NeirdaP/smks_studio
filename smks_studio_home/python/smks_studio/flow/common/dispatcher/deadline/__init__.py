@@ -32,12 +32,17 @@ class OpenMonitor(SmksAction):
         import os
         bin_folder = os.path.join(self._deadline.client_path.get(), "bin")
 
-        environ = dict((key, value) for key, value in os.environ.items() if 'py' not in key.lower())        
-        subprocess.Popen(["deadlinemonitor",
-            "-imageviewer1", "C:/software/OpenRV/bin/rv.exe",
-            "-imageviewerargs1", "{SEQ#}",
-            "-imageviewername1", "RV",
-            "-preferredviewer", "1"],
+        environ = dict((key, value) for key, value in os.environ.items() if 'py' not in key.lower())
+
+        subprocess.Popen(
+            [
+                "deadlinemonitor",
+                "-repository", self._deadline.repository_path.get(),
+                "-imageviewer1", "C:/software/OpenRV/bin/rv.exe",
+                "-imageviewerargs1", "{SEQ#}",
+                "-imageviewername1", "RV",
+                "-preferredviewer", "1"
+            ],
             cwd=bin_folder, shell=True, env=environ)
         time.sleep(2)
 
@@ -110,8 +115,11 @@ class Deadline(Dispatcher):
     def get_jobs_paths(self, jobs_ids):
         from .deadline_command import get_jobs_names
         return [
-            "{}/{}".format(self.root().project().name(), name)
-            for name in get_jobs_names(self.client_path.get(), jobs_ids)
+            f"{self.root().project().name()}/{name}"
+            for name in get_jobs_names(
+                deadline_client_path=self.client_path.get(),
+                deadline_repository_path=self.repository_path.get(),
+                jobs_ids=jobs_ids)
         ]
 
     def get_api_path(self):
@@ -174,22 +182,23 @@ class Deadline(Dispatcher):
             self.logger.warning("There is no machines for {}/{}".format(pool, group))
 
         content = [
-            "Plugin={}\n".format(plugin_name),
-            "Name={}\n".format(job_name),
-            "SceneFile={}\n".format(source_file),
-            "OutputDirectory0={}\n".format(destination_path),
-            "BatchName={}\n".format(' '.join(job_path)),
-            "Frames={}\n".format(frames),
-            "Pool={}\n".format(pool),
-            "Department={}\n".format(department),
-            "Group={}\n".format(group.lower()),
-            "Priority={}\n".format(max(min(priority, 100), 0)),
-            "ChunkSize={}\n".format(packet_size),
-            "ExtraInfoKeyValue0=smks_folder_oid={}\n".format(destination_oid),
-            "ExtraInfoKeyValue1=output_folder={}\n".format(destination_path),
-            "Comment={}\n".format(comment),
-            "OverrideJobFailureDetection={}\n".format("true" if override_job_error_limit else "false"),
-            "FailureDetectionJobErrors={}\n".format(job_error_limit)
+            f"NetworkRoot={self.repository_path.get()}\n",
+            f"Plugin={plugin_name}\n",
+            f"Name={job_name}\n",
+            f"SceneFile={source_file}\n",
+            f"OutputDirectory0={destination_path}\n",
+            f"BatchName={' '.join(job_path)}\n",
+            f"Frames={frames}\n",
+            f"Pool={pool}\n",
+            f"Department={department}\n",
+            f"Group={group.lower()}\n",
+            f"Priority={max(min(priority, 100), 0)}\n",
+            f"ChunkSize={packet_size}\n",
+            f"ExtraInfoKeyValue0=smks_folder_oid={destination_oid}\n",
+            f"ExtraInfoKeyValue1=output_folder={destination_path}\n",
+            f"Comment={comment}\n",
+            f"OverrideJobFailureDetection={'true' if override_job_error_limit else 'false'}\n",
+            f"FailureDetectionJobErrors={job_error_limit}\n"
         ]
 
         for i, folder in enumerate(job_path):
@@ -486,7 +495,10 @@ class Deadline(Dispatcher):
         )
 
         job = dict()
-        job["name"] = get_jobs_names(self.client_path.get(), [job_id])[0]
+        job["name"] = get_jobs_names(
+            deadline_client_path=self.client_path.get(),
+            deadline_repository_path=self.repository_path.get(),
+            jobs_ids=[job_id])[0]
         try:
             job["output_folder"] = get_job_attribute(self.client_path.get(), job_id, "OutputDirectory")
         except subprocess.CalledProcessError:
