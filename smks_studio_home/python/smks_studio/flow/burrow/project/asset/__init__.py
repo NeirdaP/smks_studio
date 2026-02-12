@@ -19,29 +19,26 @@ from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.settings.montage import Montage
-from smks_studio.utils.file import copy_folder
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask, TaskName
-from smks_studio.flow.common.task.tasks import Tasks, CopyAssetsAction
-from smks_studio.flow.common.entity import Entity, EntityWithMontage
+from smks_studio.flow.common.task.tasks import Tasks
+from smks_studio.flow.common.entity import Entity, EntityWithCastingAndMontage
 from smks_studio.utils import color
 from smks_studio.utils.flow_utils import ActionMirror
-from .actors import ActorizationTask
 from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
-from .ingest import IngestTask
-from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor, MayaProxyActor
+from .shading import MayaShadingTask, MayaRenderActor, MayaProxyActor
 from .mod import ModTask
 from .role import AssetRoleValue
 from .rig import RigTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from .facial import FacialTask
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
-from ..casting import Casting
+from ..casting import Casting, CastInAssets, CastInSets, CastInShots, CastInSequences
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel, SanityCheckResult
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
@@ -66,6 +63,18 @@ class IngestAction(ActionMirror):
         return super(IngestAction, self).run(button)
 
 
+class AssetTasksChoices(SmksMultiChoice):
+    def unfiltered_choices(self):
+        return [
+            ModTask.TYPENAME,
+            RigTask.TYPENAME,
+            FacialTask.TYPENAME,
+            TexturingTask.TYPENAME,
+            GroomAssetTask.TYPENAME,
+            MayaShadingTask.TYPENAME
+        ]
+
+
 class AssetTasks(Tasks):
     _asset = flow.Parent()
     TASK_COLORS = {
@@ -75,7 +84,6 @@ class AssetTasks(Tasks):
         TexturingTask.TYPENAME: (69, 130, 155, 255),
         GroomAssetTask.TYPENAME: (91, 69, 155, 255),
         MayaShadingTask.TYPENAME: (155, 69, 154, 255),
-        ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
 
     def columns(self):
@@ -90,7 +98,7 @@ class AssetTasks(Tasks):
         ))
 
     def _filter_item(self, item_name, filters, extra_filters):
-        if item_name.lower() in ["asset_status", "actorize"]:
+        if item_name.lower() in ["asset_status"]:
             return None
 
         item = super(AssetTasks, self)._filter_item(item_name, filters, extra_filters)
@@ -154,9 +162,6 @@ class OpenAssetProdTracker(OpenProdTracker):
 
 
 class AssetSourcesFolder(Browser):
-    """
-    Copied from smks_studio.flow.organ.project.bank.asset.AssetSourcesFolder
-    """
     asset = flow.Parent()
 
     def get_root_path(self):
@@ -193,7 +198,7 @@ class ChangePack(SmksAction):
     def get_child_relative_oid(self, relation):
         if relation is ChangePack.pack:
             # be sure to use correctly class attributes cause it refer to the Relation
-            return self._assets.add_task.pack.oid()
+            return self._assets.add_asset.pack.oid()
 
     def needs_dialog(self):
         return True
@@ -254,7 +259,7 @@ class MultiSanityChecksJob(MayaLocalJob):
                         asset.name()
                     )
                 )
-                task_type = asset.task_types.get(task_name)
+                task_type = asset.AVAILABLE_TASK_TYPES.get(task_name)
 
                 sanity_check_results = asset.execute_sanity_checks_for_task(task_type)
                 for sanity_check_name, sanity_check_result in sanity_check_results.items():
@@ -436,17 +441,10 @@ class SanityChecksJob(MayaLocalJob):
         self._parent.touch()
 
 
-class SanityChecksJobs(SingleRunningJobs):
-
-    @classmethod
-    def mapped_type(cls):
-        return SanityChecksJob
-
-
 class SanityChecksBatchAssetAction(SmksAction):
 
     ICON = "report"
-    _asset = flow.Parent()
+    _parent = flow.Parent()
     tasks = flow.Param([], SanityCheckBatchTaskChoice)
 
     def needs_dialog(self):
@@ -457,9 +455,24 @@ class SanityChecksBatchAssetAction(SmksAction):
         if button == self.CANCEL:
             return
 
-        job = self._asset.sanity_checks_jobs.create_job()
+        job = self._parent.create_job()
         job.tasks.set(self.tasks.get())
         job.submit()
+
+
+class SanityChecksJobs(SingleRunningJobs):
+
+    sanity_check_batch_action = flow.Child(SanityChecksBatchAssetAction).ui(
+        label="Sanity Check Batch",
+        hidden=True
+    )
+
+    @classmethod
+    def mapped_type(cls):
+        return SanityChecksJob
+
+
+
 
 
 class GenerateAssetAction(SmksAction):
@@ -477,16 +490,27 @@ class GenerateAssetAction(SmksAction):
             task = self._asset.get_task_of_type(task_type, create=True)
             work = task.get_default_work(create=True)
             work.initialize(
-                force=True, do_publish=True, do_validate=True
+                force=True, do_publish=True, make_prod_ready=True
             )
 
+class ModifyTags(flow.Action):
+    ICON = 'import_into_lib'
+    asset = flow.Parent()
 
-class Asset(EntityWithMontage):
+    def needs_dialog(self):
+        return False
+    
+    def run(self, button):
+        from smks_studio.gui.tags import TagsDialog
+        self.dialog = TagsDialog(self.asset, parent=self.root().session().main_window_manager.main_window)
+        self.dialog.show()
+
+
+class Asset(EntityWithCastingAndMontage):
     """
     Asset Object
 
     You create a task of these types:
-     * :py:class:`smks_studio.flow.burrow.project.asset.ingest.IngestTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.rig.RigTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.mod.ModTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.rig.FacialTask`
@@ -501,9 +525,7 @@ class Asset(EntityWithMontage):
         FacialTask: 31,
         TexturingTask: 40,
         GroomAssetTask: 42,
-        BlenderShadingTask: 45,
         MayaShadingTask: 45,
-        ActorizationTask: 50
     }
     TASK_TYPES_NAMES = [
         RigTask.TYPENAME,
@@ -513,6 +535,14 @@ class Asset(EntityWithMontage):
         GroomAssetTask.TYPENAME,
         MayaShadingTask.TYPENAME,
     ]
+    AVAILABLE_TASK_TYPES = {
+            RigTask.TYPENAME: RigTask,
+            ModTask.TYPENAME: ModTask,
+            FacialTask.TYPENAME: FacialTask,
+            TexturingTask.TYPENAME: TexturingTask,
+            GroomAssetTask.TYPENAME: GroomAssetTask,
+            MayaShadingTask.TYPENAME: MayaShadingTask,
+        }
 
     PREDEFINED_TASKS = ["Actors"]
 
@@ -528,16 +558,27 @@ class Asset(EntityWithMontage):
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
     pack = flow.Param("").ui(hidden=True)
-    role = flow.Param("", AssetRoleValue)  # type: AssetRoleValue
+    role = flow.Param("", AssetRoleValue).ui(hidden=True)  # type: AssetRoleValue
+    tags = flow.Param("").ui(editable=False).ui(hidden=True)
+    add_tags = flow.Child(ModifyTags).ui(label="Modify Tags", hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
     montage = flow.Child(AssetMontage).ui(hidden=True)
     casting = flow.Child(Casting).ui(show_filter=True)
+
+    with flow.group("Related Assets, Sets, Shots and Sequences"):
+        cast_in_assets = flow.Child(CastInAssets).ui(show_filter=True, label="Assets")
+        cast_in_sets = flow.Child(CastInSets).ui(show_filter=True, label="Sets")
+        cast_in_shots = flow.Child(CastInShots).ui(show_filter=True, label="Shots")
+        cast_in_sequences = flow.Child(CastInSequences).ui(show_filter=True, label="Sequences")
+
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=100, expanded=True)  # type: AssetTasks
 
-    sanity_check_batch_action = flow.Child(SanityChecksBatchAssetAction).ui(label="Sanity Check Batch")
-    change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
-    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
+    change_pack_action = flow.Child(ChangePack).ui(
+        label="Change Pack",
+        hidden=True
+    )
+    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction).ui(hidden=True)
     open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Mod")
     open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Texturing")
     open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Shading")
@@ -554,17 +595,6 @@ class Asset(EntityWithMontage):
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
         self.pack.set_default_value("")
-        settings = self.root().project().settings
-        shading_task_type = settings.get_shading_task_type()
-
-        self.task_types = {
-            RigTask.TYPENAME: RigTask,
-            ModTask.TYPENAME: ModTask,
-            FacialTask.TYPENAME: FacialTask,
-            TexturingTask.TYPENAME: TexturingTask,
-            GroomAssetTask.TYPENAME: GroomAssetTask,
-            shading_task_type.TYPENAME: shading_task_type,
-        }
 
         try:
             self.tasks.get_mapped("Product_Creation")
@@ -573,8 +603,19 @@ class Asset(EntityWithMontage):
         else:
             self.tasks.remove("Product_Creation")
 
+        # Backwards compatibility for tags str -> list
+        if self.get_tags() and isinstance(self.get_tags(), str):
+            self.set_tags([tag for tag in self.get_tags().split(",")])
+
     def get_casting(self):
         return self.casting
+    
+    def set_tags(self, tags):
+        self.tags.set(tags)
+        self._assets.touch()
+
+    def get_tags(self):
+        return self.tags.get()
 
     def change_pack(self, pack_name):
         project = self.root().project()
@@ -624,7 +665,7 @@ class Asset(EntityWithMontage):
         elif relation is Asset.open_rig:
             task = self.get_task_of_type(task_type=RigTask)
         elif relation is Asset.open_shading:
-            task = self.get_task_of_type(task_type=BlenderShadingTask)
+            task = self.get_task_of_type(task_type=MayaShadingTask)
 
         if not task:
             # Beware of returning Super if there are get_child_relative_oid in a parent
@@ -694,16 +735,14 @@ class Asset(EntityWithMontage):
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
-            type = self.task_types.get(name, AssetProductTask)
+            type = self.AVAILABLE_TASK_TYPES.get(name, AssetProductTask)
             self.tasks.change_type(name, type)
 
     def path_dirname(self):
         return os.path.join(super(Asset, self).path_dirname(), self.FOLDER)
 
     def available_task_types(self):
-        return dict(
-            (task.TYPENAME, task) for task in self.task_types.values()
-        )
+        return self.AVAILABLE_TASK_TYPES
 
     def get_task_type_priority(self):
         pass
@@ -744,9 +783,6 @@ class Asset(EntityWithMontage):
         self.reset_tasks_types()
         self.tasks.reset_task_order()
         for name in self.tasks.mapped_names():
-            if name == "Actorize":
-                continue
-
             type = self.tasks.get_mapped_type(name)
             if type is AssetProductTask or not issubclass(type, AssetProductTask):
                 self.tasks.remove(name)
@@ -833,6 +869,11 @@ class Asset(EntityWithMontage):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
         mod_task = self.get_task_of_type(ModTask)
         return mod_task.get_product_of_type(MayaModAlembic)
+
+    def get_render_shader(self):
+        from smks_studio.flow.burrow.project.asset.shading import MayaRenderShader
+        shading_task = self.get_task_of_type(MayaShadingTask, create=True)
+        return shading_task.get_product_of_type(MayaRenderShader, create=True)
 
     def get_thumbnail_path(self):
         tasks = self.get_tasks().mapped_items()
@@ -941,17 +982,6 @@ class Asset(EntityWithMontage):
         return sanity_check_results
 
 
-class LibraryTask(Asset):
-    ICON = "prop"
-
-    ASSET_TYPE = 'LIB'
-    ASSET_SHORT_TYPE = 'LB'
-    FOLDER = 'LIBS'
-    LONG_TYPE = ASSET_TYPE
-
-    TYPENAME = ASSET_TYPE
-
-
 class PropTask(Asset):
     ICON = "prop"
 
@@ -1054,19 +1084,19 @@ class CameraAsset(Asset):
 class GlobalSettings(SmksObject):
     ICON = "settings"
 
-    auto_validate_actor = flow.Param(True).ui(editor="bool")
+    auto_make_actor_prod_ready = flow.Param(True).ui(editor="bool")
 
     def reset(self):
-        self.auto_validate_actor.set(True)
+        self.auto_make_actor_prod_ready.set(True)
 
     def as_dict(self):
         ret = dict(
-            auto_validate_actor=self.auto_validate_actor.get(),
+            auto_make_prod_ready=self.auto_make_actor_prod_ready.get(),
         )
         return ret
 
     def set_settings(self, settings):
-        self.auto_validate_actor.set(settings.auto_validate_actor.get())
+        self.auto_make_actor_prod_ready.set(settings.auto_make_actor_prod_ready.get())
 
 
 class AssetsSettings(Settings):
@@ -1112,7 +1142,6 @@ class SyncFromProdTracker(ProdTrackerAction):
     FORCE = "Force Synchro"
 
     PROD_TRACKER_ASSET_TYPES = {
-        "Library": LibraryTask,
         "Props": PropTask,
         "Matte Painting": MattePaintingTask,
         "FX Assets": FXAssetTask,
@@ -1193,71 +1222,43 @@ class AssetsChoices(SmksMultiChoice):
         return self._assets.mapped_names()
 
 
-class IngestAssets(SmksAction):
-    _assets = flow.Parent()
-
-    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\ORIGINAL_S4\assets") \
-        .ui(editor="path", mode="d")
-    assets = flow.Param([], AssetsChoices)
-
-    DEFAULT_MESSAGE = "Update Asset from receptions"
-    OK = 'Ingest'
-
-    def get_ingest_folder_for_asset(self, asset):
-        root_folder = self.source_folder.get()
-        name = asset.source_name.get() or asset.name()
-        if isinstance(asset, LibraryTask):
-            source_folder = os.path.join(root_folder, PropTask.LONG_TYPE + 'S', name)
-            if not os.path.exists(source_folder):
-                source_folder = os.path.join(root_folder, CharTask.LONG_TYPE + 'S', name)
-        else:
-            source_folder = os.path.join(root_folder, asset.LONG_TYPE + 'S', name)
-        return source_folder
-
-    def process(self):
-        import time
-
-        max = len(self.assets.get())
-        logger = logging.getLogger("kabaret.smks_studio")
-
-        for i, asset_name in enumerate(self.assets.get()):
-            logger.info("Asset Ingesting %s %d/%d \nprogress:%s"
-                        % (asset_name, i + 1, max, 100 * i / max))
-            asset = self._assets.get_mapped(asset_name)
-            try:
-                ingest = asset.get_task("Ingest")
-            except flow.MappedNameError:
-                logger.debug("No Ingest Task for %s" % asset_name)
-            else:
-                source_folder = self.get_ingest_folder_for_asset(asset)
-                ingest.ingest_folder.source_folder.set(source_folder)
-                ingest.ingest_folder.run(ingest.ingest_folder.OK)
-                logger.info("Asset Ingesting %s %s \nprogress:%s"
-                            % (asset_name, ingest.ingest_folder.message.get(), 100 * i / max))
-                time.sleep(5)
-        logging.getLogger("kabaret.smks_studio").info("Asset Ingesting\nprogress:100")
-
-    def run(self, button):
-        import threading
-        threading.Thread(target=self.process).start()
-
-
 class AddAsset(AddTask):
-    _asset = flow.Parent()
-    task_name = flow.Param("", TaskName)
-    pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
+    ICON = 'add'
+    _assets = flow.Parent()
+    packs = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
                                                 "for now, existing packs corresponds to movies,\n"
                                                 "set it to the name of the project if you don't want "
                                                 "to assign it to a specific pack")
-
-    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(tooltip="Ensure asset exists "
-                                                                                  "in production tracker, "
-                                                                                  "and links it to the "
-                                                                                  "corresponding asset in kabaret")
-
-    role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(
+    roles = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(
         tooltip=AssetsSettings.__doc__
     )
+
+    def needs_dialog(self):
+        return False
+
+    def create_new_asset(self):
+        asset_name = self.name.text()
+        if not asset_name:
+            asset_name = self.asset_type.currentText()
+
+        if self._assets.has_mapped_name(self.name.text()):
+            self.set_warning_message("%r already exists" % self.name.text())
+            return None
+
+        asset = self._assets.add(asset_name, self._assets.available_task_types().get(self.asset_type.currentText()))
+        asset.role.set(self.role.currentText())
+        asset.set_tags(self.tags_edit.get_tags())
+        asset.ensure_path_exists()
+        self._assets.touch()
+        if self.prod_tracker.isChecked():
+            self._connect_task_to_prod_tracker(asset)
+
+    def create_new_asset_and_close(self):
+        self.create_new_asset()
+        self.close()
+
+    def close(self):
+        self.dialog.close()
 
     def get_label(self):
         return "asset"
@@ -1265,16 +1266,83 @@ class AddAsset(AddTask):
     def _add_task(self, connect_to_prod_tracker=False):
         asset = super(AddAsset, self)._add_task(connect_to_prod_tracker)
         if asset is not None:
-            asset.role.set(self.role.get())
+            asset.role.set(self.role.currentText())
+            asset.set_tags(self.tags_edit.get_tags())
         return asset
 
     def _connect_task_to_prod_tracker(self, asset):
         super(AddAsset, self)._connect_task_to_prod_tracker(asset)
-        asset.change_pack(self.pack.get())
+        asset.change_pack(self.pack.currentText())
 
     def get_buttons(self):
         self.message.set("Add an asset (separate with spaces to add several assets):")
         return [self.CANCEL, self.OK, self.OK_N_CONTINUE]
+
+    def build_add_asset_dialog(self):
+        from qtpy import QtWidgets
+        from smks_studio.gui.tags import TagsEdit
+
+        self.dialog = QtWidgets.QDialog(self.root().session().main_window_manager.main_window)
+
+        main_layout = QtWidgets.QVBoxLayout(self.dialog)
+        param_layout = QtWidgets.QGridLayout()
+        button_layout = QtWidgets.QHBoxLayout()
+
+        main_layout.addWidget(QtWidgets.QLabel("Add an asset (separate with spaces to add several assets):", self.dialog))
+        asset_type_label = QtWidgets.QLabel("Asset Type", self.dialog)
+        param_layout.addWidget(asset_type_label, 0,0)
+        self.asset_type = QtWidgets.QComboBox(self.dialog)
+        self.asset_type.addItems(self.task_type.choices())
+        param_layout.addWidget(self.asset_type, 0,3)
+
+        role_label = QtWidgets.QLabel("Role", self.dialog)
+        param_layout.addWidget(role_label, 1,0)
+        self.role = QtWidgets.QComboBox(self.dialog)
+        self.role.addItems(self.roles.choices())
+        param_layout.addWidget(self.role, 1,3)
+
+        asset_name_label = QtWidgets.QLabel("Asset Name", self.dialog)
+        param_layout.addWidget(asset_name_label, 2,0)
+        self.name = QtWidgets.QLineEdit(self.dialog)
+        param_layout.addWidget(self.name, 2,3)
+
+        tags_label = QtWidgets.QLabel("Tags", self.dialog)
+        param_layout.addWidget(tags_label, 3,0)
+        self.tags_edit = TagsEdit(self.dialog)
+        self.tags_edit.set_existing_asset_tags([])
+        self.tags_edit.set_existing_global_tags(self._assets.get_global_tags())
+        param_layout.addWidget(self.tags_edit, 3,3)
+
+        pack_label = QtWidgets.QLabel("Pack", self.dialog)
+        param_layout.addWidget(pack_label, 4,0)
+        self.pack = QtWidgets.QComboBox(self.dialog)
+        self.pack.addItems(self.packs.choices())
+        param_layout.addWidget(self.pack, 4,3)
+
+        prod_tracker_label = QtWidgets.QLabel("Connect To Prod Tracker", self.dialog)
+        param_layout.addWidget(prod_tracker_label, 5,0)
+        self.prod_tracker = QtWidgets.QCheckBox(self.dialog)
+        param_layout.addWidget(self.prod_tracker, 5,3)
+
+        main_layout.insertLayout(1, param_layout)
+        cancel_button = QtWidgets.QPushButton("Cancel", self.dialog)
+        cancel_button.clicked.connect(self.close)
+        button_layout.addWidget(cancel_button)
+
+        add_button = QtWidgets.QPushButton("Add", self.dialog)
+        add_button.setStyleSheet("background-color: rgb(105,170,120); color: white")
+        add_button.clicked.connect(self.create_new_asset_and_close)
+        button_layout.addWidget(add_button)
+
+        add_continue_button = QtWidgets.QPushButton("Add And Keep Going", self.dialog)
+        add_continue_button.setStyleSheet("background-color: rgb(105,170,120); color: white")
+        add_continue_button.clicked.connect(self.create_new_asset)
+        button_layout.addWidget(add_continue_button)
+        main_layout.insertLayout(2, button_layout)
+    
+    def run(self, button):
+        self.build_add_asset_dialog()
+        self.dialog.show()
 
 
 class MultiSanityChecksBatchAction(SmksAction):
@@ -1299,6 +1367,13 @@ class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
 
+    AVAILABLE_ASSET_TYPES = {
+        PropTask.TYPENAME: PropTask,
+        MattePaintingTask.TYPENAME: MattePaintingTask,
+        CharTask.TYPENAME: CharTask,
+        CameraAsset.TYPENAME: CameraAsset,
+        FXAssetTask.TYPENAME: FXAssetTask
+    }
     settings = flow.Child(AssetsSettings)  # type: AssetsSettings
     default_cam = SmksConnection(CameraAsset)
 
@@ -1311,10 +1386,17 @@ class Assets(Tasks):
     sanity_check_batch = flow.Child(MultiSanityChecksBatchAction)
     _prod_tracker_id = flow.Param()
 
+    def get_global_tags(self):
+        global_tags = set()
+        for asset in self.mapped_items():
+            for tag in asset.get_tags():
+                global_tags.add(tag)
+        return list(global_tags)
+
     def columns(self):
         columns = super(Assets, self).columns()
         columns.insert(2, "Role")
-        columns.extend(["Compound", "Pack", "Connected"])
+        columns.extend(["Compound", "Pack", "Connected", "Tags"])
         return columns
 
     def _fill_row_cells(self, row, task):
@@ -1331,6 +1413,7 @@ class Assets(Tasks):
         row["Compound"] = compound_message
         row["Connected"] = connected_message
         row["Role"] = task.role.get()
+        row["Tags"] = task.get_tags()
 
     def mapped_type(cls):
         return Asset
@@ -1352,13 +1435,7 @@ class Assets(Tasks):
         style["Title_icon"] = ("icons.flow", task.ICON)
 
     def available_task_types(self):
-        return {
-            PropTask.TYPENAME: PropTask,
-            MattePaintingTask.TYPENAME: MattePaintingTask,
-            CharTask.TYPENAME: CharTask,
-            CameraAsset.TYPENAME: CameraAsset,
-            FXAssetTask.TYPENAME: FXAssetTask
-        }
+        return self.AVAILABLE_ASSET_TYPES
 
     def get_default_cam(self, create=True):
         """

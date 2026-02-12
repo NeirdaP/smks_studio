@@ -14,6 +14,8 @@ from smks_studio.flow.common.action.video import ConvertVideo
 from smks_studio.flow.common.file.blast import BlastPlayAction, PublishBlastAction
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.versioning import Versionable
+from smks_studio.flow.common.file import versioning
+
 from smks_studio.flow.common.file.video import Video
 from smks_studio.utils.file import file_modification_date
 from . import MakeMayaProductJob, MayaProduct
@@ -50,7 +52,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
 
     def send_to_prod_tracker(
             self, prod_tracker_task_id, preset=None,
-            status=None, comment="", render_version="VALID"
+            status=None, comment="", render_version=versioning.PROD_READY
     ):
 
         super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
@@ -200,9 +202,9 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                 sounds = self.get_sounds(source_path, start, duration)
 
                 try:
-                    version = self._product.get_valid_versions()[1]
+                    version = self._product.get_prod_ready_versions()[1]
                 except IndexError:
-                    version = self._product.get_valid_versions()[0]
+                    version = self._product.get_prod_ready_versions()[0]
 
                 version_entry = self._product.get_version_entry(version)
                 try:
@@ -263,7 +265,7 @@ class BlastVideo(Video):
 
 
 class MakeBlastProductJob(MakeMayaProductJob):
-    update_prod_tracker = flow.BoolParam(True)
+    update_prod_tracker = flow.BoolParam(True).ui(editable=False)
 
 
 class MayaAnimBlastProduct(MayaProduct):
@@ -274,9 +276,9 @@ class MayaAnimBlastProduct(MayaProduct):
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
 
-    play = flow.Child(BlastPlayAction)
+    play = flow.Child(BlastPlayAction).ui(hidden=True)
     _publish_blast = flow.Child(PublishBlastAction)
-    send_to_prod_tracker = flow.Child(SendAnimBlastToProdTracker)
+    send_to_prod_tracker = flow.Child(SendAnimBlastToProdTracker).ui(hidden=True)
 
     movie = flow.Child(BlastVideo)
 
@@ -313,10 +315,6 @@ class MayaAnimBlastProduct(MayaProduct):
 
     def update_products(self):
         self.folder.update_products_list()
-        try:
-            self.get_shot().sequence.update_bab()
-        except AttributeError:
-            pass
 
     def update_from_source(self, source, wait_timeout=0):
         return
@@ -442,14 +440,15 @@ class MayaAnimBlastProduct(MayaProduct):
         worker.message("Blast path: {}".format(blast.path))
 
         # Create Folder in server + version it
-        vs_system = self.root().project().versioning_system()
+        vs_system = self.root().project().versioning_system()  # type: smks_studio.flow.common.file.versioning.VersioningSystem
+
         next_version = blast_folder.compute_new_version(default_prefix="B")
 
         worker.message('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
         blast_folder.add_to_versioning()
         blast_folder.create_new_version(next_version, False)
         dst = blast_folder.get_version_path(next_version, in_repo=True)
-        vs_system.add_version_to_version(anim_scene, next_version, "HEAD")
+        vs_system.add_version_to_version(anim_scene, next_version, vs_system.get_hero_version())
 
         # check all files to send to server
         src_path = blast.seq_path()
@@ -496,9 +495,9 @@ class MayaAnimBlastProduct(MayaProduct):
             if not message:
                 message = "Initialize Product"
             if blast_folder.can_publish()[0]:
-                blast_folder.do_publish(message, also_validate=True)
+                blast_folder.do_publish(message, make_prod_ready=True)
             else:
-                blast_folder.do_validate_last_version()
+                blast_folder.make_last_version_prod_ready()
             blast_folder.touch()
         try:
             update_prod_tracker = job.update_prod_tracker.get()
@@ -511,7 +510,7 @@ class MayaAnimBlastProduct(MayaProduct):
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
-    def on_validate(self, rvs_file):
+    def on_prod_ready(self, rvs_file, *args, **kwargs):
         import threading
         import time
 
@@ -519,7 +518,7 @@ class MayaAnimBlastProduct(MayaProduct):
             time.sleep(2)
             threading.Thread(target=self.update_products).start()
             time.sleep(2)
-            super(MayaAnimBlastProduct, self).on_validate(rvs_file)
+            super(MayaAnimBlastProduct, self).on_prod_ready(rvs_file)
 
 
 class MayaLayoutBlastProduct(MayaAnimBlastProduct):

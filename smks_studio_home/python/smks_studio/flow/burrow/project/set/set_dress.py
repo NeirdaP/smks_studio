@@ -138,6 +138,11 @@ class SetDressTask(SetProductTask):
     TYPENAME = "SetDress"
     TASK_SHORT_TYPE = "SDR"
     ICON = "set"
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaActorAnimBaked,
+        MayaActorGPUBaked,
+        MayaSetActor
+    }
 
     asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(SetDressTaskTracker), 1)
@@ -147,9 +152,6 @@ class SetDressTask(SetProductTask):
         actors_to_bake = flow.Child(BakeGroup)
         export_set_dress_jobs = flow.Child(ExportDataJobs)
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
-
     def get_default_work_type(self, for_basename=''):
         return MayaSetDressWork
 
@@ -157,11 +159,7 @@ class SetDressTask(SetProductTask):
         return [MayaSetDressWork]
 
     def available_product_types(self):
-        return [
-            MayaActorAnimBaked,
-            MayaActorGPUBaked,
-            MayaSetActor
-        ]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -173,7 +171,7 @@ class SetDressTask(SetProductTask):
     def get_shot(self):
         return self._group
 
-    def on_validate(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         if isinstance(product, MayaSetDressWork):
             self.ensure_product_from_work(product, MayaSetActor)
             self.export_set_dress_data.generate_bakes()

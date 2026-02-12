@@ -4,30 +4,22 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
 from smks_kabaret.values.choices import SmksChoiceValue
+from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction
 from smks_studio.flow.burrow.project.asset.role import AssetSettingsByRole
 from smks_studio.flow.burrow.work_files.shading import MayaRenderSetChoice
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
-    ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
+    ImageSettings, ImageExtensionValue, RenderDeviceValue
 )
-from smks_studio.utils.flow_utils import convert_dict_to_flow_tree
-
-
-class BlenderRenderingSettings(SmksObject):
-    engine = flow.Param(BlenderEngineValue.default_value(), BlenderEngineValue)
-    device = flow.Param(RenderDeviceValue.default_value(), RenderDeviceValue)
-
 
 class RenderSoftwareChoice(SmksChoiceValue):
     MAYA = "Maya"
-    BLENDER = "Blender"
-    CHOICES = [MAYA, BLENDER]
+    CHOICES = [MAYA]
 
 
 class RenderEngineChoice(SmksChoiceValue):
-    RENDERMAN = "Renderman"
     ARNOLD = "Arnold"
-    CHOICES = [RENDERMAN, ARNOLD]
+    CHOICES = [ARNOLD]
 
 
 class RenderingSettings(SmksObject):
@@ -71,17 +63,10 @@ class CompositingSettings(SmksObject):
         return ret
 
 
-class MayaDefaultRenderSet(MayaRenderSetChoice):
-
-    def choices(self):
-        return super(MayaDefaultRenderSet, self).choices()[1:]
-
-
 class ShadingSettings(SmksObject):
     ICON = "settings"
 
-    maya_turn = flow.Param("", MayaDefaultRenderSet)
-    # BLENDER_TURN = flow.Param("", BlenderRenderSetChoices)
+    maya_turn = flow.Param("", MayaRenderSetChoice)
 
     def get_render_set_for(self, name, dcc=None, inherit_from_project=False):
         """
@@ -139,6 +124,7 @@ class BurrowImageSettings(ImageSettings):
 class AssetSettings(SmksObject):
     ICON = "settings"
     roles = flow.Child(AssetSettingsByRole).ui(expanded=True)
+    default_smooth_level = flow.IntParam(default_value=1).ui(tooltip=f"Define default level of smooth when a mod_output set is created (Min : 0 - Max : {AddToModOutputAction.MAX_SMOOTH_VALUE})")
 
 
 class NamingConventionChoices(flow.values.ChoiceValue):
@@ -152,8 +138,8 @@ class NamingConventionChoices(flow.values.ChoiceValue):
 
 class MainDCCChoice(flow.values.ChoiceValue):
 
-    MAYA, BLENDER = "MAYA", "BLENDER"
-    CHOICES = [MAYA, BLENDER]
+    MAYA = "MAYA"
+    CHOICES = [MAYA]
     DEFAULT = CHOICES[0]
 
 
@@ -164,7 +150,6 @@ class GlobalSettings(SmksObject):
     * Simulation Pre-roll: Frames count for the pre-roll, if set, the bake will take count the this number of frame before
     the actual start frame.
     * Bake Samples: inter frame value (e.g. 0,5 = bake one more frame between two frame (1 - 1,5 - 2 - 2,5...))
-    * Auto validate bake: If set to True/On, the Animation alembic cache will be validate after the bake.
     """
     ICON = "settings"
 
@@ -174,6 +159,7 @@ class GlobalSettings(SmksObject):
     bake_start_frame = flow.Param(None)
     bake_samples = flow.IntParam(1)
     simulation_preroll = flow.IntParam(101)
+    force_copy_vertices = flow.BoolParam(False)
 
     def reset(self):
         self.shots_start_frame.set(None)
@@ -264,17 +250,9 @@ class Settings(BaseSettings):
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
 
     def get_lighting_task_type(self):
-        from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask, MayaLightingTask
-        render_software = self.rendering.render_software.get()
-        if render_software == self.rendering.render_software.MAYA:
-            return MayaLightingTask
-        else:
-            return BlenderLightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import MayaLightingTask
+        return MayaLightingTask
 
     def get_shading_task_type(self):
-        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask, MayaShadingTask
-        render_software = self.rendering.render_software.get()
-        if render_software == self.rendering.render_software.MAYA:
-            return MayaShadingTask
-        else:
-            return BlenderShadingTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        return MayaShadingTask

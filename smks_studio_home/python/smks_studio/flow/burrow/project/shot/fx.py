@@ -9,9 +9,9 @@ from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.asset import MayaLayoutActor, MayaAnimActor
 from smks_studio.flow.burrow.project.asset.rig import MayaGPUCacheActor
-from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
 from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
 
 
 class InitRenderAction(flow.Action):
@@ -43,10 +43,15 @@ class FxTaskTracker(TaskTracker):
         return [fx]
 
 
-class FXTask(BlenderLightingTask):
+class FXTask(BaseLightingTask):
     TYPENAME = "FX"
     TASK_SHORT_TYPE = "FXS"
     ICON = "fxs"
+    AVAILABLE_PRODUCT_TYPES = {
+        HoudiniProduct,
+        HoudiniFxBlastProduct,
+        FXRenderProduct
+    }
     task_tracker = indexed_relation(flow.Child(FxTaskTracker), 1)
 
     @classmethod
@@ -64,7 +69,7 @@ class FXTask(BlenderLightingTask):
         return [MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor]
 
     def available_product_types(self):
-        return [HoudiniProduct, HoudiniFxBlastProduct, FXRenderProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return HoudiniProduct

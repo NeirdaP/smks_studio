@@ -1,6 +1,4 @@
-"""
-TODO: This file is globally a copy past from organ so it can contain some error
-"""
+
 import logging
 import os
 
@@ -21,12 +19,12 @@ from .edit import Edit
 
 
 class GlobalSettings(SmksObject):
-    """ Copy past from organ
+    """
     * Shots Start Frame: First frame of all shots, if None (not set), shots starts at the frame defined in montage
     * Bake Start Frame: Start frame of bake, if None (not set), the bake use the shot actual range
     * Simulation Preroll: Frames count for the preroll, if set, the bake will take count the this number of frame before
     the actual start frame.
-    * Auto validate bake: If set to True/On, the Animation alembic cache will be validate after the bake.
+    * Auto make prod ready bake: If set to True/On, the Animation alembic cache will be prod ready after the bake.
     """
     ICON = "settings"
 
@@ -240,13 +238,13 @@ class Film(SmksObject, FolderMixin):
     FOLDER = ''
     project = flow.Parent(2)
 
+    _prod_tracker_id = flow.Param()
+
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     edit = flow.Child(Edit).ui(expanded=True)
     open_edit = SmksRelative(default_type=SmksAction).ui(hidden=True)
     settings = flow.Child(FilmSettings)
-
-    _prod_tracker_id = flow.Param()
-    remove = flow.Child(RemoveFilmAction)
+    remove = flow.Child(RemoveFilmAction).ui(hidden=True)
 
     def get_child_relative_oid(self, relation):
         if relation is Film.open_edit:
@@ -381,19 +379,21 @@ class CreateFilmAction(SmksAction):
     Action that will create a film that will contain some sequences
     """
     ICON = 'add'
-    DEFAULT_MESSAGE = "Create new film:"
     CANCEL, OK = 'Cancel', 'Create'
+    CHARACTER_LIMIT = 16
+    DEFAULT_MESSAGE = f"Create new film\nCharacter limit: {CHARACTER_LIMIT}"
 
     _films = flow.Parent()
-    project = flow.Parent(2)
+    _project = flow.Parent(2)
 
-    film_name = flow.Param('Frouti_Vegui_Saison_05')
+    film_name = flow.Param("Film001")
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
 
     global_settings = flow.Child(GlobalSettings)
 
     def get_buttons(self):
         from smks_kabaret.flow.user import UserType
+        self.message.set(self.DEFAULT_MESSAGE)
         self.sync_global_settings_to_project()
         try:
             current_user = self.root().session().cmds.Flow.current_user()
@@ -413,6 +413,9 @@ class CreateFilmAction(SmksAction):
 
         if button == self.OK:
             film_name = self.film_name.get()
+            if len(film_name) > self.CHARACTER_LIMIT:
+                self.set_error_message(f"Film name can't have more than {self.CHARACTER_LIMIT} characters")
+                return self.get_result(close=False)
             film = self._films.add(film_name, self.film_type.get_type())
             film.settings.global_settings.set_settings(self.global_settings)
             film.settings.sync_with_project_settings()
@@ -421,10 +424,10 @@ class CreateFilmAction(SmksAction):
 
     def sync_global_settings_to_project(self):
         # Sync global UI settings with the project ones 
-        self.global_settings.shots_start_frame.set(self.project.settings.global_settings.shots_start_frame.get())
-        self.global_settings.bake_start_frame.set(self.project.settings.global_settings.bake_start_frame.get())
-        self.global_settings.bake_samples.set(self.project.settings.global_settings.bake_samples.get())
-        self.global_settings.simulation_preroll.set(self.project.settings.global_settings.simulation_preroll.get())
+        self.global_settings.shots_start_frame.set(self._project.settings.global_settings.shots_start_frame.get())
+        self.global_settings.bake_start_frame.set(self._project.settings.global_settings.bake_start_frame.get())
+        self.global_settings.bake_samples.set(self._project.settings.global_settings.bake_samples.get())
+        self.global_settings.simulation_preroll.set(self._project.settings.global_settings.simulation_preroll.get())
 
     def unit_test(self):
         self.film_type.set(FilmTypeChoice.DEFAULT)

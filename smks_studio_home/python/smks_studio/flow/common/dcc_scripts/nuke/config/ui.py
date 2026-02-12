@@ -402,8 +402,7 @@ def my_registerWidgetAsPanel(widget, name, id):
         if get_session():
             return Panel(widget, name, id).addToPane()
         else:
-            logging.getLogger('kabaret.organ.nuke').debug("Trying to installing panel while session is not yet "
-                                                                 "initialized")
+            logging.getLogger("kabaret.smks_studio.nuke").debug("Trying to installing panel while session is not yet initialized")
             return None
 
     menu = nuke.menu('Pane')

@@ -272,17 +272,17 @@ class ProductTask(Task):
     connect_to_prod_tracker_action = flow.Child(ConnectTaskToProdTrackerAction)
 
     works = flow.Child(Works).ui(expanded=True)  # type: Works
-    inputs = flow.Child(Inputs).ui(expanded=False)
-    outputs = flow.Child(Products).ui(expanded=False)
+    inputs = flow.Child(Inputs).ui(expanded=False)  # type: Inputs
+    outputs = flow.Child(Products).ui(expanded=False)  # type: Products
 
-    open_work = smks_flow.SmksRelative(default_type=flow.Action)
+    open_work = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
         self.products = self.outputs
 
         # Change task type depending on available task types of task group
-        task_type = self._group.task_types.get(self.name())
+        task_type = self._group.AVAILABLE_TASK_TYPES.get(self.name())
         if task_type and task_type is not type(self):
             logging.getLogger("kabaret.smks_studio").debug("Task {} is of type {}, changing to {}".format(
                 self.name(),
@@ -421,9 +421,9 @@ class ProductTask(Task):
     def get_outputs(self):
         return self.outputs.mapped_items()
 
-    def on_validate(self, product):
+    def on_prod_ready(self, product, *args, **kwargs):
         """
-        Callback called when a product or a work has been validated
+        Callback called when a product or a work has been prod ready
         """
         pass
 
@@ -451,7 +451,7 @@ class ProductTask(Task):
             overwritten = True
 
         if overwritten:
-            job = new_product.generate(force=True, do_publish=True, do_validate=True)
+            job = new_product.generate(force=True, do_publish=True, make_prod_ready=True)
             if wait_timeout != 0:
                 job.wait(wait_timeout)
             return job
@@ -488,6 +488,11 @@ class ProductTask(Task):
     def unit_test(self):
         self.get_default_work().unit_test()
 
+    def ensure_expected_folders_exist(self):
+        super().ensure_expected_folders_exist()
+        self.works.ensure_expected_folders_exist()
+        self.outputs.ensure_expected_folders_exist()
+
 
 class ProductTypes(flow.values.MultiChoiceValue):
     """
@@ -522,10 +527,10 @@ class WorkOrProductTypes(SmksMultiChoice):
 
     def unfiltered_choices(self):
         if not self._choices:
-            for type in ProductTask.AVAILABLE_PRODUCT_TYPES:
-                self._choices[type.type_name()] = type
-            for type in ProductTask.AVAILABLE_WORK_TYPES:
-                self._choices[type.type_name()] = type
+            for product_type in ProductTask.AVAILABLE_PRODUCT_TYPES:
+                self._choices[product_type.type_name()] = product_type
+            for work_type in ProductTask.AVAILABLE_WORK_TYPES:
+                self._choices[work_type.type_name()] = work_type
         return self._choices
 
     def get_types(self):

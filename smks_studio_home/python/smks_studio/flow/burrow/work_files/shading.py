@@ -7,7 +7,7 @@ class RenderSetChoices(flow.values.ChoiceValue):
     _turn = flow.Parent(2)
     _parent = flow.Parent()
 
-    """The RenderSet type either 'Blender' or 'Maya'"""
+    """The RenderSet type for 'Maya'"""
     RENDER_SET_TYPE = None
 
     """Uses the main dcc from project settings"""
@@ -63,10 +63,6 @@ class RenderSetChoices(flow.values.ChoiceValue):
 
 class MayaRenderSetChoice(RenderSetChoices):
     RENDER_SET_TYPE = "Maya"
-
-
-class BlenderRenderSetChoices(RenderSetChoices):
-    RENDER_SET_TYPE = "Blender"
 
 
 class InitializeShadingAction(InitializeWorkAction):

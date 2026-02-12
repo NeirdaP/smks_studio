@@ -3,7 +3,6 @@
 # """
 
 import os
-import tempfile
 
 from kabaret import flow
 from smks_kabaret.flow import SmksObject, SmksAction
@@ -11,7 +10,7 @@ from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
-
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -21,11 +20,9 @@ class DestinationChoiceValue(flow.values.ChoiceValue):
     """
     def __init__(self, parent, name):
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
-        from smks_studio.flow.burrow.project.shot.anim.layout import ConfoLayoutTask
         super(DestinationChoiceValue, self).__init__(parent, name)
         self._choices = {
             "Animation": AnimTask,
-            "Confo Layout": ConfoLayoutTask
         }
 
     def choices(self):
@@ -73,12 +70,12 @@ class SplitJob(MayaLocalJob):
         blast_folder = shot_blast.folder
 
         blast_folder.add_to_versioning()
-        blast_version = sequence_blast.folder.get_valid_versions()[0]
+        blast_version = sequence_blast.folder.get_prod_ready_versions()[0]
         blast_folder.create_new_version(blast_version, False, message="Split from Layout")
         dst = blast_folder.get_version_path(blast_version, in_repo=True)
         worker.message("Send %s to %s" % (sequence_blast.folder.path(), dst))
         sequence_blast.folder.copy_to(dst, first, last)
-        blast_folder.do_validate_last_version()
+        blast_folder.make_last_version_prod_ready()
 
         worker.message("Send %s to prod tracker" % sequence_blast.name())
         shot_blast.send_to_prod_tracker.anim_type.set(shot_blast.send_to_prod_tracker.anim_type.choices()[0])
@@ -105,9 +102,8 @@ class SplitJob(MayaLocalJob):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
-        # with profiling("MAYA_SPLIT"):
         worker.set_log_filename(self.get_log_filename())
-        worker.set_progress(0, 1, 'Split Layout.')
+        worker.set_progress(0, 1, "Split Layout.")
 
         # INIT
         product = self._layout.default_product()
@@ -132,7 +128,7 @@ class SplitJob(MayaLocalJob):
 
         # GET SEQ MONTAGE INFO
         nb_steps = len(shots)*2 + 1
-        worker.set_progress(1, nb_steps, 'Split Layout.')
+        worker.set_progress(1, nb_steps, "Split Layout.")
         shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
         original_first, original_last = sequence.montage.get_scene_range()
         sequence_name = sequence.name()
@@ -151,8 +147,6 @@ class SplitJob(MayaLocalJob):
             cmds.lockNode(object, l=False)
             cmds.delete(object)
 
-        # utils.repath_all_with_smart_paths()
-
         # fetch all references of the scene
         reference_namespaces = set()
         for ref in cmds.ls(rf=True):
@@ -166,6 +160,14 @@ class SplitJob(MayaLocalJob):
         original_last = max(original_last, shots[-1].montage.get_range()[1])
         task_type = self.destination.get_task_type()
         previous_shot = None
+        layout_inputs = self._layout.inputs.mapped_items()
+
+        # Store layout inputs actors to retrieve them when making shots anim inputs
+        layout_inputs_actors = {}
+        for layout_input in layout_inputs:
+            if not isinstance(layout_input, AssetActorInput):
+                continue
+            layout_inputs_actors[layout_input.name()] = layout_input.actor.get()
 
         # start split
         for i, shot in enumerate(shots):
@@ -175,7 +177,7 @@ class SplitJob(MayaLocalJob):
             def messager(message):
                 worker.set_progress((i * 2) + 1, nb_steps, '{}:\n{}'.format(current_state, message))
 
-            # get the task which will receive the split (ConfoLayout or Animation)
+            # get the task which will receive the split (only Animation for now)
             destination_task = shot.get_task_of_type(task_type, create=True)
 
             # connect shots to prod tracker
@@ -240,6 +242,16 @@ class SplitJob(MayaLocalJob):
             )
 
             destination_task.inputs.update_from_casting()
+
+            # Match actors types with layout inputs
+            for anim_input in destination_task.inputs.mapped_items():
+                if not isinstance(anim_input, AssetActorInput):
+                    continue
+
+                actor = layout_inputs_actors.get(anim_input.name())
+                if actor:
+                    anim_input.actor.set(actor)
+
             worker.message("Publish %s" % work.file.path())
             work.file.do_publish('Split %s' % layout_scene, False)
             previous_shot = shot
@@ -259,14 +271,6 @@ class SplitJob(MayaLocalJob):
         for job in blast_jobs:
             worker.message("Waiting for blast %s" % job.oid())
             job.wait()
-
-        try:
-            confo = self._sequence.get_task("Confo_Layout")
-        except flow.MappedNameError:
-            pass
-        else:
-            confo.bab.build()
-            confo.bab.send_to_prod_tracker(True)
 
 
 class SplitJobs(SingleRunningJobs):
@@ -311,13 +315,16 @@ class SubmitSplitAction(RunJobAction):
 
 
 class SplitGroup(SmksObject):
-    _sequence = flow.Parent()
+    _parent = flow.Parent()
     ICON = 'job'
 
     bake_task = flow.Parent()
 
     submit = flow.Child(SubmitSplitAction)
     jobs = flow.Child(SplitJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
+
+    def get_task(self):
+        return self._parent
 
 
 class ShotsChoiceValueMirror(ShotsChoiceValue):

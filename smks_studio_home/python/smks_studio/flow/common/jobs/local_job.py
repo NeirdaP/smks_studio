@@ -123,10 +123,10 @@ class AbortedError(Exception):
 
 
 class LocalJob(SmksObject):
-    '''
+    """
     Subclass this and implement the get_log_filename() and run_job() methods.
     (and _get_worker_client_executable too)
-    '''
+    """
 
     ICON = "job"
     _task = flow.Parent(5)
@@ -148,10 +148,6 @@ class LocalJob(SmksObject):
         }
         h3.maya {
             background: turquoise;
-            padding: 5px;
-        }
-        h3.blender {
-            background: orange;
             padding: 5px;
         }
         h4.valid {
@@ -176,20 +172,20 @@ class LocalJob(SmksObject):
     sub_progress = flow.Param(0).ui(editor="percent").ui(editable=False)
     message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
     sub_message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
-    warnings = flow.OrderedStringSetParam()
+    warnings = flow.OrderedStringSetParam().ui(editable=False)
     host = flow.Param('').ui(editable=False)
     pid = flow.Param(0).ui(editable=False)
     origin_pid = flow.Param(0).ui(hidden=True, editable=False)  # process which made the job
 
-    notify_end = flow.BoolParam(True)
+    notify_end = flow.BoolParam(True).ui(editable=False)
 
     log_filename = flow.Param('').ui(editable=False)
-    open_log = flow.Child(LocalJobLogEditAction)
+    open_log = flow.Child(LocalJobLogEditAction).ui(hidden=True)
 
     re_run = flow.Child(ReRunJobAction).ui(hidden=True)
-    stop_action = flow.Child(StopJobAction).ui(label="Stop")
+    stop_action = flow.Child(StopJobAction).ui(label="Stop").ui(hidden=True)
 
-    show_console = flow.Param(False).ui(editor='bool')
+    show_console = flow.Param(False).ui(editor='bool', editable=False)
 
     # if not empty, the job will be cancelled, should contains the name of the canceller
     _should_stop = flow.Param('').ui(editable=False)
@@ -658,9 +654,6 @@ class LocalJob(SmksObject):
                 warning_type = 'ID Match'
         elif 'bksn' in low_line:
             warning_type = 'BKSN'
-        if 'blender' in low_line:
-            warning_type = 'Blender %s' % warning_type
-            line = line.replace('(Blender)', '')
         elif 'maya' in low_line:
             warning_type = 'Maya %s' % warning_type
             line = line.replace('(Maya)', '')
@@ -910,10 +903,6 @@ class UpdateStatsAction(flow.Action):
     def get_buttons(self):
         return ['Confirm']
 
-    def run(self, button):
-        if button == 'Confirm':
-            self._jobs._update_stats(self.message)
-
 
 class Jobs(SmksMap):
     ICON = 'job'
@@ -921,7 +910,6 @@ class Jobs(SmksMap):
     _task_job = flow.Parent()
 
     clear_history = flow.Child(ClearJobsAction)
-    update_stats = flow.Child(UpdateStatsAction)
 
     @classmethod
     def mapped_type(cls):
@@ -973,9 +961,6 @@ class Jobs(SmksMap):
             )
             rows.append((row_id, row_data))
         return rows
-
-    def _update_stats(self, message):
-        message.set('No Statistic for this job collection :/')
 
     def last_job(self):
         job_names = self.mapped_names()

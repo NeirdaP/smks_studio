@@ -337,7 +337,7 @@ class FakeWorker(object):
         self.logger.error('ERROR:', message)
 
 
-def execute_job(job_oid, name='OrganWorker'):
+def execute_job(job_oid, name='KabaretWorker'):
     return_code = 0
     logger = logging.getLogger('kabaret.worker')
     try:

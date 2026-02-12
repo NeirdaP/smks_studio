@@ -13,6 +13,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksMap
 from smks_kabaret.values.user_value import CustomizableParam
 from smks_studio.flow.common.action.environment import EditorEnvironments, Environment
+from smks_kabaret.values.overridable import OverridableComputed
 
 
 class AddNukeEnvironment(flow.Action):
@@ -56,32 +57,6 @@ class NukeEnvironments(EditorEnvironments):
         return NukeEnvironment
 
 
-class LicenceServer(flow.Object):
-    computer_pattern = flow.Param("*OMAR*")
-    license_server = flow.Param("4101@supa-muster")
-    server = flow.Param().ui(hidden=True)
-    neat_license_server = flow.Param("4101@supa-muster")
-    rsmb_license_server = flow.Param('supa-muster')
-
-
-class CustomLicenceServers(SmksMap):
-
-    def __init__(self, parent, name):
-        super(CustomLicenceServers, self).__init__(parent, name)
-        # there was a trick to dispatch licenses into different server
-        # originally asked by Zwib then Thomas and Yannick ask to remove it
-        try:
-            self.remove("OMAR")
-        except flow.MappedNameError:
-            pass
-
-    def mapped_type(cls):
-        return LicenceServer
-
-    def allow_default_add_action(self):
-        return True
-
-
 class NukeEnvironment(Environment):
     DEFAULT_VERSION = "13.1v3"
     LICENCE_FOLDERS = [
@@ -97,12 +72,11 @@ class NukeEnvironment(Environment):
                 "Look at the notion documentation : https://www.notion.so/supamonks/Optimize-nuke-tools-loading-50fb2766a2a64ea0baf132398a8081d8#88ad92472b5844a097a1d0414320962b")
     td_tools_script_path = CustomizableParam()
     additionnal_python_path = CustomizableParam([])
-    project_tools_path = flow.Computed()
     license_server = flow.Param("4101@win-srv01")
     neat_license_server = flow.Param("25053@win-srv01")
     rsmb_license_server = flow.Param("win-srv01")
-    customs_servers = flow.Child(CustomLicenceServers)
-    user_away_path = flow.Computed()
+    project_tools_path = OverridableComputed()
+    user_away_path = OverridableComputed()
 
     def __init__(self, parent, name):
         super(NukeEnvironment, self).__init__(parent, name)
@@ -112,7 +86,7 @@ class NukeEnvironment(Environment):
     def compute_child_value(self, child_value):
         if child_value is self.project_tools_path:
             project = self.root().project()
-            self.project_tools_path.set(project.get_tools_path().replace('\\', '/'))
+            self.project_tools_path.set(os.path.join(project.get_tools_path(), "NUKE").replace('\\', '/'))
         elif child_value is self.user_away_path:
             project = self.root().project()
             self.user_away_path.set(project.get_user_away_path().replace('\\', '/'))
@@ -162,14 +136,6 @@ class NukeEnvironment(Environment):
 
     def setup_editor_variable(self, for_rendering):
         self._setup_licences_variables(self, for_rendering)
-
-        computer_name = os.getenv("COMPUTERNAME") or ''
-        for server in self.customs_servers.mapped_items():
-            patterns = server.computer_pattern.get().replace(',', ';').split(';')
-            for pattern in patterns:
-                pattern = pattern.strip()
-                if fnmatch.fnmatch(computer_name, pattern):
-                    self._setup_licences_variables(server, for_rendering)
 
         try:
             self._env['NUKE'] = self.get_editor()
@@ -239,56 +205,3 @@ class NukeEnvironment(Environment):
                                        self.version.get())
         return file_content
 
-
-class MariEnvironments(EditorEnvironments):
-
-    def environment_type(self):
-        return MariEnvironment
-
-
-class MariEnvironment(Environment):
-    DEFAULT_VERSION = "4.0v1"
-    license_server = flow.Param("4101@win-srv01")
-
-    def __init__(self, parent, name):
-        super(MariEnvironment, self).__init__(parent, name)
-
-    def install_folder_name(self):
-        return "TheFoundry/Mari"
-
-    def executable_name(self):
-        return 'Bundle/bin/Mari%s.exe' % self.version.get()
-
-    def setup_python_path(self):
-        import sys
-        import socket  # socket is imported from native Lib
-
-        python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__)))
-        PYTHONPATH = [
-            os.path.abspath(path) for path in sys.path
-            if python_dir not in os.path.realpath(path)
-        ]
-        self._env['PYTHONPATH'] = str(';'.join(PYTHONPATH))
-
-    def setup_editor_variable(self, for_rendering):
-        self._env['foundry_LICENSE'] = self.license_server.get()
-        self._env['MARI'] = self.get_editor()
-
-        self._env['NUKE_NUM_THREAD'] = "%NUMBER_OF_PROCESSORS%"
-
-    def setup(self, context, for_rendering):
-        self.setup_python_path()
-        super(MariEnvironment, self).setup(context, for_rendering)
-
-    def empty_file_content(self, filename):
-        import datetime
-        file_content = \
-            "//Nuke ASCII %s scene\n" \
-            "//Name: %s\n" \
-            "//Last modified: %s\n" \
-            "//Codeset: 1252\n" \
-            "requires mari \"%s\";\n"
-        file_content = file_content % (self.version.get(), filename,
-                                       datetime.datetime.now().isoformat().replace('T', ' '),
-                                       self.version.get())
-        return file_content

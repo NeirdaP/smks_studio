@@ -65,7 +65,7 @@ class TaskName(flow.values.Value):
 class AddTask(SmksAction):
     ICON = 'add'
     _tasks = flow.Parent()
-
+    DEFAULT_MESSAGE = "Add a task (separate with spaces to add several tasks)"
     CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add", "Add and Keep Going"
 
     task_type = flow.Param("", TaskTypes)  # type: TaskTypes
@@ -82,10 +82,6 @@ class AddTask(SmksAction):
 
     def get_label(self):
         return "task"
-
-    def get_buttons(self):
-        self.message.set("Add a task (separate with spaces to add several tasks):")
-        return [self.CANCEL, self.OK, self.OK_N_CONTINUE]
 
     def get_tasks(self):
         """
@@ -105,6 +101,7 @@ class AddTask(SmksAction):
             return None
 
         task = tasks.add(task_name, self.task_type.get_task_type())
+        task.init_folders()
         tasks.touch()
         if connect_to_prod_tracker:
             self._connect_task_to_prod_tracker(task)
@@ -126,7 +123,8 @@ class AddTask(SmksAction):
                                and self.connect_to_prod_tracker.get()
 
         task = self._add_task(connect_prod_tracker)
-
+        task.ensure_path_exists()
+        task.ensure_expected_folders_exist()
         if task and button is self.OK:
             return self.get_result(close=True)
         else:
@@ -254,234 +252,9 @@ class UpdateDeliveryInformation(flow.Action):
         self._lock = False
         self.touch()
 
-class CopyAssetsAction(SmksAction):
-
-    REPORT_STYLE = """
-        h1, h5, th { text-align: center; }
-        table { margin: auto; font-family: Segoe UI; border: thin ridge grey; }
-        th { background: #0046c3; color: #fff; max-width: 400px; padding: 5px 10px; }
-        td { vertical-align: top; font-size: 11px; padding: 5px 20px; color: #000; }
-        tr { background: #b8d1f3; }
-        tr:nth-child(even) { background: #dae5f4; }
-        tr:nth-child(odd) { background: #b8d1f3; }
-        """
-
-    _assets = flow.Parent()
-
-    # TODO: Appeler Steeve
-    #_jobs = flow.Map()
-
-    destination_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Supa\RRSpecial") \
-        .ui(editor="path", mode="d")
-    package_name = flow.Param("SmksDelivery")
-    to_package = flow.Param([], AssetsChoices)
-
-    update_information = flow.Child(UpdateDeliveryInformation)
-
-
-    DEFAULT_MESSAGE = "Copy Valid files to destination folder:"
-    OK = 'Copy'
-
-    def __init__(self, parent, name):
-        super(CopyAssetsAction, self).__init__(parent, name)
-        self.package_csv = None
-        self.package_html = None
-        self.csv_writer = None
-
-    def init_report(self, dst_folder, package_name):
-        self.package_csv = open(os.path.join(dst_folder, package_name) + '.csv', 'w')
-        self.package_html = open(os.path.join(dst_folder, package_name) + '.html', 'w')
-        self.csv_writer = csv.writer(self.package_csv, quotechar='|', quoting=csv.QUOTE_MINIMAL)
-
-        self.package_html.write("""<style>%s</style>""" % self.REPORT_STYLE)
-
-    def is_asset_delivery(self):
-        """
-        Override this function if you want to make a shot delivery
-        :return: True if the delivery is an asset delivery
-        """
-        return True
-
-
-    def add_report_row(self, row):
-        # write report
-        line = []
-        for elem in row:
-            if isinstance(elem, list):
-                line.append(' - '.join(elem))
-            else:
-                line.append(str(elem))
-
-        self.csv_writer.writerow(line)
-
-        self.package_html.write("<tr>")
-        for element in row:
-            if isinstance(element, list):
-                self.package_html.write("<td><table>%s</table></td>" % ''.join(
-                    '<tr><td>%s</td></tr>' % file for file in element
-                ))
-            else:
-                self.package_html.write("<td>%s</td>" % element)
-                self.package_html.write("</tr>")
-
-
-    @contextlib.contextmanager
-    def open_report_table(self, header):
-        self.csv_writer.writerow(header)
-        self.package_html.write('<table><tr>')
-        for h in header:
-            self.package_html.write("<th scope=\"col\">%s</th>" % h)
-        self.package_html.write("</tr>")
-        yield
-        self.package_html.write("</table>")
-
-    def close_report(self):
-        self.package_csv.close()
-        self.package_html.close()
-
-    def _add_product_task(self, task, to_copy, asset_dependencies):
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
-
-        for input in task.inputs.mapped_items():
-            if isinstance(input, AssetActorInput):
-                asset = input.asset.get()
-                sub_task = asset.get_task_of_type(ActorizationTask)
-                for output in sub_task.outputs.mapped_items():
-                    to_copy.append(output.get_direct_read_path())
-            else:
-                to_copy.append(input.get_direct_read_path())
-        for work in task.works.mapped_items():
-            to_copy.append(work.get_direct_read_path())
-            to_copy.append(work.file_path())
-        for output in task.outputs.mapped_items():
-            to_copy.append(output.get_direct_read_path())
-            to_copy.append(output.file_path())
-
-    def _add_valid_objects_from_map(self, valid_objects, types, search_map):
-        """
-        :param set() valid_objects: set() list where we add the objects
-        :param search_map: flowMap where that will search the valid objects
-        :param (tuple[type]) types: types of objects
-        :return: integer of the number of valid files with the given types that had been added
-        """
-        number_valid_objects = 0
-        for item in search_map:
-            if isinstance(item, types):
-                item_path = item.get_direct_read_path()
-                if 'VALID' in item_path:
-                    valid_objects.add(item_path)
-                    number_valid_objects += 1
-        return number_valid_objects
-
-    def _add_valid_objects_from_task(self, valid_objects, types, task,
-                                     search_in_outputs=True,
-                                     search_in_works=False,
-                                     search_in_inputs=False):
-        """
-        :param valid_objects: set() list where we add the objects
-        :param (tuple) types: types of objects
-        :param task: given task where the research is going to be done
-        :param (boolean) search_in_outputs: True by default, will search into outputs map if True
-        :param (boolean) search_in_works: False by default, will search into the works map if True
-        :param (boolean) search_in_inputs: False by default, will search into the inputs map if True
-        :return: integer of the number of valid files with the given types that had been added
-        """
-        number_valid_objects = 0
-        if search_in_outputs:
-            number_valid_objects += self._add_valid_objects_from_map(valid_objects, types, task.outputs.mapped_items())
-        if search_in_works:
-            number_valid_objects += self._add_valid_objects_from_map(valid_objects, types, task.works.mapped_items())
-        if search_in_inputs:
-            number_valid_objects += self._add_valid_objects_from_map(valid_objects, types, task.inputs.mapped_items())
-
-        return number_valid_objects
-
-    def process(self):
-        import csv
-        import shutil
-        import logging
-
-        from smks_studio.utils.file import file_modification_date
-        # TODO: this function was for RR delivery, we have to clean it to make it generic
-
-        max = len(self.to_package * 10)
-        logger = logging.getLogger("kabaret.smks_studio")
-        dst_folder = self.destination_folder.get()
-        package_name = self.package_name.get()
-        src_path = self.root().project().path()
-        to_copy = set()
-
-        if not os.path.isdir(dst_folder):
-            os.makedirs(dst_folder)
-
-        package_csv = open(os.path.join(dst_folder, package_name) + '.csv', 'w')
-        package_html = open(os.path.join(dst_folder, package_name) + '.html', 'w')
-        csv_writer = csv.writer(package_csv, quotechar='|', quoting=csv.QUOTE_MINIMAL)
-        header = [self._assets.name().title(), "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
-        csv_writer.writerow([self._assets.name().title(), "Sequence", "Shot", "Scene Work", "Casting/Dependencies"])
-        package_html.write("""
-<style>
-h1, h5, th { text-align: center; }
-table { margin: auto; font-family: Segoe UI; border: thin ridge grey; }
-th { background: #0046c3; color: #fff; max-width: 400px; padding: 5px 10px; }
-td { vertical-align: top; font-size: 11px; padding: 5px 20px; color: #000; }
-tr { background: #b8d1f3; }
-tr:nth-child(even) { background: #dae5f4; }
-tr:nth-child(odd) { background: #b8d1f3; }
-</style>
-
-<table><tr>
-""")
-        for h in header:
-            package_html.write("<th scope=\"col\">%s</th>" % h)
-        package_html.write("</tr>")
-
-        copy_progress_coef = 25.0/max
-        for i, asset_name in enumerate(self.to_package.get()):
-            logger.info("Asset copy %s %d/%d \nprogress:%s"
-                        % (asset_name, i + 1, max, i * copy_progress_coef))
-            asset = self._assets.get_mapped(asset_name)
-            asset_files = []
-            for task in asset.tasks.mapped_items():
-                self._add_product_task(task, asset_files)
-        package_html.write("</table>")
-
-        csv_writer.writerow([])
-        csv_writer.writerow(["Delivered Files"])
-        package_html.write("<table><tr><th>Delivered Files</th></tr>")
-
-        copy_progress_coef = 75.0/len(to_copy)
-        for j, src in enumerate(sorted(to_copy)):
-            dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
-            logger.info("File Copy %s -> %s \nprogress:%s"
-                        % (src, dst, 25 + j * copy_progress_coef))
-            try:
-                os.makedirs(os.path.dirname(dst))
-            except OSError:
-                pass
-            try:
-                if file_modification_date(dst) + 50 < file_modification_date(src):
-                    shutil.copyfile(src, dst)
-            except Exception as e:
-                print(e)
-            else:
-                csv_writer.writerow([dst])
-                package_html.write("<tr><td>%s</td></tr>" % dst)
-        package_html.write("</table>")
-
-        package_csv.close()
-        package_html.close()
-        logging.getLogger("kabaret.smks_studio").info("Asset Ingesting\nprogress:100")
-
-    def run(self, button):
-        import threading
-        if button == self.OK:
-            threading.Thread(target=self.process).start()
-
 
 class Tasks(SmksMap, FolderMixin):
-
+    ICON = "clipboard"
     _parent = flow.Parent()
     _tasks_group = flow.Parent()
 
@@ -491,9 +264,6 @@ class Tasks(SmksMap, FolderMixin):
     with flow.group("filter"):
         toggle_show_done = flow.Child(ToggleShowDoneAction)
         toggle_show_omit = flow.Child(ToggleShowOmitAction)
-
-    with flow.group("Files"):
-        copy_files_to = flow.Child(CopyAssetsAction)
 
     def __init__(self, parent, name):
         super(Tasks, self).__init__(parent, name)

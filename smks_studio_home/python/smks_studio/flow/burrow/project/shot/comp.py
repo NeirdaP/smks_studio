@@ -23,11 +23,11 @@ class SendCompToProdTracker(SendShotToProdTracker):
 class CompRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendCompToProdTracker)
 
-    def on_validate(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         if file is self.file:
             self.movie.type.set('mp4')
         if not file.path().endswith('EXR') and '_Output' in file.path():
-            super(CompRenderProduct, self).on_validate(file)
+            super(CompRenderProduct, self).on_prod_ready(file)
 
     def get_color_space(self):
         return self.get_task().get_color_space_of_render_product(self)
@@ -48,6 +48,9 @@ class CompTask(ShotDispatcherTask):
     TASK_SHORT_TYPE = "CMP"
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
+    AVAILABLE_PRODUCT_TYPES = {
+        CompRenderProduct
+    }
     task_tracker = indexed_relation(flow.Child(CompTaskTracker), 1)
 
     write_nodes = flow.Param(dict()).ui(editable=False).ui(hidden=True)
@@ -75,7 +78,7 @@ class CompTask(ShotDispatcherTask):
         return NukeWork
 
     def available_product_types(self):
-        return [CompRenderProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def default_product(self):
         for product in self.products.mapped_items():
@@ -113,9 +116,6 @@ class CompTask(ShotDispatcherTask):
             return ""
         return info["color_space"]
 
-    def allow_bab(self):
-        return True
-
     def on_render_start(self, job_id):
         """
         Function called when dispatcher starts rendering
@@ -126,9 +126,6 @@ class CompTask(ShotDispatcherTask):
             self.root().project().admin.task_statuses.rendering.get().upper()
         )
 
-    def get_output_basename(self, job):
-        basename = job.attributeGetString("NUKE_OUTPUT_BASENAME")
-        return basename
 
     def get_prod_tracker_render_task_name(self):
         return self.root().project().admin.production_tracker.compositing_render_task_name.get()

@@ -99,18 +99,6 @@ class ColorspaceSettings(flow.Object):
         )
 
 
-class BlenderEngineValue(flow.values.ChoiceValue):
-    CHOICES = [
-        'CYCLES',
-        'BLENDER_EEVEE',
-        'BLENDER_WORKBENCH'
-    ]
-
-    @classmethod
-    def default_value(cls):
-        return cls.CHOICES[0]
-
-
 class RenderDeviceValue(flow.values.ChoiceValue):
     CHOICES = [
         'CPU',

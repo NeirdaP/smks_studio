@@ -15,97 +15,16 @@ from smks_studio.flow.common.file.versioning import VersionHistoryEntry, Version
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
-from smks_studio.utils.file import file_modification_date
-
-
-def repath_broken_textures(job, messager=None):
-    import tempfile
-    import shutil
-    from smks_studio.utils.file import is_image
-    from smks_studio.flow.burrow.products.images import TexturesFolder
-
-    from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
-    from smks_studio.utils.file import compute_smart_path
-    import maya.cmds as cmds
-
-    errors = []
-    processed = []
-    file_nodes = cmds.ls(type='file')
-
-    asset_textures = dict()
-
-    for node in file_nodes:
-        image_path = cmds.getAttr(node + '.fileTextureName')
-        asset = image_path.replace('\\', '/').split('/Texturing/')[0].split('/')[-1]
-        new_path = ''
-        if asset:
-            basename = os.path.basename(image_path)
-            try:
-                asset = job.root().project().assets.get_mapped(asset)
-            except Exception:
-                pass
-            else:
-                try:
-                    texturing = asset.get_task("Texturing")
-                except flow.MappedNameError:
-                    pass
-                else:
-                    for output in texturing.outputs.mapped_items():
-                        if output.folder.can_publish()[0]:
-                            path = output.folder.path()
-                            copy_dir = os.path.join(tempfile.gettempdir(), os.path.basename(path))
-                            if os.path.isdir(copy_dir):
-                                shutil.rmtree(copy_dir)
-                            shutil.copytree(path, copy_dir,
-                                            ignore=lambda dir, files:
-                                            [f for f in files if
-                                             not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
-
-                            output.file.do_publish("Auto Publish", True)
-                            shutil.rmtree(path)
-                            shutil.copytree(copy_dir, path,
-                                            ignore=lambda dir, files:
-                                            [f for f in files if
-                                             not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
-                        else:
-                            textures_path = output.get_direct_read_path(TexturesFolder.LOW_DIR)
-                            if not os.path.isdir(textures_path) or not os.listdir(textures_path):
-                                output.generate_multi_resolutions(asynchronous=False, optimize_images=True)
-
-                            if asset.name() not in asset_textures:
-                                asset_textures[asset.name()] = dict()
-
-                                for texture in os.listdir(textures_path):
-                                    base = texture.rsplit('.', 1)[0]
-                                    asset_textures[asset.name()][base] = os.path.join(textures_path, texture)
-
-                            base = basename.rsplit('.', 1)[0]
-                            if base in asset_textures[asset.name()]:
-                                new_path = asset_textures[asset.name()][base]
-
-        if not new_path:
-            new_path = repair_texture_path(image_path, low=True)
-        else:
-            new_path = repair_texture_path(new_path, low=True)
-
-        if new_path != image_path:
-            if os.path.isfile(compute_smart_path(new_path)):
-                messager('\tChange path %s to %s' % (os.path.basename(image_path), new_path))
-                cmds.setAttr(node + '.fileTextureName', new_path, type='string')
-            else:
-                messager('\tFailed to change path: cannot find valid path for %s (new_path=%s)'
-                         % (os.path.basename(image_path), new_path))
-                errors.append(os.path.basename(image_path))
-    return processed, errors
 
 
 class BuildMayaWorkJob(MayaLocalJob):
     _work = flow.Parent(2)
 
-    update = flow.BoolParam()
-    do_publish = flow.BoolParam()
-    do_validate = flow.BoolParam()
-    publish_message = flow.Param()
+    update = flow.BoolParam().ui(editable=False)
+    do_publish = flow.BoolParam().ui(editable=False)
+    make_prod_ready = flow.BoolParam().ui(editable=False)
+    generate_products = flow.BoolParam().ui(editable=False)
+    publish_message = flow.Param().ui(editable=False)
 
     def get_environment_namespace(self):
         try:
@@ -129,59 +48,6 @@ class FakeMayaWorker(FakeWorker):
         QtWidgets.QMessageBox.warning(None, "Update Warning", message)
 
 
-class RepathTexturesJob(MayaLocalJob):
-    _asset = flow.Parent(7)
-    _task = flow.Parent(5)
-    _work = flow.Parent(3)
-    _group = flow.Parent(2)
-
-    def get_blender_exe(self):
-        return self._work.file.blender_edit._get_executable('')
-
-    def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        worker.set_log_filename(self.get_log_filename())
-
-        main_source = self._work.file
-        utils.open_scene(main_source.working_path())
-        processed, errors = repath_broken_textures(self, messager=worker.message)
-
-        if errors:
-            for error in errors:
-                worker.warning('\tFailed to change path: cannot find valid path for %s' % error)
-
-        message = "SMKS Repath (%s images processed)" % len(processed)
-        utils.save_scene()
-        main_source.do_publish(publish_message=message, also_validate=True)
-        self._group.done.set(True)
-
-
-class SubmitRepathTexturesJob(RunJobAction):
-
-    def _configure_job(self, job, button):
-        pass
-
-
-class RepathTexturesJobs(SingleRunningJobs):
-
-    @classmethod
-    def mapped_type(cls):
-        return RepathTexturesJob
-
-
-class SubmitRepathJob(RunJobAction):
-
-    def _configure_job(self, job, button):
-        pass
-
-
-class RepathTexturesGroup(flow.Object):
-    done = flow.BoolParam()
-    jobs = flow.Child(RepathTexturesJobs).ui(expanded=True)
-    submit = flow.Child(SubmitRepathJob)
-
-
 class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
     """
     override the old revision with the current scene
@@ -190,7 +56,7 @@ class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
     _revision = flow.Parent(2)
 
     def get_work_scene(self):
-        return self._revision._file
+        return self._revision._work
 
 
 class MayaContextForRevision(MayaContext):
@@ -205,7 +71,7 @@ class MayaContextForRevision(MayaContext):
     use_this_version_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
 
     def get_edited_object(self):
-        return self._revision._file
+        return self._revision._work
 
     def compute_child_value(self, child_value):
         import time
@@ -266,7 +132,7 @@ class EmptyMayaEdit(MayaEdit):
 
 class _MayaWorkScene(MayaScene):
 
-    maya_edit = flow.Child(EmptyMayaEdit).ui(label='Open in Maya')
+    maya_edit = flow.Child(EmptyMayaEdit).ui(label="Open in Maya", hidden=True)
 
     def version_entry_type(self):
         return ShotMayaVersionHistoryEntry
@@ -708,7 +574,8 @@ class MayaWork(Work):
             worker.warning(warning)
         if errors:
             error = "\n".join(
-                "Error when handling {}: {}".format(name, str(e)) for (name, e, _) in errors
+                "Error when handling {}: {}. {}".format(
+                    name, str(e), traceback_message) for (name, e, traceback_message) in errors
             )
             raise RuntimeError(error)
 
@@ -716,11 +583,19 @@ class MayaWork(Work):
 
         self.post_configure_scene(worker, is_update)
 
+        # Apply hooks at the end
+        worker.set_progress(90, 100, "Apply Init Hook")
+        self._apply_init_hooks(work=self)
+
+        worker.set_progress(95, 100, "Saving")
         maya_utils.save_scene(work_file, worker.message)
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')
             message = job.publish_message.get() or ("Update Work" if is_update else "Build Work")
-            self.file.do_publish(message, job.do_validate.get())
+            self.file.do_publish(
+                publish_message=message,
+                make_prod_ready=False,
+                trigger_on_prod_ready=job.generate_products.get())
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

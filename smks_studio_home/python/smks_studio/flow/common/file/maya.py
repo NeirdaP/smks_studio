@@ -15,7 +15,7 @@ from smks_studio.flow.common.file.file import File
 class AssFile(File):
     ICON = "arnold"
     IS_TEXT_FILE = True
-    edit = flow.Child(TextEditorsAction)
+    edit = flow.Child(TextEditorsAction).ui(hidden=True)
 
     def path_extension(self):
         return "ass"
@@ -25,11 +25,11 @@ class AssFile(File):
 
 
 class MayaScene(File):
-    ICON = 'maya'
+    ICON = "maya"
     IS_TEXT_FILE = True
 
     binary = flow.BoolParam(False).ui(hidden=True)
-    maya_edit = indexed_relation(flow.Child(MayaEdit).ui(label='Open in Maya'), 1)
+    maya_edit = indexed_relation(flow.Child(MayaEdit).ui(label="Open in Maya", hidden=True), 1)
 
     def path_extension(self):
         if self.binary.get():
@@ -48,9 +48,9 @@ class MayaScene(File):
 
 
 class MayaBinaryScene(File):
-    ICON = 'maya'
+    ICON = "maya"
 
-    maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya')
+    maya_edit = flow.Child(MayaEdit).ui(label="Open in Maya").ui(hidden=True)
 
     def path_extension(self):
         return 'mb'
@@ -62,7 +62,7 @@ class MayaBinaryScene(File):
 class MayaEdits(File):
     ICON = 'maya'
 
-    text_edit = flow.Child(TextEditorsAction)
+    text_edit = flow.Child(TextEditorsAction).ui(hidden=True)
 
     def path_extension(self):
         return 'editMA'

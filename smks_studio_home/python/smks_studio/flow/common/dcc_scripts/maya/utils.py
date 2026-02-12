@@ -77,7 +77,7 @@ def temporary_context():
             cmds.undo()
         except RuntimeError:  # There are no more commands to undo.
             pass
-        if e:
+        if e is not None:
             raise e
 
 @contextlib.contextmanager
@@ -245,18 +245,18 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
     :param list objects: Imported objects on which the scale will be apply
     :param str ext: Extension of the import (can be .abc, .fbx)
-    :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
+    :param str export_origin: Origin of the export (can be "Maya", "Houdini"
     :param scale_info: Scale that has already been applied
     :return: Tuple of the scale and the list of objects
     :rtype: (float,list)
     """
     if ext == ".abc":
-        if export_origin == ("Blender", "Houdini"):
+        if export_origin == "Houdini":
             scale = 10.0 * (1.0 / scale_info)
         else:
             scale = 1.0 / scale_info
     elif ext == ".fbx":
-        if export_origin == ("Blender", "Houdini"):
+        if export_origin == "Houdini":
             scale = 0.1 * (1.0 / scale_info)
         else:
             scale = 1.0 / scale_info
@@ -2321,7 +2321,7 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
 
     messager('Importing File (%s:)%s as %s' % (namespace, file_path, file_type))
     if not os.path.isfile(compute_smart_path(file_path)):
-        raise RuntimeError("%s (%s) is not a valid file to import" % (file_path, file_type))
+        raise RuntimeError(f"path '{file_path}' ({file_type}) is not a valid file to import")
 
     if namespace:
         new_nodes = cmds.file(
@@ -2391,7 +2391,7 @@ def get_object_name_from_path(path):
 
 
 def handle_baked_assignations(messager):
-    from third_party.smks_core.api.smks_studio import assign_from_baked_assignations
+    from smks_core.api.smks_studio import assign_from_baked_assignations
     assign_from_baked_assignations(None)
 
 
@@ -2467,17 +2467,6 @@ def repath_texture(new_texture_folder_path, messager):
             cmds.setAttr(node + '.fileTextureName', new_path, type='string')
 
 
-def ensure_yeti_loaded(messager=None):
-    messager('Ensuring Yeti plugins is loaded.')
-
-    if not cmds.pluginInfo('pgYetiMaya', loaded=True, q=True):
-        messager('  -> Loading Yeti...')
-        cmds.loadPlugin('pgYetiMaya')
-        cmds.pluginInfo("pgYetiMaya", edit=True, autoload=True)
-    else:
-        messager('  -> Already loaded.')
-
-
 def ensure_alembic_loaded(messager=None):
     messager = messager or print_message
     messager('Ensuring Alembic plugins are loaded.')
@@ -2502,39 +2491,6 @@ def _ensure_gpuCache_loaded(messager=None):
         cmds.loadPlugin('gpuCache')
     else:
         messager('  -> Already loaded.')
-
-
-def ensure_golaem_loaded(messager=None):
-    messager = messager or print_message
-    messager('Ensuring Golaem plugins is loaded.')
-
-    if not cmds.pluginInfo('glmCrowd.mll', loaded=True, q=True):
-        messager('  -> Loading Golaem...')
-        cmds.loadPlugin('glmCrowd.mll')
-    else:
-        messager('  -> Golaem already loaded.')
-
-
-def ensure_golaem_unloaded(messager=None):
-    messager = messager or print_message
-    messager('Ensuring Golaem plugins is unloaded.')
-
-    if not cmds.pluginInfo('glmCrowd.mll', loaded=False, q=True):
-        messager('  -> Unloading Golaem...')
-        cmds.unloadPlugin('glmCrowd.mll')
-    else:
-        messager('  -> Golaem already unloaded.')
-
-
-def release_golaem_license(messager=None):
-    messager = messager or print_message
-    messager('Ensuring Golaem license is not used.')
-
-    if cmds.glmCheckLicense(full=True):
-        messager('  -> Releasing Golaem License...')
-        cmds.glmCheckLicense(release=True)
-    else:
-        messager('  -> Golaem already in PLE or no golaem license found')
 
 
 def conform_objects_names(messager=None):
@@ -2669,48 +2625,6 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
         clean_unsed_transforms([str(parent) for parent in parents])
 
     return matches
-
-
-def store_smks_attributes(attributes_per_namespace, messager):
-    messager('Register Namespaces:')
-    namespaces = cmds.namespaceInfo(listOnlyNamespaces=True)
-    for namespace in namespaces:
-        roots = list(list_root_in_namespaces(namespace, messager))
-        messager(" - Namespace %s: %d roots" % (namespace, len(roots)))
-        if roots:
-            attributes = attributes_per_namespace.get(namespace) or ""
-            selection_attribute = "%s=sel" % namespace.rsplit('_id', 1)[0]
-            if selection_attribute not in attributes:
-                attributes += ";" + selection_attribute
-            set_smks_attribute(roots, namespace, messager)
-            set_vray_selection_attributes(roots, attributes, messager)
-
-
-def set_vray_selection_attributes(nodes, attributes, messager=None):
-    messager = messager or print_message
-
-    nodes = cmds.ls(nodes, transforms=True)
-    messager('Setting Vray Selection Attributes')
-    setted = 0
-
-    if isinstance(attributes, dict):
-        attributes = ';'.join("%s=%s" % (key, value) for key, value in attributes.items())
-    for node in nodes:
-        vray_attr = ''
-
-        if not cmds.attributeQuery('vrayUserAttributes', node=node, exists=True):
-            try:
-                cmds.vray('addAttributesFromGroup', node, "vray_user_attributes", 1)
-            except AttributeError:
-                cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
-        else:
-            vray_attr = (cmds.getAttr(node + '.vrayUserAttributes') or "") + ';'
-        messager("Set vray attribute on %s" % node)
-        value = vray_attr + attributes
-        messager("\t" + value)
-        cmds.setAttr(node + '.vrayUserAttributes', value, type='string')
-        setted = setted + 1
-    messager('\t%d nodes set' % setted)
 
 
 def unlock_all(messager):
@@ -3231,7 +3145,7 @@ def assign_lambert(objects_to_assign, shader_name, color=None):
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
-    from third_party.smks_core.api.smks_studio import get_shaders_from_objects, assign_shader
+    from smks_core.api.smks_studio import get_shaders_from_objects, assign_shader
 
     if not messager:
         messager = print_message
@@ -3312,49 +3226,6 @@ def remove_cameras():
         transform = cmds.listRelatives(cam, p=True)
         if transform not in base_cams:
             cmds.delete(transform)
-
-
-def bake_hair(namespace, first, last, export_path, name, messager):
-    messager('Exporting Hair Cache to %r from %s' % (export_path, namespace))
-
-    samples = 3
-    exported = []
-
-    try:
-        nodes = cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True)
-    except RuntimeError as e:
-        messager(e)
-        return exported
-    yeti_nodes = cmds.ls(nodes, type='pgYetiMaya')
-    for yeti_node in yeti_nodes:
-        messager('  Baking Yeti Node %r' % yeti_node)
-        try:
-            yeti_node_tr = yeti_node.split('Shape')[0]  # Ugly shit !!!!
-            if cmds.getAttr(yeti_node_tr + '.visibility') is not True:
-                continue
-            short_name = name + '_' + yeti_node.split(':', 1)[-1]
-            ppath = os.path.join(export_path, short_name)
-            if not os.path.exists(ppath):
-                os.makedirs(ppath)
-            cache_name = os.path.join(ppath, short_name + '.%04d.fur')
-            cache_name = cache_name.replace('\\', '/')
-            cmds.setAttr(yeti_node + '.fileMode', 0)
-            messager('  Baking to cache: %r' % cache_name)
-            cmd = 'pgYetiCommand -writeCache "%s" -range %i %i -samples %i -sampleTimes "-1 0 1" %s ' % (
-                cache_name, first, last, samples, yeti_node
-            )
-            messager('    (%s)' % (cmd,))
-            mel.eval(cmd)
-        except Exception as err:
-            import traceback
-            traceback.print_exc()
-            error_msg = str(err)
-            messager('  !!! WARNING !!! Error baking yeti node %s: %s' % (yeti_node, error_msg))
-        else:
-            exported.append((cache_name, short_name))
-
-    messager('Hair Cache export done.')
-    return exported
 
 
 def copy_paste_animation(asset_source, asset_target):

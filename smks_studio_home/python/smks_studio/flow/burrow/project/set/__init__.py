@@ -6,15 +6,18 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow.user import UserType
 from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.casting import Casting
-from smks_studio.flow.burrow.project.asset import ActorizationTask, PackValue
+from smks_studio.flow.burrow.project.asset import PackValue
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask, SetProductTask
 from smks_studio.flow.burrow.project.set.lighting import MayaConfoRenderSetTask
 from smks_studio.flow.burrow.project.shot import MayaConfoRenderTask, MayaLightingTask
 from smks_studio.flow.burrow.project.shot.lighting import MayaSetLightingTask
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task.tasks import Tasks
-from smks_studio.flow.common.entity import Entity, EntityWithMontage
+from smks_studio.flow.common.entity import Entity, EntityWithCastingAndMontage
 from smks_studio.flow.common.task.tasks import AddTask
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.burrow.project.casting import CastInShots, CastInSequences
+from smks_kabaret.flow import indexed_relation
 
 
 class SetTasks(Tasks):
@@ -22,7 +25,6 @@ class SetTasks(Tasks):
         SetDressTask.TYPENAME: (142, 155, 69, 255),
         MayaConfoRenderTask.TYPENAME: (91, 69, 155, 255),
         MayaSetLightingTask.TYPENAME: (155, 69, 154, 255),
-        ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
 
     def columns(self):
@@ -63,34 +65,47 @@ class ChangePack(SmksAction):
             self._set.root().project().sets.touch()
 
 
-class Set(EntityWithMontage):
+class SetSourcesFolder(Browser):
+    set = flow.Parent()
+
+    def get_root_path(self):
+        return self.set.path() + '/' + self.name()
+
+
+class Set(EntityWithCastingAndMontage):
     ICON = "set"
     TYPENAME = "Set"
     ASSET_SHORT_TYPE = "SETS"
+
+    AVAILABLE_TASK_TYPES = {
+            SetDressTask.TYPENAME: SetDressTask,
+            MayaConfoRenderSetTask.TYPENAME: MayaConfoRenderSetTask,
+            MayaSetLightingTask.TYPENAME: MayaSetLightingTask,
+        }
 
     TASKS_ORDER = {
         SetDressTask: 50,
         MayaConfoRenderSetTask: 55,
         MayaSetLightingTask: 60,
-        ActorizationTask: 70
     }
 
+    sources = indexed_relation(flow.Child(SetSourcesFolder), 1)
     casting = flow.Child(SetCasting).ui(show_filter=True)
     pack = flow.Param("").ui(hidden=True)
     tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
     _film = flow.Parent(2)
-    change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
-    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
+    change_pack_action = flow.Child(ChangePack).ui(
+        label="Change Pack",
+        hidden=True
+    )
+    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction).ui(hidden=True)
+
+    with flow.group("Related Shots and Sequences"):
+        cast_in_shots = flow.Child(CastInShots)
+        cast_in_sequences = flow.Child(CastInSequences)
 
     def __init__(self, parent, name):
         super(Set, self).__init__(parent, name)
-
-        # Must define task_types as an attribute
-        self.task_types = {
-            "Set Dress": SetDressTask,
-            "Confo Render": MayaConfoRenderSetTask,
-            "Lighting": MayaSetLightingTask,
-        }
 
         # Create SetDress task by default
         if not self.tasks.has_mapped_name(SetDressTask.TYPENAME):
@@ -114,7 +129,7 @@ class Set(EntityWithMontage):
         return "{}_ST_{}".format(self.root().project().name(), self.name())
 
     def available_task_types(self):
-        return self.task_types
+        return self.AVAILABLE_TASK_TYPES
 
     def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
@@ -129,7 +144,7 @@ class Set(EntityWithMontage):
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
-            type_ = self.task_types.get(name, SetProductTask)
+            type_ = self.AVAILABLE_TASK_TYPES.get(name, SetProductTask)
             self.tasks.change_type(name, type_)
 
     def clean_tasks(self):
@@ -193,7 +208,8 @@ class Set(EntityWithMontage):
 class AddSet(AddTask):
     ICON = "add"
     CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add set", "Add set and keep going"
-
+    CHARACTER_LIMIT = 16
+    DEFAULT_MESSAGE = f"Create Set\nCharacter limit: {CHARACTER_LIMIT}"
     _sets = flow.Parent()
     task_type = flow.Param("").ui(hidden=True)
     task_name = flow.Param("beach").ui(label="Set Name")
@@ -205,17 +221,17 @@ class AddSet(AddTask):
     def get_label(self):
         return "set"
 
-    def get_buttons(self):
-        self.message.set("Create a new set")
-        return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
-
     def run(self, button):
         if button is self.CANCEL:
             return
-        added_set = self._sets.add(self.task_name.get())
+        if len(self.task_name.get()) > self.CHARACTER_LIMIT:
+            self.set_error_message(f"Set name can't have more than {self.CHARACTER_LIMIT} characters")
+            return self.get_result(close=False)
+
+        added_set = self._sets.add(self.task_name.get())  # type: Set
         added_set.montage.set_montage_range(1, 1)
         added_set.montage.simulation_preroll.set(0)
-
+        added_set.ensure_path_exists()
         self._sets.touch()
 
         if button is self.OK_N_KEEP_GOING:
@@ -311,8 +327,6 @@ class Sets(Tasks):
     FOLDER = "SHOTS"
 
     add_task = flow.Child(AddSet).ui(label="Add Set")
-    # sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(
-    #     label="Synchronize From Prod Tracker")
 
     @classmethod
     def mapped_type(cls):

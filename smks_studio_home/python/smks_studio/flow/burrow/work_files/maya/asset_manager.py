@@ -20,7 +20,6 @@ class MessageBox(QtWidgets.QMessageBox):
     Does not trigger anything
     """
     def __init__(self, title="Message", text="Warning", parent=None):
-        from
         super().__init__(parent=parent)
         self.setWindowTitle(title)
         self.setText(text)
@@ -1475,12 +1474,14 @@ class CreateAssetWindow(QtWidgets.QDialog):
 
         gpu_cache_actor.file.push_to_remote(True)
 
-        gpu_cache_actor.do_publish("", True, False)  # Don't validate otherwise he will make gpu actor himself
+        # Don't trigger on prod ready otherwise
+        # he will make gpu actor himself
+        gpu_cache_actor.do_publish("", True, False)
 
     def make_gpu_actor(self, asset, objects):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        from third_party.smks_core.api.smks_studio import actorize
+        from smks_core.api.smks_studio import actorize
 
         rig_task = asset.get_task_of_type(RigTask, create=True)
         gpu_actor = rig_task.get_product_of_type(MayaGPUActor, create=True)
@@ -1557,7 +1558,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
         work_path = work.file.path()
         utils.export_scene(work_path, objects=objects)
 
-        work.do_publish("Created from {}".format(work.name()), True, trigger_on_validate=False)
+        work.do_publish("Created from {}".format(work.name()), True, trigger_on_prod_ready=False)
 
         # Inject alembic in mod alembic
         mod_alembic = mod_task.get_product_of_type(MayaModAlembic, create=True)
@@ -1570,7 +1571,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
         asset = self.assets.get_mapped(asset_name)
         mod_task = asset.get_task_of_type(ModTask, create=True)
         work = mod_task.get_default_work()
-        work.file.do_validate_last_version()
+        work.file.make_last_version_prod_ready()
 
         # Wait for mod alembic to be created
 
@@ -1583,7 +1584,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
         rig_work.initialize(
             force=True,
             do_publish=True,
-            do_validate=True
+            make_prod_ready=True
         )
 
         # Create shading
@@ -1593,7 +1594,7 @@ class CreateAssetWindow(QtWidgets.QDialog):
         shading_work.initialize(
             force=True,
             do_publish=True,
-            do_validate=False
+            make_prod_ready=False
         )
 
 

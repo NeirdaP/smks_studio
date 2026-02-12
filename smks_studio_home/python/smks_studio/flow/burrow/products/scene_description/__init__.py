@@ -95,7 +95,7 @@ class SceneDescriptionJson(Product):
             json.dump(sd, json_file, indent=4)
 
         if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
+            self.file.do_publish(job.publish_message.get() or "Json Generation", job.make_prod_ready.get())
 
     def read_sd(self, version=None):
         """
@@ -116,7 +116,7 @@ class SceneDescriptionJson(Product):
                        messager=None):
         """
         TODO: you did shit with that Steeve, why didn't you use classmethod ?? (a message from Firegreen)
-        :param Type[BlenderSceneDescription, MayaSceneDescription, HoudiniSceneDescription] reader: SceneDescription
+        :param Type[MayaSceneDescription, HoudiniSceneDescription] reader: SceneDescription
         Reader implementing apply functions for a specific DCC
         :param asset_visitor: function called for each asset
         :param dict id_matching: dict of matching ids (id_in_scene_description -> real_id)

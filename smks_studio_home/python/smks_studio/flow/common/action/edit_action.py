@@ -64,7 +64,7 @@ class EditAction(SmksAction):
         )
 
     def action_brief(self):
-        return "Edit %s with %s" % (self._get_edited_path(''), self.EDITOR_NAME)
+        return f"Edit {self._get_edited_path('')} with {self.EDITOR_NAME}"
 
     @classmethod
     def get_default_executable(cls, button):
@@ -157,12 +157,12 @@ class EditAction(SmksAction):
                 return parent.get_settings().as_dict()
             except (AttributeError, NotImplementedError):
                 parent = parent._mng.parent
-        logging.getLogger('kabaret.organ.maya').debug(
+        logging.getLogger('kabaret.smks_studio.maya').debug(
             "There is no settings defined. Default settings will be used...")
         try:
             return self.root().project().get_default_settings().as_dict()
         except (AttributeError, NotImplementedError):
-            logging.getLogger('kabaret.organ.maya').debug(
+            logging.getLogger('kabaret.studio.maya').debug(
                 "There is no default settings defined in project...")
             return dict()
 
@@ -178,7 +178,7 @@ class EditAction(SmksAction):
             try:
                 return self.get_default_executable(button)
             except NotImplementedError:
-                logging.getLogger('kabaret.organ.maya').warning(
+                logging.getLogger('kabaret.studio.maya').warning(
                     "Cannot find this application."
                     " No environment has been set for %r."
                     "Please refer to your lead." % self.EDITOR_NAME
@@ -283,13 +283,12 @@ class EditAction(SmksAction):
             pass
         else:
             if isinstance(file_object, File):  # Can be none if we are in Appz
-                if file_object.is_versioned():  # Check if the file is versioned to get the user
-                    lock_info = file_object.get_lock_info()[0]
-                    if lock_info and lock_info != self.root().session().cmds.Flow.current_user()["account_name"]:
-                        # Check if it's not lock by ourself
-                        self.set_warning_message("This file is locked by <b>{}</b>, are you"
-                                         " sure to open it ?".format(lock_info))
-                        return True
+                locked_by = file_object.locked_by.get()
+                if locked_by and locked_by != self.root().session().cmds.Flow.current_user()["account_name"]:
+                    # Check if it's not locked by current user
+                    self.set_warning_message(
+                        f"This file is locked by <b>{locked_by}</b>, are you sure to open it ?")
+                    return True
                 elif not os.path.isfile(file_object.path()):
                     # The file isn't initialize, the init button will be add in the get_button method
                     return True

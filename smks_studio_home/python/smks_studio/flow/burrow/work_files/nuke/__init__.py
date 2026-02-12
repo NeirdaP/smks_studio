@@ -26,10 +26,10 @@ from smks_studio.utils.flow_utils import ActionMirror
 class BuildNukeWorkJob(NukeLocalJob):
     _work = flow.Parent(2)
 
-    update = flow.BoolParam()
-    do_publish = flow.BoolParam()
-    do_validate = flow.BoolParam()
-    publish_message = flow.Param()
+    update = flow.BoolParam().ui(editable=False)
+    do_publish = flow.BoolParam().ui(editable=False)
+    make_prod_ready = flow.BoolParam().ui(editable=False)
+    publish_message = flow.Param().ui(editable=False)
 
     def get_nuke_exe(self):
         try:
@@ -223,9 +223,9 @@ class CompSequenceSettings(dispatcher_submit.SequenceSettingsGroup):
 
 class CompSubmitAction(dispatcher_submit.SubmitRenderAction):
     """
-This action send a Muster Job configured for running a Nuke Rendering
+This action send a Dispatcher Job configured for running a Nuke Rendering
 You can change the following Job parameters:
- * Muster Job Generic Parameters such as priority or Packet Size
+ * Dispatcher Job Generic Parameters such as priority or Packet Size
  * Nuke Render Parameters, you can define which outputs must be rendered
  * Sequence Settings which override the shot info such as start and end frame
  * Image Settings which  override the sequence format such as the resolution
@@ -492,8 +492,8 @@ class NukeWork(Work):
         self.default_width = 80  # cannot get real width due to batch mode
         self.default_height = 80  # cannot get real height due to batch mode
 
-    def on_validate(self, file):
-        super(NukeWork, self).on_validate(file)
+    def on_prod_ready(self, file, *args, **kwargs):
+        super(NukeWork, self).on_prod_ready(file)
         time.sleep(2)  # wait for script to be readable
         return dict(next_action=self.dispatcher.submit.oid())
 
@@ -654,11 +654,15 @@ class NukeWork(Work):
         self.build_write_nodes(is_update, origin_pos, max_y, settings, worker)
         self.configure_read_nodes(main_read, is_update, origin_pos, max_y, worker)
 
-        job.set_progress(75, 100, "Saving")
+        job.set_progress(75, 100, "Apply Init Hook")
+        # Apply init hooks
+        self._apply_init_hooks(work=self)
+
+        job.set_progress(80, 100, "Saving")
         nuke.scriptSave(comp_script)
         if job.do_publish.get():
-            job.set_progress(80, 100, "Publishing")
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+            job.set_progress(90, 100, "Publishing")
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.make_prod_ready.get())
 
     def build_write_nodes(self, is_update, origin_pos, max_y, settings, worker):
         """

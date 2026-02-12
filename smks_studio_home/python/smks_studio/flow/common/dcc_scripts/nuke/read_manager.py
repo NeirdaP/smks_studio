@@ -17,6 +17,7 @@ from . import read_check
 from nukescripts import panels
 
 from kabaret.app.resources import get_icon
+from smks_studio.flow.common.file import versioning
 
 _THE_PANEL = None
 
@@ -328,9 +329,10 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
                 self.setText(col, str(text))
 
     def get_version(self):
+
         path = self.get_path()
         folder = os.path.dirname(path).split('/')[-1]
-        if folder.endswith(".VALID") or self.version_matcher.search(folder):
+        if folder.endswith(f".{versioning.PROD_READY}") or self.version_matcher.search(folder):
             return folder.split('.')[-1].split('_')[-1]
         return ''
 
@@ -340,18 +342,24 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         root = os.path.dirname(os.path.dirname(path))
         folder = os.path.dirname(path).split('/')[-1]
 
-        if not self.version_matcher.search(folder) and not folder.endswith(".VALID"):
+        if (not self.version_matcher.search(folder) and not folder.endswith(f".{versioning.PROD_READY}")
+                and not folder.endswith(f".{versioning.HERO}")):
             print('No other version')
             return []
         base, version = folder.split('.')
         ret = []
         for name in sorted(os.listdir(root)):
-            if name == base + ".VALID":
-                v = "VALID"
-                # v = name.split('.')[-1]
+            if name == base + f".{versioning.PROD_READY}":
+                v = versioning.PROD_READY
                 if v == version:
                     v = '[' + v + ']'
                 ret.append(v)
+            elif name == base + f".{versioning.HERO}":
+                v = versioning.HERO
+                if v == version:
+                    v = '[' + v + ']'
+                ret.append(v)
+
             match = re.search("^"+base+"\.(\w+)?(V[0-9]+)$", name)
             if match:
                 v = match.group(2)
@@ -360,6 +368,7 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
                 ret.append(v)
 
         ret.sort(key=lambda x: x.strip('[]'))
+        print(ret)
         return ret
 
     def refresh_versions(self):
@@ -382,7 +391,7 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         folder = os.path.basename(os.path.dirname(path))
         leaf = os.path.basename(path)
 
-        if not self.version_matcher.search(folder) and not folder.endswith(".VALID"):
+        if not self.version_matcher.search(folder) and not folder.endswith(f".{versioning.PROD_READY}"):
             return []
         base = folder.split('.')[0]
 
@@ -709,18 +718,31 @@ class ReadManagerPanel(QtWidgets.QWidget):
         import subprocess
         subprocess.Popen( r'explorer /select, {}'.format(path))
 
-    def set_valid(self, items):
+    def set_prod_ready(self, items):
         for item in items:
             versions = item.list_versions()
-            if 'VALID' in versions:
-                item.set_item('VALID')
+            if versioning.PROD_READY in versions:
+                item.set_item(versioning.PROD_READY)
 
-    def set_valid_all(self):
-        for count in range(1,self.tree.topLevelItemCount()):
+    def set_hero(self, items):
+        for item in items:
+            versions = item.list_versions()
+            if versioning.HERO in versions:
+                item.set_item(versioning.HERO)
+
+    def set_prod_ready_all(self):
+        for count in range(1, self.tree.topLevelItemCount()):
             item = self.tree.topLevelItem(count)
             versions = item.list_versions()
-            if 'VALID' in versions:
-                item.set_item('VALID')
+            if versioning.PROD_READY in versions:
+                item.set_item(versioning.PROD_READY)
+
+    def set_hero_all(self):
+        for count in range(1, self.tree.topLevelItemCount()):
+            item = self.tree.topLevelItem(count)
+            versions = item.list_versions()
+            if versioning.HERO in versions:
+                item.set_item(versioning.HERO)
 
     def set_editable(self, editable=True):
         if editable:
@@ -772,43 +794,48 @@ class ReadManagerPanel(QtWidgets.QWidget):
             self.set_editable(False)
 
     def _on_click(self, item, column):
-        item.select_node(clear_selection = True, fit_view = False, show_properties = False)
+        item.select_node(
+            clear_selection=True,
+            fit_view=False,
+            show_properties=False
+        )
 
     def _on_item_context_menu(self, pos):
         items = self.tree.selectedItems()
-        m = QtWidgets.QMenu(self)
-        m.addAction('Change selection versions to \'VALID\'', lambda il=items: self.set_valid(il))
-        m.addAction('Change all versions to \'VALID\'', self.set_valid_all)
-        m.addSeparator()
-        m.addAction('Reload all', self.reload_all)
-        m.addAction('Reload selected', self.reload)
-        m.addSeparator()
-        m.addAction('Update localization for selection', self.localize_selected)
-        m.addAction('Update localization for all', self.localize_all)
-        m.addSeparator()
+        menu = QtWidgets.QMenu(self)
+        menu.addAction(f"Change selection versions to '{versioning.PROD_READY}'", lambda il=items: self.set_prod_ready(il))
+        menu.addAction(f"Change all versions to '{versioning.PROD_READY}'", self.set_prod_ready_all)
+        menu.addAction(f"Change all versions to '{versioning.HERO}'", self.set_hero_all)
+        menu.addSeparator()
+        menu.addAction("Reload all", self.reload_all)
+        menu.addAction("Reload selected", self.reload)
+        menu.addSeparator()
+        menu.addAction("Update localization for selection", self.localize_selected)
+        menu.addAction("Update localization for all", self.localize_all)
+        menu.addSeparator()
         if len(items) > 1:
-            m.addAction('Paste Range %s->%s'%self._range_clipboard, lambda il=items: self._on_past_range(il))
-            m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
-            m.addSeparator()
-            m.addAction('Check Frames', lambda il=items: self._on_check_items(il))
-            m.addAction('Fix Read', lambda il=items: self._on_fix_items(il))
-            m.addAction('Select', lambda il=items: self._on_seletct_items(il))
-            m.addSeparator()
+            menu.addAction("Paste Range %s->%s"%self._range_clipboard, lambda il=items: self._on_past_range(il))
+            menu.addAction("Set Default Range", lambda il=items: self._on_set_default_range(il))
+            menu.addSeparator()
+            menu.addAction("Check Frames", lambda il=items: self._on_check_items(il))
+            menu.addAction("Fix Read", lambda il=items: self._on_fix_items(il))
+            menu.addAction("Select", lambda il=items: self._on_seletct_items(il))
+            menu.addSeparator()
         elif items:
-            m.addAction('Change Path', lambda i=items[0]: self._on_edit_item_path(i))
-            m.addAction('Open Path', lambda i=items[0]: self.open_path(i))
-            m.addSeparator()
-            m.addAction('Copy Range', lambda i=items[0]: self._on_copy_range(i))
-            m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
-            m.addSeparator()
-            m.addAction('Check Frames', lambda il=items: self._on_check_items(il))
-            m.addAction('Fix Read', lambda il=items: self._on_fix_items(il))
-            m.addSeparator()
-        m.addAction('Add Sequence', self.add_sequence)
-        m.addAction('Edit Nodes', self._edit_selected_node)
-        m.addAction('Refresh List', self.refresh)
+            menu.addAction("Change Path", lambda i=items[0]: self._on_edit_item_path(i))
+            menu.addAction("Open Path", lambda i=items[0]: self.open_path(i))
+            menu.addSeparator()
+            menu.addAction("Copy Range", lambda i=items[0]: self._on_copy_range(i))
+            menu.addAction("Set Default Range", lambda il=items: self._on_set_default_range(il))
+            menu.addSeparator()
+            menu.addAction("Check Frames", lambda il=items: self._on_check_items(il))
+            menu.addAction("Fix Read", lambda il=items: self._on_fix_items(il))
+            menu.addSeparator()
+        menu.addAction("Add Sequence", self.add_sequence)
+        menu.addAction("Edit Nodes", self._edit_selected_node)
+        menu.addAction("Refresh List", self.refresh)
 
-        m.popup(self.tree.viewport().mapToGlobal(pos))
+        menu.popup(self.tree.viewport().mapToGlobal(pos))
 
     def _on_edit_item_path(self, item):
         default_path = item.get_path()

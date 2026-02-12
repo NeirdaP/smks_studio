@@ -15,11 +15,11 @@ class WhenToExecuteChoice(SmksMultiChoice):
 
     DEFAULT_EDITOR = "smks_multichoice"
 
-    INIT, OPEN, SAVE, PUBLISH = "Initialisation", "Opening", "Before Save", "Before Publish"
+    INIT, OPEN, SAVE, PUBLISH = "Initialize", "Opening", "Before Save", "Before Publish"
 
     def choices(self):
         return [
-            self.OPEN, self.SAVE, self.PUBLISH
+            self.INIT, self.OPEN, self.SAVE, self.PUBLISH
         ]
 
 
@@ -42,18 +42,16 @@ class HookEdit(TextEditorsAction):
 class HookScript(File):
     """
     Hook which can be executed in an init process for the chosen product type
-    # TODO: should have its own module ?
-    # TODO: add an BoolParam to select the version to use
     """
 
-    ICON = 'python'
+    ICON = "python"
 
     enabled = flow.BoolParam(True)
     work_or_product_types = flow.Param([], WorkOrProductTypes).ui(label="File Types")
     when_to_execute = flow.Param([], WhenToExecuteChoice)  # type: WhenToExecuteChoice
     product_types = flow.Param([], ProductTypes).ui(label="Product Type (Obsolete)", hidden=True, editable=False)
     only_for_user = flow.Param("").ui(placeholder="users logins: firegreen; llt; simonk;")  # UsersListString
-    use_valid = flow.BoolParam(True)
+    use_prod_ready = flow.BoolParam(True)
 
     edit = flow.Child(HookEdit)
 
@@ -83,7 +81,7 @@ class HookScript(File):
             if self.root().session().cmds.Flow.current_user()["account_name"] not in only_users:
                 return
 
-        if self.use_valid.get():
+        if self.use_prod_ready.get():
             script_filename = self.get_direct_read_path()
         else:
             script_filename = self.path()
@@ -130,7 +128,7 @@ class HookScriptsMap(SmksMap, FolderMixin):
     See :class:`HookScript`
     """
 
-    ICON = 'python'
+    ICON = "python"
 
     add_hook = flow.Child(AddHookAction)
 
@@ -139,11 +137,11 @@ class HookScriptsMap(SmksMap, FolderMixin):
         return HookScript
 
     def columns(self):
-        return ['Name', 'Summary']
+        return ["Name", "Summary"]
 
     def _fill_row_cells(self, row, item):
-        row['Name'] = item.name()
-        row['Summary'] = item.summary()
+        row["Name"] = item.name()
+        row["Summary"] = item.summary()
 
     def get_hooks(self, for_product, when):
         """

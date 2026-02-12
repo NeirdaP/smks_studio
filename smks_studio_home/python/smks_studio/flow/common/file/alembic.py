@@ -6,8 +6,6 @@
 
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
-    
 from smks_studio.flow.common.action.maya import MayaEdit
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.file import File

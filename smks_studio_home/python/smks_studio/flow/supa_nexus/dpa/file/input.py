@@ -13,7 +13,10 @@ from smks_studio.flow.common.file.file import File, Folder
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
+from smks_studio.flow.supa_nexus.dpa.file.work_file import InputsVersionsChoice
+from smks_studio.flow.common.file import versioning
 from kabaret.app import resources
+
 
 class SetPriorityAction(SmksAction):
     _input = flow.Parent()
@@ -64,7 +67,6 @@ class BaseInput(SmksObject):
         ".tiff": "image",
         ".psd": "photoshop",
         ".abc": "alembic",
-        ".blend": "blender"
     })
 
     INGEST_PRIORITY = 150
@@ -73,10 +75,11 @@ class BaseInput(SmksObject):
     _task = flow.Parent(2)
 
     enabled = flow.BoolParam(True)
-    priority = flow.Param(0)
-    namespace = flow.Param('')
-    set_priority = flow.Child(SetPriorityAction)
-    remove_input = flow.Child(RemoveInputAction)
+    priority = flow.Param(0).ui(editable=False)
+    namespace = flow.Param('').ui(editable=False)
+    version = flow.Param(InputsVersionsChoice.DEFAULT).ui(editable=False)
+    set_priority = flow.Child(SetPriorityAction).ui(hidden=True)
+    remove_input = flow.Child(RemoveInputAction).ui(hidden=True)
 
     def get_priority(self):
         return self.INGEST_PRIORITY, self.priority.get()
@@ -106,7 +109,7 @@ class BaseInput(SmksObject):
         except NotImplementedError:
             return "NYI"
         else:
-            return "%s" % os.path.basename(path)
+            return os.path.basename(path)
 
     def _fill_ui(self, ui):
         try:
@@ -135,8 +138,7 @@ class DiskInput(BaseInput):
 
 
 class ProductRefInput(BaseInput):
-    product = SmksConnection(flow.Object)
-    version = flow.Param("VALID")
+    product = SmksConnection(flow.Object).ui(editable=False)
 
     def get_priority(self):
         if self.product.get():
@@ -165,7 +167,7 @@ class ProductRefInput(BaseInput):
         product = self.product.get()
         version = self.version.get()
         if product:
-            if not version or version == "VALID":
+            if not version or version == versioning.HERO:
                 path = product.get_direct_read_path()
                 if path and os.path.exists(path):
                     return path
@@ -174,10 +176,10 @@ class ProductRefInput(BaseInput):
                 return product.get_version_path(version)
         return ''
 
-    def get_valid_versions(self):
+    def get_prod_ready_versions(self):
         product = self.product.get()
         if product:
-            return product.file.get_valid_versions()
+            return product.file.get_prod_ready_versions()
         return []
 
     def _fill_ui(self, ui):
@@ -204,6 +206,35 @@ class ProductRefInput(BaseInput):
                     import traceback
                     logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
                     print("Cannot update ", oid, e)
+
+    def summary(self):
+        return self.name()
+
+    def is_latest_version(self):
+        product = self.product.get()
+        if not product:
+            return False
+
+        available_versions = product.file.versions.get()
+        if not available_versions:
+            return False
+        return self.version.get() in [available_versions[0], versioning.HERO]
+
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
+        product = self.product.get()
+        if not product:
+            return ""
+
+        version = version or self.version.get()
+        vs_system = self.root().project().versioning_system()
+
+        if not version or version == vs_system.get_prod_ready_version():
+            path = product.file.get_direct_read_path(revision_path, in_repo)
+            if os.path.exists(path):
+                return path
+            return product.file.path()
+        else:
+            return product.get_version_path(version)
 
 
 class RenderActorChoice(flow.values.ChoiceValue):
@@ -270,7 +301,6 @@ class RenderActorChoice(flow.values.ChoiceValue):
         """
         self.compute_choices()
         for name, existing_type in self._choices.items():
-            print(name, existing_type)
             if existing_type is actor_type:
                 self.set(name)
                 return
@@ -280,6 +310,8 @@ class RenderActorChoice(flow.values.ChoiceValue):
         asset = self._input.asset.get()
         task = asset.get_task_of_type(MayaShadingTask, create=True)
         basename = os.path.basename(path)
+        vs_system = self.root().project().versioning_system()
+
         if not self._choices:
             self.compute_choices()
 
@@ -292,19 +324,17 @@ class RenderActorChoice(flow.values.ChoiceValue):
                 return
             file = product.get_direct_read_path()
 
-            if os.path.basename(file).replace(".VALID", "") == basename.replace(".VALID", ""):
+            if (os.path.basename(file).replace(f".{vs_system.get_prod_ready_version()}", "") ==
+                    basename.replace(f".{vs_system.get_prod_ready_version()}", "")):
                 self.set(choice)
                 return
-
-
-
 
 
 class InitInputJob(PythonLocalJob):
     _input = flow.Parent(2)
 
-    do_publish = flow.Param(False)
-    do_validate = flow.Param(False)
+    do_publish = flow.Param(False).ui(editable=False)
+    make_prod_ready = flow.Param(False).ui(editable=False)
 
     def run_job(self, worker):
         self._input.build(self, worker)
@@ -347,7 +377,7 @@ class InitializeAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._input.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
+        self._input.initialize(do_publish=self.publish.get(), make_prod_ready=self.validate.get())
 
 
 class CopyPathAction(SmksAction):
@@ -363,14 +393,13 @@ class CopyPathAction(SmksAction):
 
 class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
     basename = flow.Param("").ui(hidden=True).watched()
-    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
-    copy_path = flow.Child(CopyPathAction)
+    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...", hidden=True)
+    copy_path = flow.Child(CopyPathAction).ui(hidden=True)
 
     with flow.group("Files"):
         file = flow.Child(File).injectable(True).ui(expanded=True)
 
-    with flow.group("Pipe Stuff"):
-        build_input_jobs = flow.Child(InitInputJobs)
+    build_input_jobs = flow.Child(InitInputJobs)
 
     def __init__(self, parent, name):
         super(VersionableInput, self).__init__(parent, name)
@@ -431,7 +460,7 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
         """
         Run a building job
         :param kwargs: values which configure the job flow.Parameters. The job type should have "do_publish" and
-        "do_validate" parameters
+        "make_prod_ready" parameters
         :return: the creating job, you can use job.wait() to wait for the job process ending
         """
         job = self.build_input_jobs.create_job(force=kwargs.get("force", False))
@@ -446,7 +475,7 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
 
 
 class VersionableRefInput(BaseInput):
-    file = SmksConnection(flow.Object)
+    file = SmksConnection(flow.Object).ui(editable=False)
 
     def path(self):
         file = self.file.get()
@@ -689,7 +718,6 @@ class Inputs(SmksMap, FolderMixin):
     import_directory = flow.Child(ImportDirectory)
     clear_inputs = flow.Child(ClearInputs)
     clean_dirty_inputs = flow.Child(CleanDirtyInputs)
-    # import_products = flow.Child(ImportProductsAction)
 
     _add_file_connect_action = flow.Child(AddFileConnectAction)
     _add_product_connect_action = flow.Child(AddProductConnectAction)
@@ -700,18 +728,18 @@ class Inputs(SmksMap, FolderMixin):
         return BaseInput
 
     def columns(self):
-        return ['Input', 'Path', 'Date']
+        return ["Input", "Path", "Date", "Version", "Last version", "Prod ready"]
 
     def _fill_row_cells(self, row, item):
         import os
         from smks_studio.utils.file import file_modification_date
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         import datetime
         project_path = self.root().project().path()
         asset_path = self._task.path()
-        row['Input'] = item.summary()
+        row["Input"] = item.summary()
         file = item.get_file()
 
-        date = 0
         if file:
             path = item.get_file().path_dirname()
             date = file.last_modification.get()
@@ -735,9 +763,24 @@ class Inputs(SmksMap, FolderMixin):
             row["Path"] = "?"
 
         if date:
-            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+            row["Date"] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
         else:
-            row['Date'] = "?"
+            row["Date"] = "?"
+        row["Version"] = item.version.get()
+        product = None
+        if isinstance(item, ProductRefInput):
+            product = item.product.get()
+        if isinstance(item, AssetActorInput):
+            product = item.actor.get_actor()
+
+        prod_ready_version = None
+        last_version = None
+
+        if product:
+            prod_ready_version = product.file.prod_ready_version.get()
+            last_version = product.file.prod_ready_version.get()
+        row["Last version"] = last_version
+        row["Prod ready"] = prod_ready_version
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)
@@ -879,10 +922,9 @@ class RenderInput(ProductRefInput):
     Used in ConfoRenderTask
     """
     ICON = "alembic"
-    asset = SmksConnection(flow.Object)
-    namespace = flow.Param()
+    asset = SmksConnection(flow.Object).ui(editable=False)
+    namespace = flow.Param().ui(editable=False)
     actor = flow.Param("", RenderActorChoice)  # type: RenderActorChoice
-    version = flow.Param("VALID")
 
     def summary(self):
         if not self.asset.get():
@@ -911,10 +953,9 @@ class GpuRenderActorInput(BaseInput):
     Similar to a RenderInput but they are contained in a GpuRenderInput
     """
     ICON = "alembic"
-    asset = SmksConnection(flow.Object)
-    namespace = flow.Param("")
+    asset = SmksConnection(flow.Object).ui(editable=False)
+    namespace = flow.Param("").ui(editable=False)
     actor = flow.Param("", RenderActorChoice)
-    version = flow.Param("VALID")
 
     def path(self):
         if not self.asset.get():
@@ -1066,10 +1107,9 @@ class SetRenderActorInput(BaseInput):
     Similar to a RenderInput but they are contained in a SetRenderInput
     """
     ICON = "Set"
-    product = SmksConnection(flow.Object)
-    asset = SmksConnection(flow.Object)
-    namespace = flow.Param("")
-    version = flow.Param("VALID")
+    product = SmksConnection(flow.Object).ui(editable=False)
+    asset = SmksConnection(flow.Object).ui(editable=False)
+    namespace = flow.Param("").ui(editable=False)
     actors = flow.Child(SetRenderActors)
 
     def path(self):

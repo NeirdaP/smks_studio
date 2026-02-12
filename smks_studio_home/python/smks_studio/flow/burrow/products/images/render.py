@@ -207,8 +207,6 @@ class VersionedOpenWithAction(OpenWithAction):
             return self._mirrored._nuke_player.run('')
         if self.player.get() == PlayerProgramChoice.DJV:
             return self._mirrored._djview.run('')
-        if self.player.get() == PlayerProgramChoice.BLENDER:
-            return self._mirrored._blender.run('')
         if self.player.get() == PlayerProgramChoice.MR_VIEWER:
             return self._mirrored._mr_viewer.run('')
         if self.player.get() == PlayerProgramChoice.RV:
@@ -247,13 +245,13 @@ class RenderProduct(FolderProduct):
     TYPENAME = 'Rendered'
 
     publish = SmksRelative(default_type=flow.Action)
-    open_with = flow.Child(VersionedOpenWithAction)
-    play = flow.Child(BlastPlayAction)    
-    play_video = flow.Child(OpenVideoWithAction)
-    initialize_folder = flow.Child(InitializeRenderProductFolderAction)
+    open_with = flow.Child(VersionedOpenWithAction).ui(hidden=True)
+    play = flow.Child(BlastPlayAction).ui(hidden=True)
+    play_video = flow.Child(OpenVideoWithAction).ui(hidden=True)
+    initialize_folder = flow.Child(InitializeRenderProductFolderAction).ui(hidden=True)
     generate_action = flow.Child(flow.Object).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
-    send_to_prod_tracker = flow.Child(SendToProdTracker)
+    send_to_prod_tracker = flow.Child(SendToProdTracker).ui(hidden=True)
     movie = flow.Child(RenderVideo)  # type: RenderVideo
 
     def _injection_provider(self, slot_name, default_type):
@@ -276,12 +274,12 @@ class RenderProduct(FolderProduct):
         self.logger.debug("Not Implemented Warning: {}.get_colorspace".format(self))
         return ""
 
-    def on_validate(self, file):
+    def on_prod_ready(self, file, *args, **kwargs):
         import threading
         import time
 
         if file is self.folder:
-            super(RenderProduct, self).on_validate(file)
+            super(RenderProduct, self).on_prod_ready(file)
             threading.Thread(target=self.folder.update_products_list).start()
             time.sleep(2)
 
@@ -296,11 +294,11 @@ class RenderProduct(FolderProduct):
             return self.movie.get_direct_read_path(revision_path, in_repo, ensure_version, version=version)
         return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo, ensure_version, version=version)
 
-    def create_new_render_folder(self, also_validate=False):
+    def create_new_render_folder(self, make_prod_ready=False):
         vs_system = self.root().project().versioning_system()
         new_version = self.folder.compute_new_version()
 
-        self.folder.create_new_version(new_version, also_validate=also_validate)
+        self.folder.create_new_version(new_version, also_make_prod_ready=make_prod_ready)
         path = vs_system.get_path(self.folder, version=new_version, in_repo=False)
 
         return new_version, path
@@ -503,16 +501,6 @@ class SendShadingRenderToProdTracker(SendAssetToProdTracker):
     """
 
 
-class BlenderLightingRenderProduct(RenderProduct):
-    send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
-
-    def __init__(self, parent, name):
-        super(BlenderLightingRenderProduct, self).__init__(parent, name)
-
-    def get_main_exr_layer(self):
-        return "rgba"
-
-
 class MayaLightingRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
 
@@ -520,6 +508,3 @@ class MayaLightingRenderProduct(RenderProduct):
 class MayaSetLightingRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SetLightingToProdTracker)
 
-
-class BlenderShadingRenderProduct(BlenderLightingRenderProduct):
-    send_to_prod_tracker = flow.Child(SendShadingRenderToProdTracker)

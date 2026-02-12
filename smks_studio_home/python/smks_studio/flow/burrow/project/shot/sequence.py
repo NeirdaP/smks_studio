@@ -17,6 +17,7 @@ from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.entity import Entity
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.settings.timeline import ImportTimelineFileAction
+from smks_studio.flow.burrow.project.shot.lighting import MayaLightingTask
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -85,7 +86,7 @@ class MakeMayaCamerasJob(MayaLocalJob):
     _sequence = flow.Parent(2)
     _jobs = flow.Parent()
 
-    force = flow.BoolParam()
+    force = flow.BoolParam().ui(editable=False)
 
     def get_environment_namespace(self):
         return "Maya", "Anim"
@@ -181,7 +182,7 @@ class SubmitMayaCamerasJob(RunJobAction):
 
     _sequence = flow.Parent(2)
     _jobs = flow.Parent()
-    force = flow.BoolParam()
+    force = flow.BoolParam().ui(editable=False)
 
     def _configure_job(self, job, button):
         job.force.set(self.force.get())
@@ -208,7 +209,6 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
     def update_is_needed(self):
         from smks_studio.utils.file import file_modification_date
         from ..shot.anim.camera import CameraMayaProduct
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
 
         cam = self.root().project().assets.get_default_cam()  # type:  CameraAsset
         shots = self._sequence.shots.mapped_items()
@@ -238,9 +238,11 @@ class Sequence(Entity):
     ICON = 'sequence'
     FOLDER = ''
 
-    # Todo: Set the proper link
-    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/sequences"
-
+    AVAILABLE_TASK_TYPES = {
+            LayoutTask.TYPENAME: LayoutTask,
+            MayaLightingTask.TYPENAME: MayaLightingTask,
+            CompTask.TYPENAME: CompTask
+        }
     film = flow.Parent(2).ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
@@ -248,32 +250,23 @@ class Sequence(Entity):
     index = flow.Param(0).ui(hidden=True)
     montage = flow.Child(Montage)
     status = flow.Child(ShotStatus).ui(hidden=True)
-    connect = flow.Child(ConnectToProdTrackerAction)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
 
-    explore = flow.Child(ExploreEditAction)
+    explore = flow.Child(ExploreEditAction).ui(hidden=True)
 
     with flow.group("Seq Actions"):
         remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
 
     with flow.group("Prod Tracker"):
-        connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
+        connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction).ui(hidden=True)
         open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)
-        # sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
 
-    with flow.group("Pipe Stuff"):
-        make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
+    make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
 
     def __init__(self, parent, name):
         super(Sequence, self).__init__(parent, name)
-        lighting_task_type = self.root().project().settings.get_lighting_task_type()
-        self.task_types = {
-            "Layout": LayoutTask,
-            "Lighting": lighting_task_type,
-            "Compositing": CompTask
-        }
 
     def get_task_order(self, task):
         return Shot.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
@@ -307,7 +300,7 @@ class Sequence(Entity):
         return settings
 
     def available_task_types(self):
-        return self.task_types
+        return self.AVAILABLE_TASK_TYPES
 
     def files_prefix(self):
         return "{}_{}_{}".format(self.root().project().name(), self.get_film().name(), self.name())
@@ -546,6 +539,9 @@ class Sequence(Entity):
 
 class CreateSequenceAction(SmksAction):
     ICON = 'add'
+    CHARACTER_LIMIT = 16
+    OK = 'Create'
+    DEFAULT_MESSAGE = f"Create a new sequence\nCharacter limit: {CHARACTER_LIMIT}"
 
     _sequences = flow.Parent()
 
@@ -553,8 +549,7 @@ class CreateSequenceAction(SmksAction):
     connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
         tooltip="Creates the sequence in production tracker if it does not already exist"
     )
-    OK = 'Create'
-    DEFAULT_MESSAGE = "Create a new sequence:"
+
 
     def get_buttons(self):
         from smks_kabaret.flow.user import UserType
@@ -570,6 +565,10 @@ class CreateSequenceAction(SmksAction):
             return
 
         seq_name = str(self.sequence_name.get())  # cannot use unicode in **kwargs :/
+        if len(seq_name) > self.CHARACTER_LIMIT:
+            self.set_error_message(f"Sequence name can't have more than {self.CHARACTER_LIMIT} characters")
+            return self.get_result(close=False)
+
         new_seq = self._sequences.add(seq_name)
         project = self.root().project()
 

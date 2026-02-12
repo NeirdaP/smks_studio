@@ -15,7 +15,7 @@ from smks_studio.flow.common.action.environment import (
     EditorEnvironments, Environment
 )
 from smks_studio.flow.common.action.environment.maya_plugin_env import (
-    BCSEnvironment, RenderManEnvironment,
+    BCSEnvironment,
     MayaPlugins
 )
 
@@ -61,15 +61,11 @@ class MayaEnvironments(EditorEnvironments):
     def add_default_environment(self):
         env = self.add("Default")
         env.add_plugin("BCS", BCSEnvironment)
-        # env.add_plugin("RenderMan", RenderManEnvironment)
         env.is_default.set(True)
 
         env = self.add("Anim")
         env.add_plugin("BCS", BCSEnvironment)
-
         env = self.add("Lighting")
-        # plug = env.add_plugin("RenderMan", RenderManEnvironment)
-        # plug.active.set(True)
         self.touch()
 
 
@@ -83,7 +79,7 @@ class MayaEnvironment(Environment):
     script_root_path = CustomizableParam(r"R:\supamonks\production\homemade_softwares\maya_tools")  # type: flow.values.Value
     users_scripts_path = flow.Param("")  # type: flow.values.Value
     smks_core_path = CustomizableParam(None)
-    additionnal_python_path = CustomizableParam("")
+    additional_python_path = CustomizableParam("")
     project_tools_path = OverridableComputed()
     maya_project_path = flow.Computed()
     user_away_path = flow.Computed()
@@ -139,12 +135,12 @@ class MayaEnvironment(Environment):
         return os.path.abspath(os.path.join(self.install_path.get(), "bin", 'mayapy.exe'))
 
     def setup_python_path(self):
-        PYTHONPATH = []
+        python_path = []
 
-        # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
+        # This will let maya exec the userSetup.py in smks_studio/flow/common/dcc_scripts/maya/process/userSetup.py
         import smks_studio.flow.common.dcc_scripts.maya.process.startup as maya_startup
-        userSetup_path = os.path.dirname(maya_startup.__file__)
-        PYTHONPATH.append(os.path.abspath(userSetup_path))
+        user_setup_path = os.path.dirname(maya_startup.__file__)
+        python_path.append(os.path.abspath(user_setup_path))
 
         smks_core_path = self.smks_core_path.get()
         if not smks_core_path or not os.path.exists(smks_core_path):
@@ -153,15 +149,15 @@ class MayaEnvironment(Environment):
             smks_core_path = os.path.abspath(smks_core_path)
 
         for path in smks_core_path.split(';'):
-            PYTHONPATH.append(os.path.abspath(path))
+            python_path.append(os.path.abspath(path))
 
-        additionnal_path = self.additionnal_python_path.get()
-        if not isinstance(additionnal_path, list):
-            additionnal_path = additionnal_path.split(';')
-        for path in additionnal_path:
-            PYTHONPATH.append(os.path.abspath(path))
+        additional_path = self.additional_python_path.get()
+        if not isinstance(additional_path, list):
+            additional_path = additional_path.split(';')
+        for path in additional_path:
+            python_path.append(os.path.abspath(path))
 
-        self._env["PYTHONPATH"] = str(';'.join(PYTHONPATH))
+        self._env["PYTHONPATH"] = str(';'.join(python_path))
 
     def setup_editor_variable(self, for_rendering):
         from smks_studio.flow.common.dispatcher.deadline import Deadline
@@ -344,7 +340,7 @@ class MayaEnvironment(Environment):
     def copy(self, other_env):
         super(MayaEnvironment, self).copy(other_env)
         self.script_root_path.set(other_env.script_root_path.get())
-        self.additionnal_python_path.set(other_env.additionnal_python_path.get())
+        self.additional_python_path.set(other_env.additional_python_path.get())
         self.plugins.clear()
         for plugin in other_env.plugins.mapped_items():
             self_plugin = self.plugins.add(plugin.name(), plugin.__class__)

@@ -109,19 +109,11 @@ def install_kabaret_ui_client():
             self.tick_every_ms = tick_every_ms
             self.show_view_action = None
             self.last_save = time.time()
-            self.last_reminder_time = time.time()
             self.kabaret_context = None
             self._message_box_handler = None
 
         def register_view_types(self):
             self.register_view_type(HoudiniFlowContextView)
-
-            try:
-                from browser_view.view import BrowserView
-            except ImportError:
-                pass
-            else:
-                self.register_view_type(BrowserView)
 
         def start_log(self, debug):
             import logging

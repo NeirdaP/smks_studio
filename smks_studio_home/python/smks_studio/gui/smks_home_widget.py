@@ -7,8 +7,6 @@ from six import string_types as basestring
 
 from qtpy import QtWidgets, QtCore, QtGui
 
-from third_party import install_kabaret_fbp
-
 from kabaret.flow_button_pages.button_home import IconChoice, ColorChoice
 from kabaret.flow_button_pages.ui import ButtonHomePage
 from .utils.flow_layout import FlowLayout
@@ -398,7 +396,7 @@ class SmksButtonHomePage(ButtonHomePage):
 
         current_status = self.current_status.text()
         for status, buttons in self.project_buttons.items():
-            visible = current_status == "All" or current_status in status
+            visible = current_status == status
             for button in buttons:
                 button.setVisible(visible and filter in button.name.lower())
 

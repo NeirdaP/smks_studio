@@ -1,12 +1,11 @@
 """
 Actions which can be used in DCC (Digital Creative Content) like Maya, Nuke,
-Blender...
 """
 import logging
 
 from kabaret import flow
 from smks_kabaret.flow import SmksRelative, indexed_relation
-from ..file.versioning import PublishWorkAction
+from smks_studio.flow.common.file.versioning import PublishWorkAction
 
 
 class SupaSaveClientAction(PublishWorkAction):
@@ -14,7 +13,7 @@ class SupaSaveClientAction(PublishWorkAction):
     Supa Save Action, it reflects the task publish action to allow publishing in
     the dcc
 
-    .. seealso: :py:class:`smks_studio.flow.common.file.versioning.PublishAll`
+    .. seealso: :py:class:`smks_studio.flow.common.file.versioning.PublishFile`
     """
 
     ICON = 'rvs_publish'
@@ -29,8 +28,9 @@ class SupaSaveClientAction(PublishWorkAction):
     # reflect all publish parameters
     extra_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
     publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 3)
-    validate = indexed_relation(SmksRelative(default_type=flow.values.Value), 4)
-    on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 6)
+    generate_products = indexed_relation(SmksRelative(default_type=flow.values.Value), 4)
+    make_products_prod_ready = indexed_relation(SmksRelative(default_type=flow.values.Value), 5)
+    on_prod_ready_options = indexed_relation(SmksRelative(default_type=flow.Object), 6)
     status = indexed_relation(SmksRelative(default_type=flow.values.Value), 7)
 
     CANCEL, OK = 'Cancel', 'Publish'
@@ -59,17 +59,19 @@ class SupaSaveClientAction(PublishWorkAction):
                 "Cannot find original publish action: {}".format(e)
             )
             return None
-        if relation is SupaSaveClientAction.on_validate_options:
+        if relation is SupaSaveClientAction.on_prod_ready_options:
             try:
-                return original_action.on_validate_options.oid()
+                return original_action.on_prod_ready_options.oid()
             except AttributeError:
                 return None
         if relation is SupaSaveClientAction.publish_message:
             return original_action.publish_message.oid()
         if relation is SupaSaveClientAction.extra_message:
             return original_action.extra_message.oid()
-        if relation is SupaSaveClientAction.validate:
-            return original_action.validate.oid()
+        if relation is SupaSaveClientAction.generate_products:
+            return original_action.generate_products.oid()
+        if relation is SupaSaveClientAction.make_products_prod_ready:
+            return original_action.make_products_prod_ready.oid()
         if relation is SupaSaveClientAction.message:
             return original_action.message.oid()
 
@@ -114,3 +116,6 @@ class SupaSaveClientAction(PublishWorkAction):
     def run(self, button):
         publish_action = self._get_publish_action()
         return publish_action.run(button)
+
+    def get_file_object(self):
+        return self._work.file

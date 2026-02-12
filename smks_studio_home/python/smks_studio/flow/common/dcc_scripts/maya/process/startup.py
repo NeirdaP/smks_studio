@@ -1,5 +1,5 @@
 '''
-    smks_studio.organ Maya Startup Stuff
+smks_studio Maya Startup Stuff
 '''
 
 import getpass
@@ -62,35 +62,6 @@ def install_kabaret_ui_client():
             "Still unsaved ? Ok do whatever you want but I will remind you anyway !"
         ]
 
-        REMINDER_GIFS = ["https://gph.is/10fDoPf", "https://gph.is/g/4o6B0Km",
-                         "https://giphy.com/gifs/Aeromexico-social-buenfin-aeromexico-aeromxico-VCy2tBd9L75v6RLPlk",
-                         "https://media.giphy.com/media/QmGXShnp19fAiooFqM/giphy.gif",
-                         "https://giphy.com/gifs/snl-obamacare-iVDo6InQKyW8o",
-                         "https://giphy.com/gifs/funny-cute-fail-BgBf6pW9qOgQU",
-                         "https://gph.is/1K3j1tM", "https://gph.is/17a18SE",
-                         "https://giphy.com/gifs/mrw-computer-NAcNfRrU6f2bC"]
-
-        REMINDER_BLACK_LIST = (
-            "llt",
-            "max",
-            "rbandet",
-            "firegreen",
-            "simonk",
-            "acanis",
-            "erenault",
-            "lbonnefoy"
-            "rdebrie",
-            "eserriere",
-            "simon.leprat",
-
-            "lam.lethan",
-            "raphael.bandet",
-            "simon.reynaud",
-            "elodie.renault"        )
-
-        REMINDER_LONG_DELAY = 72000
-        REMINDER_SHORT_DELAY = 36000
-
         @classmethod
         def file_modification_date(cls, path):
             """
@@ -116,7 +87,6 @@ def install_kabaret_ui_client():
             self.tick_every_ms = tick_every_ms
             self.show_view_action = None
             self.last_save = time.time()
-            self.last_reminder_time = time.time()
             self.kabaret_context = None
             self._message_box_handler = None  # type: None|MayaMessageBoxLogger
             self._session_timer = None
@@ -146,98 +116,6 @@ def install_kabaret_ui_client():
             """
             self._message_box_handler.enable()
 
-        def save_reminder(self, delay, message, next_reminder):
-            import maya.cmds as cmds
-            import time
-            import functools
-
-            from qtpy import QtCore
-
-            DISABLE_REMINDER_BTN = "Do Not Ask For This Session"
-            SAVE_LATER_BTN = "Later"
-
-            file_path = cmds.file(q=True, sn=True)
-            if file_path:
-                self.last_save = max(self.last_save, self.file_modification_date(file_path))
-
-            if cmds.file(q=True, modified=True) and (time.time() - self.last_reminder_time) > delay:
-                if self.last_save > self.last_reminder_time:
-                    self.last_reminder_time = time.time()
-                    self.call_save_reminder(0)
-                    return
-                if not next_reminder:
-                    save_btn = "Save"
-                    buttons = [save_btn]
-                else:
-                    save_btn = "Let's Save Bro"
-                    buttons = [DISABLE_REMINDER_BTN, SAVE_LATER_BTN, save_btn]
-
-                try:
-                    button = cmds.confirmDialog(title='Save Reminder',
-                                                message="<h3>%s</h3>" % message,
-                                                messageAlign="center",
-                                                button=buttons,
-                                                defaultButton=buttons[-1], cancelButton='Later',
-                                                dismissString='Later')
-                except:
-                    import traceback
-                    traceback.print_exc()
-                    QtCore.QTimer.singleShot(
-                        self.REMINDER_SHORT_DELAY,
-                        functools.partial(self.save_reminder, delay, message, next_reminder)
-                    )
-                    return
-                self.last_reminder_time = time.time()
-                if button == save_btn:
-                    cmds.file(save=True, type="mayaAscii")
-                    self.last_save = time.time()
-                    self.call_save_reminder(0)
-                elif button != DISABLE_REMINDER_BTN:
-                    QtCore.QTimer.singleShot(self.REMINDER_LONG_DELAY, next_reminder)
-            else:
-                QtCore.QTimer.singleShot(self.REMINDER_LONG_DELAY,
-                                         functools.partial(self.save_reminder, delay, message,
-                                                           next_reminder))
-
-        def call_save_reminder(self, reminder_number):
-            import functools
-            from ..utils import clean_maya_covid
-            import maya.cmds as cmds
-
-            clean_maya_covid()
-
-            if reminder_number == 3:
-                file_path = cmds.file(q=True, sn=True)
-                if file_path:
-                    self.last_save = max(self.last_save, self.file_modification_date(file_path))
-                if self.last_save < self.last_reminder_time:
-                    self.save_last_reminder()
-            if reminder_number >= len(self.SAVE_DELAYS):
-                self.save_reminder(
-                    self.SAVE_DELAYS[-1] + (reminder_number - len(self.SAVE_DELAYS)) *
-                    self.SAVE_DELAYS[0],
-                    self.SAVE_MESSAGES[-1],
-                    functools.partial(self.call_save_reminder, reminder_number + 1))
-            else:
-                self.save_reminder(self.SAVE_DELAYS[reminder_number],
-                                   self.SAVE_MESSAGES[reminder_number],
-                                   functools.partial(self.call_save_reminder, reminder_number + 1))
-
-        def save_last_reminder(self):
-            import maya.cmds as cmds
-            import random
-            import time
-
-            cmds.confirmDialog(title="Crash.",
-                               message="Forbidden Memory Access. Segmentation fault occurred, Maya is about to close !",
-                               icon="critical",
-                               button=['OK'],
-                               defaultButton='OK', cancelButton='OK', dismissString='OK'
-                               )
-            link_index = random.randint(0, len(self.REMINDER_GIFS) - 1)
-            os.startfile(self.REMINDER_GIFS[link_index])
-            time.sleep(3)
-
         def install_kabaret_menu(self):
             import maya.cmds as cmds  # UnresolvedImport
             import maya.mel as mel  # UnresolvedImport
@@ -254,13 +132,6 @@ def install_kabaret_ui_client():
 
         def register_view_types(self):
             self.register_view_type(MayaFlowContextView)
-
-            try:
-                from browser_view.view import BrowserView
-            except ImportError:
-                pass
-            else:
-                self.register_view_type(BrowserView)
             self.install_kabaret_menu()
 
         def start_log(self, debug):
@@ -298,11 +169,9 @@ def install_kabaret_ui_client():
 
             view = show_kabaret_context()
             if self.kabaret_context:
-                print("CONTEXT LOADING %r" % self.kabaret_context.oid())
-                try:
-                    self.kabaret_context.on_maya_load()
-                except (AttributeError, NotImplementedError):
-                    print(" -- No custom loading")
+                logging.getLogger("kabaret.smks_studio.maya").debug(
+                    f"Loading context {self.kabaret_context.oid()}"
+                )
                 try:
                     self.kabaret_context.on_maya_save
                 except AttributeError:
@@ -311,19 +180,17 @@ def install_kabaret_ui_client():
                     self._save_callback_id = OpenMaya.MEventMessage.addEventCallback(
                         "SceneSaved", lambda *args: self.kabaret_context.on_maya_save()
                     )
+                try:
+                    self.kabaret_context.on_maya_load()
+                except (AttributeError, NotImplementedError):
+                    print(" -- No custom loading")
+
                 print("-----------------------------------------------")
             self._session_timer = QtCore.QTimer(view)
             self._session_timer.timeout.connect(self.tick)
             self._session_timer.start(self.tick_every_ms)
 
             self._end_callback_id = OpenMaya.MEventMessage.addEventCallback("quitApplication", self.maya_quit_callback)
-
-            current_user = self.cmds.Flow.current_user()["account_name"]
-            if current_user not in self.REMINDER_BLACK_LIST:
-                print("SAVE REMINDER ACTIVE")
-                self.call_save_reminder(0)
-            else:
-                print("SAVE REMINDER DISABLED")
 
         def maya_quit_callback(self, *args):
             from smks_kabaret.flow.actors import Run_Action

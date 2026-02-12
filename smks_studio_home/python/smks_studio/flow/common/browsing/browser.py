@@ -77,7 +77,7 @@ class MoveFileToFolderConnectAction(_ConnectFileToFolderConnectAction):
 
 
 class CreateSubfolderAction(flow.Action):
-    
+    ICON = "folder_tree"
     _browser = flow.Parent()
     
     folder_name = flow.Param('SubFolder')
@@ -102,6 +102,7 @@ class CreateSubfolderAction(flow.Action):
 
 
 class InitializeFolderAction(flow.Action):
+    ICON = "create_folder"
     _browser = flow.Parent()
 
     def allow_context(self, context):
@@ -114,7 +115,7 @@ class InitializeFolderAction(flow.Action):
     def run(self, button):
         path = self._browser.get_import_path()
         if os.path.exists(path):
-            pass
+            return
         os.makedirs(path)
         self._browser.touch()
 
@@ -173,7 +174,7 @@ class BrowserMakeTXUIAction(MakeTXUIAction):
 
 class Browser(smks_flow.SmksDynamicMap):
 
-    ICON = 'folder'
+    ICON = "folder"
 
     _show_sequences = flow.Param(True).ui(editor='bool').ui(hidden=True)
     create = flow.Child(InitializeFolderAction)
@@ -207,13 +208,10 @@ class Browser(smks_flow.SmksDynamicMap):
         return self._path.get()
 
     def get_root_path(self):
-        '''
-        Subclasses must implemented this and return the path to browse.
-        '''
+        """
+        Subclasses must implement this and return the path to browse.
+        """
         raise NotImplementedError()
-
-    def rvs_path(self):
-        return self.path().replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/')
 
     def compute_child_value(self, child_value):
         if child_value == self._path:

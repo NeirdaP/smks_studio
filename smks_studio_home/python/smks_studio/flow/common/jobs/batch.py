@@ -1,9 +1,7 @@
 """
 Batch Module
 A Batch can run a script for each item it contains
-Each script is launched in an OrganLocalJob process
-
-.. seealso:: smks_studio.flow.organ.jobs.local_job.OrganLocalJob
+Each script is launched in a LocalJob process
 """
 
 import time

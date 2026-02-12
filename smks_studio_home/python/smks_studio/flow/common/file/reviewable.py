@@ -13,6 +13,7 @@ from smks_studio.flow.common.action.video import ConvertVideoAction, ConvertVide
 
 from .image import InputSpaceChoice, DeliverySpaceChoice, ColorSpaceConvertAction
 from .krita import KritaDocument
+from smks_studio.flow.common.file import versioning
 
 
 class FolderReview(KritaDocument):
@@ -33,7 +34,7 @@ class FolderReview(KritaDocument):
 class ReviewsFolder(Folder):
 
     _folder = flow.Parent(1)
-    open = flow.Child(PDPlayer)
+    open = flow.Child(PDPlayer).ui(hidden=True)
 
     def path_dirname(self):
         return os.path.dirname(self._folder.path())
@@ -150,7 +151,7 @@ class ExportSequenceAction(ConvertVideoAction):
                                                                               working_directory=working_dir,
                                                                               **parameters)
 
-        logging.getLogger('kabaret.organ.file').debug(repr(args))
+        logging.getLogger('kabaret.smks_studio.file').debug(repr(args))
         return args
 
     def color_spaced_run(self):
@@ -207,7 +208,7 @@ class ExportSequenceAction(ConvertVideoAction):
                                                                               working_directory=working_dir,
                                                                               **parameters)
 
-        logging.getLogger('kabaret.organ.file').debug(repr(args))
+        logging.getLogger('kabaret.smks_studio.file').debug(repr(args))
 
         command_args = ['start', 'cmd', '/K'] + args  # use /K instead of /C to keep shell open ?
 
@@ -249,7 +250,7 @@ class ReviewableFolder(Folder):
 
     review = flow.Child(FolderReview)
     reviews = flow.Child(ReviewsFolder)
-    export = flow.Child(ExportSequenceAction)
+    export = flow.Child(ExportSequenceAction).ui(hidden=True)
     _products_info = flow.Param({})
 
     def get_edit_action(self):
@@ -339,7 +340,7 @@ class ReviewableFolder(Folder):
                     logging.getLogger("kabaret.smks_studio.folder").warning("Cannot read {}: {}".format(folder, e))
         return files
 
-    def invalid_frames(self, version='VALID'):
+    def invalid_frames(self, version=versioning.PROD_READY):
         from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
 
@@ -462,7 +463,7 @@ class ReviewableFolder(Folder):
                 key = self.make_key_from_layer(basename)
                 products[key] = (basename, file, -1, -1, self.oid())
 
-        if not version or version == "VALID":
+        if not version or version == vs_system.get_prod_ready_version():
             self._products_info.set(products)
 
         frames = sorted(frames)

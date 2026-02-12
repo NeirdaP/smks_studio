@@ -10,12 +10,13 @@ import logging
 
 from kabaret import flow
 
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobAction
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 
 def local_to_server_refpath(input, force=False, messager=None):
@@ -49,9 +50,9 @@ def local_to_server_refpath(input, force=False, messager=None):
 class MakeMayaProductJob(MayaLocalJob):
     _product = flow.Parent(2)
 
-    do_publish = flow.BoolParam()
-    do_validate = flow.BoolParam()
-    publish_message = flow.Param()
+    do_publish = flow.BoolParam().ui(editable=False)
+    make_prod_ready = flow.BoolParam().ui(editable=False)
+    publish_message = flow.Param().ui(editable=False)
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
@@ -104,13 +105,10 @@ class SynchroCastingAction(RunJobAction):
 class MayaProduct(Product):
     TYPENAME = "Maya"
 
+    _maya_context = flow.Child(MayaContext)
     with flow.group("Synchro Casting"):
         synchro_casting_jobs = flow.Child(SynchroCastingJobs)
-        synchro_casting = flow.Child(SynchroCastingAction)
-
-    def pre_make_product(self):
-        super(MayaProduct, self).pre_make_product()
-        self.file.trash_local()
+        synchro_casting = flow.Child(SynchroCastingAction).ui(hidden=True)
 
     def _injection_provider(self, slot_name, default_type):
         return MayaScene
@@ -125,49 +123,6 @@ class MayaProduct(Product):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.save_scene(str(self.file_path()), worker.message)
         self._publish_from_job(worker, job, default_message)
-
-    def force_switch_actor(self, input, actor_type, condition, messager=None):
-        from maya import cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.utils.file import make_smart_path
-
-        # Clean maya actors
-        namespace = input.namespace.get()
-        refnode = namespace + 'RN'
-        if not cmds.objExists(refnode):
-            return '{}: does not exist in maya - check casting'.format(namespace)
-
-        if condition(namespace):
-            input.actor.set(actor_type.type_name())
-            path = make_smart_path(input.get_direct_read_path())
-            maya_utils.change_reference(refnode, path)
-            messager("%s : switch actor to %s" % (namespace, actor_type.type_name()))
-
-    def fix_actors_paths(self, job, worker):
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor
-        from smks_studio.flow.burrow.project.asset import MayaAnimActor
-
-        def matching_switch(namespace):
-            from maya import cmds
-
-            if namespace.split("_id")[0] in ("Mars_Day", "Nebulous_Cloudy", "Island_dusk", "Space"):
-                return True
-            return False
-
-        max_inputs = len(self._task.inputs)
-        for i, input in enumerate(self._task.inputs.mapped_items()):
-            if isinstance(input, AssetActorInput) and input.enabled.get():
-                if not isinstance(input.actor.get_actor(), MayaActor):
-                    continue
-                namespace = input.namespace.get()
-                worker.set_progress(i, max_inputs, "Check actor %s" % namespace)
-
-                r = self.force_switch_actor(input, MayaAnimActor, matching_switch, messager=worker.message)
-                if not r:
-                    r = local_to_server_refpath(input, force=True, messager=worker.message)
-                if r:
-                    worker.warning(r)
 
     def build(self, job, worker):
         """
@@ -208,7 +163,7 @@ class MayaProduct(Product):
                 message = ""
             if not message:
                 message = "Initialize Product"
-            self.file.do_publish(message, job.do_validate.get())
+            self.file.do_publish(message, job.make_prod_ready.get())
             self.file.touch()
 
     def pre_configure_scene(self, job, worker):
@@ -309,6 +264,9 @@ class MayaProduct(Product):
         self._task.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
+
+    def get_context_node(self):
+        return self._maya_context
 
 
 class MayaBinaryProduct(MayaProduct):

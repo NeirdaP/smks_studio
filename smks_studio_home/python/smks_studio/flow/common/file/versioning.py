@@ -11,7 +11,7 @@ import os
 import time
 from collections import OrderedDict
 
-from kabaret import flow
+from kabaret import flow, flow as flow
 from kabaret.app import resources
 from six import string_types as basestring
 
@@ -22,9 +22,12 @@ from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.utils.file import file_modification_date
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task.status import PublishTrackedTask
-
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 _TestFile = None
+PROD_READY = "PREADY"
+HERO = "HERO"
+WORK = "WORK"
+VERSION_PREFIX = "V"
 
 
 def TestFile():
@@ -171,7 +174,7 @@ class VersioningUnitTest(smks_flow.SmksAction):
 
             result = []
             result.append("publish: %s" % str(vs_system.get_history(file)))
-            result.append("publish: %s" % str(vs_system.get_version_revision(file, vs_system.get_valid_version())))
+            result.append("publish: %s" % str(vs_system.get_version_revision(file, vs_system.get_prod_ready_version())))
 
             if verbose:
                 print('\n'.join(result))
@@ -311,7 +314,7 @@ class VersioningSystem(smks_flow.SmksObject):
         """
         raise NotImplementedError()
 
-    def publish(self, file, message, also_validate, version_name=""):
+    def publish(self, file, message, make_prod_ready, version_name=""):
         """
         Create a new Version of the file and make it available.
         :type file: smks_studio.flow.common.file.versioning.Versionable
@@ -380,38 +383,38 @@ class VersioningSystem(smks_flow.SmksObject):
         """
         raise NotImplementedError()
 
-    def validate_revision(self, file, rev_id):
+    def make_revision_prod_ready(self, file, rev_id):
         """
-        flag the given revision as valid version
+        flag the given revision as prod ready version
         :type file: smks_studio.flow.common.file.versioning.Versionable
         :return: Action.get_result() to indicate the next action if there's one
         """
-        self.add_version_to_revision(file, self.get_valid_version(), rev_id)
+        self.add_version_to_revision(file, self.get_prod_ready_version(), rev_id)
 
-    def get_head_version(self):
+    def get_hero_version(self):
         """
-        return the public version id
+        return the hero version id
         :param file: smks_studio.flow.common.file.file.File object
         """
-        return 'HEAD'
+        return HERO
 
     def get_work_version(self):
         """
-        return the public version id
+        returns the work version id
         :param file: smks_studio.flow.common.file.file.File object
         """
-        return 'WORK'
+        return WORK
 
-    def get_valid_version(self):
+    def get_prod_ready_version(self):
         """
-        return the valid version id
+        returns the prod ready version id
         :param file: smks_studio.flow.common.file.file.File object
         """
-        return 'VALID'
+        return PROD_READY
 
-    def revision_is_valid(self, file, rev_id):
+    def revision_is_prod_ready(self, file, rev_id):
         """
-        return True if the revision is valid
+        return True if the revision is prod ready
         :param file: smks_studio.flow.common.file.file.File object
         """
         raise NotImplementedError()
@@ -424,7 +427,7 @@ class VersioningSystem(smks_flow.SmksObject):
         """
         raise NotImplementedError()
 
-    def get_next_version(self, file, default_prefix='V'):
+    def get_next_version(self, file, default_prefix=VERSION_PREFIX):
         '''
         Returns the next version following the given ones.
         (incremetal_versions must be ordered like the return value of get_versions())
@@ -454,13 +457,13 @@ class VersioningSystem(smks_flow.SmksObject):
         :param revision_path: if True, should return the revision path rather than the version symlink
         :param in_repo: if True, return the repo path, especially for RVS, it returns the real
         physical path which is faster to read because it does go through the FUSE system
-        :param ensure_version: In current supa systems, read version is named "VALID", if ensure_version
-        is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
+        :param ensure_version: In current supa systems, read version is named {versioning.PROD_READY}, if ensure_version
+        is True, ensure to get {versioning.PROD_READY} version and if not exists it raise an error, otherwise it
         returns the last available version
         :param str version: get the path for the specified version, if empty or None,
-        will get the valid version by default
+        will get the prod ready version by default
         """
-        version = version or self.get_valid_version()
+        version = version or self.get_hero_version()
         if revision_path:
             path = self.get_path(file, revision=self.get_version_revision(file, version), in_repo=in_repo)
         else:
@@ -468,7 +471,7 @@ class VersioningSystem(smks_flow.SmksObject):
         if not path or not os.path.exists(path):
             if ensure_version:
                 raise RuntimeError("Cannot find any \"{}\" version of {}".format(version, file))
-            path = self.get_path(file, version=self.get_head_version(), in_repo=in_repo)
+            path = self.get_path(file, version=self.get_hero_version(), in_repo=in_repo)
         return path
 
     def get_direct_write_path(self, file, revision_path=False, in_repo=False):
@@ -497,24 +500,24 @@ class VersioningSystem(smks_flow.SmksObject):
     def get_revision_path(self, file, revision, in_repo=False):
         return self.get_path(file, revision=revision, in_repo=in_repo)
 
-    def get_valid_path(self, file, in_repo=False):
-        return self.get_path(file, version=self.get_valid_version(), in_repo=in_repo)
+    def get_prod_ready_path(self, file, in_repo=False):
+        return self.get_path(file, version=self.get_prod_ready_version(), in_repo=in_repo)
 
-    def is_validated(self, file):
-        head_revision = self.get_version_revision(file, self.get_head_version())
-        return self.revision_is_valid(file, head_revision)
+    def is_prod_ready(self, file):
+        hero_revision = self.get_version_revision(file, self.get_hero_version())
+        return self.revision_is_prod_ready(file, hero_revision)
 
-    def validate_version(self, file, version):
+    def make_version_prod_ready(self, file, version):
         revision_name = self.get_version_revision(file, version)
         if revision_name is None:
-            raise ValueError('Could not validate version %r (version not found).' % version)
-        return self.validate_revision(file, revision_name)
+            raise ValueError(f"Could not make version {version} prod ready (version not found).")
+        return self.make_revision_prod_ready(file, revision_name)
 
-    def get_head_revision(self, file):
+    def get_hero_revision(self, file):
         '''
         Returns last revision
         '''
-        return self.get_version_revision(file, self.get_head_version())
+        return self.get_version_revision(file, self.get_hero_version())
 
     def file_sum_up(self, file):
         """
@@ -539,11 +542,8 @@ class VersioningSystem(smks_flow.SmksObject):
                 if self.can_publish(file)[0]:
                     text[0] = "<font color='#FE7'>Modified.</font>"
                 else:
-                    text[0] = "<font color='#9BA'> Available</font>"
-                    if not self.is_validated(file):
-                        text[0] += "<br/><font color='#F85'> Last version not validated.</font>"
-                    else:
-                        text[0] += "<br/><font color='#5F8'> Valid.</font>"
+                    text[0] = "<font color='#5F8'> Published</font>"
+
         sum_up = '<table><tr>'
 
         if image:
@@ -575,23 +575,23 @@ class VersionExploreAction(ExploreEditAction):
         return self._entry.get_filename()
 
 
-class ValidateAction(smks_flow.SmksAction):
-    ICON = 'validate'
+class MakeVersionProdReadyAction(smks_flow.SmksAction):
+    ICON = "validate"
 
     _entry = flow.Parent()
     _history = flow.Parent(2)
 
-    REVALIDATE, OK = "Revalidate", "Validate"
+    REMAKE, OK = "Remake prod ready", "Make prod ready"
     DEFAULT_MESSAGE = 'This will make this revision used by all dependencies.'
 
     def get_buttons(self):
         vs_system = self.root().project().versioning_system()
 
-        if vs_system.get_valid_version() in self._entry.versions.get():
-            self.message.set('This revision is already validated.')
-            return [self.CANCEL, self.REVALIDATE]
+        if vs_system.get_prod_ready_version() in self._entry.versions.get():
+            self.message.set('This revision is already prod ready.')
+            return [self.CANCEL, self.REMAKE]
 
-        return super(ValidateAction, self).get_buttons()
+        return super(MakeVersionProdReadyAction, self).get_buttons()
 
     def run(self, button):
         if button is self.CANCEL:
@@ -599,13 +599,11 @@ class ValidateAction(smks_flow.SmksAction):
 
         vs_system = self.root().project().versioning_system()
 
-        vs_system.validate_revision(self._history._file, self._entry._id)
+        vs_system.make_revision_prod_ready(self._history.get_file(), self._entry._id)
 
-        self._history._file.touch()  # update parent summary
+        self._history.get_file().touch()  # update parent summary
         self._history.touch()
-        result = self._history._file.trigger_on_validate() or dict()
-        result["refresh"] = True
-        return result
+        return self.get_result(refresh=True)
 
 
 class UseThisVersionAsWorkAction(smks_flow.SmksAction):
@@ -717,7 +715,7 @@ class VersionHistoryEntry(flow.Object):
     message = flow.Computed()
     versions = flow.Computed()
 
-    validate = flow.Child(ValidateAction)
+    make_version_prod_ready_action = flow.Child(MakeVersionProdReadyAction).ui(label="Make version prod ready")
     use_this_as_work = flow.Child(UseThisVersionAsWorkAction)
     add_version = flow.Child(AddVersionAction)
     remove_version = flow.Child(RemoveVersionAction)
@@ -741,7 +739,7 @@ class VersionHistoryEntry(flow.Object):
         vs_system = self.root().project().versioning_system()
         if isinstance(self._id, basestring) and len(os.path.split(self._id)[0]) > 0:  # is a path
             return self._id
-        return vs_system.get_path(self._history._file, revision=self._id)
+        return vs_system.get_path(self._history.get_file(), revision=self._id)
 
     def get_dirname(self):
         vs_system = self.root().project().versioning_system()
@@ -786,16 +784,16 @@ class FileHistory(flow.DynamicMap):
     def columns(self):
         return ['Time', 'Versions', 'Owner', 'Message']
 
-    def get_valid_version_history_entry(self):
+    def get_prod_ready_version_history_entry(self):
         """
-        Gets the valid VersionHistoryEntry
-        If no valid version, returns None
-        :return: valid version history entry or None
+        Gets the prod_ready VersionHistoryEntry
+        If no prod_ready version, returns None
+        :return: prod_ready version history entry or None
         :rtype: VersionHistoryEntry or None
         """
         for i in self.mapped_items():
             versions = i.versions.get()
-            if "VALID" in versions:
+            if PROD_READY in versions:
                 return i
 
     def refresh_cache(self):
@@ -858,9 +856,9 @@ class FileHistory(flow.DynamicMap):
         vers = item.versions.get()
         if isinstance(vers, basestring):
             vers = [v.strip() for v in vers.split(',')]
-        if 'VALID' in vers:
+        if PROD_READY in vers:
             style['icon'] = 'rvs_valid'
-        elif "WORK" in vers:
+        elif WORK in vers:
             style['icon'] = 'rvs_work'
         elif self._vs_system.is_unnamed_version(item._id):
             style['icon'] = 'rvs_unnamed_ver'
@@ -871,26 +869,8 @@ class FileHistory(flow.DynamicMap):
         self.refresh_cache()
         return super().rows()
 
-
-class HistoryGroup(flow.Object):
-    _file = flow.Parent()
-
-    versions = flow.Child(FileHistory).ui(expanded=True)
-
-    def columns(self):
-        return self.versions.columns()
-
-    def has_mapped_name(self, name):
-        return self.versions.has_mapped_name(name)
-
-    def mapped_names(self, page_num=0, page_size=None):
-        return self.versions.mapped_names(page_num, page_size)
-
-    def get_mapped(self, name):
-        return self.versions.get_mapped(name)
-
-    def mapped_items(self):
-        return self.versions.mapped_items()
+    def get_file(self):
+        return self._file
 
 
 class VersioningAction(smks_flow.SmksAction):
@@ -907,7 +887,7 @@ class VersioningAction(smks_flow.SmksAction):
 
 
 class AddToVersioningAction(VersioningAction):
-    _file = flow.Parent()
+    _file = flow.Parent()  # type: Versionable
 
     DEFAULT_MESSAGE = 'This file is not under versioning\nAdd it ?'
     CANCEL, OK = 'Cancel', 'Add to versioning'
@@ -915,7 +895,7 @@ class AddToVersioningAction(VersioningAction):
     def allow_context(self, context):
         from smks_kabaret.flow.user import UserType
 
-        if self._file.is_versioned():
+        if self._file.is_versioned(ask_versioning=False):
             return False
 
         try:
@@ -938,19 +918,18 @@ class StealWorkAction(VersioningAction):
     """
     ICON = 'steal'
 
-    _file = flow.Parent()
+    _file = flow.Parent()  # type: Versionable
 
     OK = "Let it be mine !!"
 
     def allow_context(self, context):
         if not super(StealWorkAction, self).allow_context(context):
             return False
-        vs_system = self.get_versioning_system()
 
-        if not vs_system.is_versioned(self._file):
+        if not self._file.is_versioned(ask_versioning=False):
             return False
 
-        locker, is_you = vs_system.get_locker(self._file)
+        locker, is_you = self._file.get_locker(ask_versioning=False)
         if is_you:
             return False
 
@@ -992,6 +971,7 @@ class StealWorkAction(VersioningAction):
             self.set_error_message('ERROR: ' + msg)
             return self.get_result(close=False)
 
+        self._file.locked_by.set(self.root().session().cmds.Flow.current_user()["account_name"])
         self._file.touch()
         self._file._mng.parent.touch()
         return self.get_result(refresh=True)
@@ -1005,7 +985,7 @@ class TrashWorkAction(VersioningAction):
 
     SHOW_IN_PARENT_INLINE = False
 
-    _file = flow.Parent()
+    _file = flow.Parent()  # type: Versionable
 
     DEFAULT_MESSAGE = "You're going to trash your current work. \nAre you sure to this ?"
     CANCEL, OK = 'Cancel', 'Yes, I am!'
@@ -1014,11 +994,10 @@ class TrashWorkAction(VersioningAction):
         if not super(TrashWorkAction, self).allow_context(context):
             return False
 
-        vs_system = self.get_versioning_system()
-        if not vs_system.is_versioned(self._file):
+        if not self._file.is_versioned(ask_versioning=False):
             return False
 
-        return vs_system.can_trash_work(self._file)[0]
+        return self._file.can_trash_work(ask_versioning=False)[0]
 
     def get_buttons(self):
         vs_system = self.get_versioning_system()
@@ -1047,23 +1026,24 @@ class TrashWorkAction(VersioningAction):
             self.set_error_message('ERROR: ' + msg)
             return self.get_result(close=False)
         self._file.last_modification.set(file_modification_date(self._file.path()))
+        self._file.locked_by.set("")
         self._file.touch()
         self._file._mng.parent.touch()
         return self.get_result(refresh=True)
 
 
 class OpenHistoryAction(VersioningAction):
-    ICON = 'time'
+    ICON = "time"
 
-    _file = flow.Parent()
+    _file = flow.Parent()  # type: Versionable
     history = flow.Child(FileHistory).ui(expanded=True)
 
-    OK = 'Close'
+    OK = "Close"
 
     def allow_context(self, context):
         if not super(OpenHistoryAction, self).allow_context(context):
             return False
-        return self.get_versioning_system().is_versioned(self._file)
+        return True
 
     def needs_dialog(self):
         return True
@@ -1075,20 +1055,27 @@ class OpenHistoryAction(VersioningAction):
         return self.get_result()
 
 
-class ValidateValue(flow.values.BoolValue):
+class MakeProdReadyValue(flow.values.BoolValue):
     _publish_action = flow.Parent()  # type: PublishWorkAction
 
     def _fill_ui(self, ui):
-        can_validate, why = self._publish_action.can_validate_and_why()
-        ui["editable"] = ui.get("editable", True) and can_validate
-        if not can_validate:
+        try:
+            can_make_prod_ready, why = self._publish_action.can_make_prod_ready_and_why()
+        except (NotImplementedError, AttributeError):
+            can_make_prod_ready, why = True, ""
+        ui["editable"] = ui.get("editable", True) and can_make_prod_ready
+        if not can_make_prod_ready:
             ui["tooltip"] = "{}<br/>" \
                             "<font color=\"red\">{}</font>".format(ui.get("tooltip", ""), why)
 
     def get(self):
-        if not self._publish_action.can_validate_and_why()[0]:
+        try:
+            can_make_prod_ready, why = self._publish_action.can_make_prod_ready_and_why()
+        except (NotImplementedError, AttributeError):
+            can_make_prod_ready, why = True, ""
+        if not can_make_prod_ready:
             return False
-        return super(ValidateValue, self).get()
+        return super(MakeProdReadyValue, self).get()
 
 
 class ExtraMessageValue(flow.values.ComputedValue):
@@ -1109,145 +1096,26 @@ class ExtraMessageValue(flow.values.ComputedValue):
             ui["hidden"] = True
 
 
-class PublishWorkAction(VersioningAction):
-    """
-    Release the lock and Make your work available for everyone
-    """
-    ICON = 'rvs_publish'
-    _file = flow.Parent()
-
-    publish_message = flow.Param('')
-
-    thumbnail = flow.Param("").ui(hidden=True)
-    extra_message = flow.Computed(computed_value_type=ExtraMessageValue).ui(
-        tooltip="Automatic extra comment from pipe", editor="label", format="markdown",
-        label="Extra Comment", icon="message"
-    )
-    validate = flow.Param(True, ValidateValue).ui(
-        editor='bool', icon="validate",
-        tooltip="Add special flag which make the published version usable in the "
-                "following steps"
-    )
-
-    on_validate_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
-
-    _PUBLISH_BUTTON = 'Publish'
-    _CANCEL_BUTTON = 'Cancel'
-
-    DEFAULT_MESSAGE = 'Make your work available:'
-    CANCEL, OK = _CANCEL_BUTTON, _PUBLISH_BUTTON
-
-    def _file_object(self):
-        return self._file
-
-    def get_child_relative_oid(self, relation):
-        """
-        :param kabaret.flow.object._Relation relation:
-        """
-        # find on_validate_options from parents
-        if relation is PublishWorkAction.on_validate_options:
-            relative = None
-            try:
-                relative = self._file.on_validate_options
-            except AttributeError:
-                options_getter = find_attr_in_parents(self, "get_on_validate_options", 2)
-                if options_getter:
-                    relative = options_getter()
-            return relative.oid() if relative else None
-        return None
-
-    def get_additional_publish_message(self):
-        """
-        some info which can add in a publishing message given the state of the work.
-        Can especially be used to give the last sanity check result.
-        """
-        parent = self._file
-        while parent:
-            try:
-                message = parent.get_additional_publish_message()
-            except NotImplementedError:
-                message = ""
-            if message:
-                return message
-            parent = parent._mng.parent
-        return ""
-
-    def can_validate_and_why(self):
-        """
-        :return: a tuple (bool, str) which tell if we can validate the work. First value
-        is True if it is possible otherwise False. The second one tell why.
-        For example if a sanity check returns some errors, it can return (False, "The sanity check
-        failed !")
-        """
-        parent = self._file
-        while parent:
-            try:
-                can_validate = parent.can_validate_and_why()
-            except (NotImplementedError, AttributeError):
-                can_validate = None
-            if can_validate is not None:
-                return can_validate
-            parent = parent._mng.parent
-        return True, ""
-
-    def get_buttons(self):
-        file = self._file_object()
-
-        ok, why = file.can_publish()
-        if not ok:
-            self.set_error_message('Sorry, you cannot publish this.\n%s' % why)
-            return [self._CANCEL_BUTTON]
-        else:
-            self.set_error_message("")
-
-        return super(PublishWorkAction, self).get_buttons()
-
-    def run(self, button):
-        import string
-
-        if button is self.CANCEL:
-            return
-
-        publish_message = str(self.publish_message.get())
-        also_validate = self.validate.get()
-
-        if not publish_message:
-            self.set_error_message('Please Enter a Publish Message!')
-            return self.get_result(close=False)
-
-        printable = set(string.printable)
-        for x in publish_message:
-            if x not in printable:
-                self.message.set("<font color='#F05656'>You cannot use %r in your message !</font>" % x)
-                self.publish_message.set('')
-                return self.get_result(close=False)
-
-        result = self._file.do_publish(publish_message, also_validate)
-        self._file.touch()
-        self._file._mng.parent.touch()
-        return result
-
-
-class ValidateLastVersionAction(VersioningAction):
+class MakeLastVersionProdReadyAction(VersioningAction):
     """
     Flag the current version for using it for the next steps
     """
-    _file = flow.Parent()
+    _file = flow.Parent()  # type: Versionable
 
-    ICON = 'validate'
+    ICON = "validate"
 
-    OK = 'Validate'
-    PUBLISH = "Publish n Validate"
-    DEFAULT_MESSAGE = 'Validate the last available version ?'
+    OK = 'Make Prod Ready'
+    PUBLISH = "Publish and make Prod Ready"
+    DEFAULT_MESSAGE = 'Make the last available version Prod Ready?'
 
     def allow_context(self, context):
-        if not super(ValidateLastVersionAction, self).allow_context(context):
+        if not super(MakeLastVersionProdReadyAction, self).allow_context(context):
             return False
-        vs_system = self.get_versioning_system()
-        return vs_system.is_versioned(self._file) and not vs_system.get_locker(self._file)[0]
+
+        return self._file.is_versioned(ask_versioning=False) and not self._file.is_versioned(ask_versioning=False)
 
     def get_buttons(self):
-        buttons = super(ValidateLastVersionAction, self).get_buttons()
+        buttons = super(MakeLastVersionProdReadyAction, self).get_buttons()
         if self._file.can_publish()[0]:
             self.message.set(self.DEFAULT_MESSAGE + "\nSome works can be published, Do you want to publish it ?")
             return [self.CANCEL, self.OK, self.PUBLISH]
@@ -1256,13 +1124,12 @@ class ValidateLastVersionAction(VersioningAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        vs_system = self.get_versioning_system()
 
         if button == self.PUBLISH:
-            return self._file.do_publish("Publish n Validate", True)
+            return self._file.do_publish("Publish and make Prod Ready", True)
         else:
             try:
-                result = self._file.do_validate_last_version()
+                result = self._file.make_last_version_prod_ready()
             except Exception as err:
                 self.set_error_message('ERROR: ' + str(err))
                 return self.get_result(close=False)
@@ -1272,9 +1139,28 @@ class ValidateLastVersionAction(VersioningAction):
                 return result
 
 
+class MakeLastVersionProdReadyNoDialogAction(MakeLastVersionProdReadyAction):
+    """
+    Override of the MakeLastVersionProdReadyAction to permit to select multiple products and make them prod ready
+    in one action
+    """
+
+    _parent = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if self._parent.can_publish()[0]:
+            self._parent.do_publish("Publish from prod ready", True)
+        else:
+            self._parent.make_last_version_prod_ready()
+        self._parent.touch()
+
+
 class PublishFilesAction(flow.Action):
     publish_message = flow.Param('__ Publish All __')
-    on_validate_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
+    on_prod_ready_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
 
     CANCEL, OK = "Cancel", "Publish"
 
@@ -1284,13 +1170,13 @@ class PublishFilesAction(flow.Action):
         return True
 
     def get_child_relative_oid(self, relation):
-        # find on_validate_options from parents
-        if relation is PublishFilesAction.on_validate_options:
+        # find on_prod_ready_options from parents
+        if relation is PublishFilesAction.on_prod_ready_options:
             relative = None
             try:
-                relative = self._mng.parent.on_validate_options
+                relative = self._mng.parent.on_prod_ready_options
             except AttributeError:
-                options_getter = find_attr_in_parents(self, "get_on_validate_options", 2)
+                options_getter = find_attr_in_parents(self, "get_on_prod_ready_options", 2)
                 if options_getter:
                     relative = options_getter()
             return relative.oid() if relative else None
@@ -1302,7 +1188,7 @@ class PublishFilesAction(flow.Action):
     def files(self):
         raise NotImplementedError()
 
-    def scenes_to_validate(self):
+    def scenes_to_make_prod_ready(self):
         scenes = self.files()
         return [
             scene
@@ -1313,7 +1199,7 @@ class PublishFilesAction(flow.Action):
     def get_buttons(self):
         self.message.set("Publish:" + '\n- '.join([''] + [
             "%s: %s" % (scene._mng.parent.name(), scene.name())
-            for scene in self.scenes_to_validate()
+            for scene in self.scenes_to_make_prod_ready()
         ]))
         return [self.CANCEL, self.OK]
 
@@ -1321,10 +1207,10 @@ class PublishFilesAction(flow.Action):
         error = False
         message = ''
 
-        logger = logging.getLogger('kabaret.organ.reversion')
+        logger = logging.getLogger('kabaret.smks_studio.reversion')
         vs_system = self.root().project().versioning_system()
 
-        for scene in self.scenes_to_validate():
+        for scene in self.scenes_to_make_prod_ready():
             # prevent pipeline trigger
             msg, ok = vs_system.publish(scene, self.publish_message.get(), True)
             if not ok:
@@ -1338,7 +1224,7 @@ class PublishFilesAction(flow.Action):
         return self.get_result()
 
 
-class PublishAll(smks_flow.SmksAction):
+class PublishFileAction(smks_flow.SmksAction):
     ICON = 'rvs_publish'
 
     _parent = flow.Parent()
@@ -1355,15 +1241,9 @@ class PublishAll(smks_flow.SmksAction):
         tooltip="Automatic extra comment from pipe", editor="label", format="markdown",
         label="Extra Comment", icon="message"
     )
+    make_prod_ready = flow.BoolParam(False).ui(icon="validate")
 
-    status = flow.Param("", PublishTrackedTask)
-    validate = flow.BoolParam(False, ValidateValue).ui(
-        label="Validate after publish",
-        editor='bool', icon="validate",
-        tooltip="Add special flag which make the published version usable in the "
-                "following steps"
-    )
-    on_validate_options = smks_flow.SmksRelative("")
+    on_prod_ready_options = smks_flow.SmksRelative("")
 
     thumbnail = flow.SessionParam("").ui(hidden=True)
     """can be filled programmatically to update pipe and prod tracker thumbnail"""
@@ -1371,91 +1251,62 @@ class PublishAll(smks_flow.SmksAction):
     """can be filled programmatically to add some additional message in versioning
      and prod tracker"""
 
-    _PUBLISH_BUTTON = 'Publish'
-    _CANCEL_BUTTON = 'Cancel'
+    _PUBLISH_BUTTON = "Publish"
+    _CANCEL_BUTTON = "Cancel"
 
     CANCEL, OK = _CANCEL_BUTTON, _PUBLISH_BUTTON
 
     def __init__(self, parent, name):
-        super(PublishAll, self).__init__(parent, name)
-        self._files_to_publish = []
+        super(PublishFileAction, self).__init__(parent, name)
 
     def get_child_relative_oid(self, relation):
-        # find on_validate_options from parents
-        if relation is PublishAll.on_validate_options:
+        # find on_prod_ready_options from parents
+        if relation is PublishFileAction.on_prod_ready_options:
             relative = None
             try:
-                relative = self._parent.on_validate_options
+                relative = self.get_file_object().on_prod_ready_options
             except AttributeError:
-                options_getter = find_attr_in_parents(self, "get_on_validate_options", 2)
+                options_getter = find_attr_in_parents(self, "get_on_prod_ready_options", 2)
                 if options_getter:
                     relative = options_getter()
             return relative.oid() if relative else None
         return None
 
     def action_brief(self):
-        if self._files_to_publish:
-            return "Publish %s and make it/them available" % \
-                   ', '.join((os.path.basename(file.path()) for file in self._files_to_publish))
-        return "Not available !"
-
-    def update_targets(self):
-        from smks_studio.flow.common.file.file import Versionable
-
-        if not self._files_to_publish:
-            for child in self._parent._relations:
-                if isinstance(child, flow.Child):
-                    if issubclass(child.related_type, Versionable):
-                        self._files_to_publish.append(getattr(self._parent, child.name))
+        return f"Publish {os.path.basename(self.get_file_object().path())} and make it/them available"
 
     def get_additional_publish_message(self):
         """
         some info which can add in a publishing message given the state of the work.
         Can especially be used to give the last sanity check result.
         """
-        messages = []
-        for file in self._files_to_publish:
-            parent = file
-            while parent:
-                try:
-                    message = parent.get_additional_publish_message()
-                except (NotImplementedError, AttributeError):
-                    message = ""
-                if message:
-                    messages.append(message)
-                    break
-                parent = parent._mng.parent
-        return "\n\n".join(messages)
+        try:
+            message = self.get_file_object().get_additional_publish_message()
+        except (NotImplementedError, AttributeError):
+            message = ""
+        return message
 
-    def can_validate_and_why(self):
+    def can_make_prod_ready_and_why(self):
         """
-        :return: a tuple (bool, str) which tell if we can validate the work. First value
+        :return: a tuple (bool, str) which tell if we can make the work prod ready. First value
         is True if it is possible otherwise False. The second one tell why.
         For example if a sanity check returns some errors, it can return (False, "The sanity check
         failed !")
         """
-        can_validates = []
-        for file in self._files_to_publish:
-            parent = file
-            while parent:
-                try:
-                    can_validate = parent.can_validate_and_why()
-                except (NotImplementedError, AttributeError):
-                    can_validate = None
-                if can_validate is not None:
-                    can_validates.append(can_validate)
-                    break
-                parent = parent._mng.parent
-        return all(cv[0] for cv in can_validates), "\n".join(cv[1] for cv in can_validates if cv[1])
+        try:
+            can_make_prod_ready_and_why = self.get_file_object().can_make_prod_ready_and_why()
+        except (NotImplementedError, AttributeError) as e:
+            can_make_prod_ready_and_why = False, str(e)
+
+        return can_make_prod_ready_and_why
 
     def allow_context(self, context):
         self.thumbnail.set("")
         self.additional_message.set("")
 
-        if not super(PublishAll, self).allow_context(context):
+        if not super(PublishFileAction, self).allow_context(context):
             return False
-        self.update_targets()
-        return len(self._files_to_publish) > 0
+        return True
 
     def needs_dialog(self):
         return True
@@ -1464,17 +1315,15 @@ class PublishAll(smks_flow.SmksAction):
         vs_system = self.root().project().versioning_system()
         messages = []
         can_publish = False
+        file = self.get_file_object()
+        if not vs_system.is_versioned(file):
+            can_publish = True
 
-        self.update_targets()
-        for file in self._files_to_publish:
-            if not vs_system.is_versioned(file):
-                can_publish = True
-                continue
-            ok, message = file.can_publish()
-            if not ok:
-                messages.append("%s: %s" % (file.path_basename(), message))
-            else:
-                can_publish = True
+        ok, message = file.can_publish()
+        if not ok:
+            messages.append("%s: %s" % (file.path_basename(), message))
+        else:
+            can_publish = True
 
         if not can_publish:
             self.set_error_message('Sorry, you cannot publish this.<br/>%s' % '<br/>'.join(messages))
@@ -1485,7 +1334,65 @@ class PublishAll(smks_flow.SmksAction):
         return [PublishWorkAction.CANCEL, PublishWorkAction.OK]
 
     def get_task(self):
-        return self._parent.get_task()
+        return self.get_file_object().get_task()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        result = self.get_result(refresh=True)
+
+        message = self.publish_message.get()
+        additional_message = self.additional_message.get()
+        if additional_message:
+            message = "{}\n\n{}".format(message, additional_message)
+        file = self.get_file_object()
+        try:
+            task_info = file.get_additional_publish_message()
+        except AttributeError as e:
+            print(e)
+        else:
+            if task_info:
+                message = "{}\n\n---\n\n{}".format(message, task_info.replace("\n", "\n> "))
+
+        if file.can_publish()[0]:
+
+            try:
+                sub_result = file.do_publish(
+                    publish_message=message,
+                    make_prod_ready=self.make_prod_ready.get(),
+                    trigger_on_prod_ready=False,
+                    allow_hooks=True)
+            except TypeError as e:
+                # handle case where allow_hooks is not a valid arguments
+                if "argument" not in str(e):
+                    raise
+                sub_result = file.do_publish(
+                    publish_message=message,
+                    make_prod_ready=self.make_prod_ready.get(),
+                    trigger_on_prod_ready=False
+                )
+            if sub_result:
+                for key, value in sub_result.items():
+                    if value is not None:
+                        result[key] = value
+        file.touch()
+
+        return result
+
+    def get_file_object(self):
+        return self._parent
+
+
+class PublishWorkAction(PublishFileAction):
+    _work = flow.Parent()
+    make_prod_ready = flow.BoolParam(False, MakeProdReadyValue).ui(hidden=True)
+    generate_products = flow.BoolParam(False).ui(icon="gears").watched()
+    make_products_prod_ready = flow.BoolParam(False).ui(
+        editor='bool', icon="validate",
+        tooltip="Makes generated products prod ready automatically (generate products needs to be checked)"
+    )
+    status = flow.Param("", PublishTrackedTask)
 
     def apply_status(self, comment="", attachments=None):
         task = self._parent.get_task()
@@ -1495,45 +1402,64 @@ class PublishAll(smks_flow.SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        self.update_targets()
+
+        generate_products = self.generate_products.get()
 
         result = self.get_result(refresh=True)
 
-        also_validate = self.validate.get()
         message = self.publish_message.get()
         additional_message = self.additional_message.get()
+        make_products_prod_ready = self.make_products_prod_ready.get()
+
         if additional_message:
             message = "{}\n\n{}".format(message, additional_message)
 
+        file = self.get_file_object()
         try:
-            task_info = self._parent.get_additional_publish_message()
+            task_info = file.get_additional_publish_message()
         except AttributeError as e:
             print(e)
         else:
             if task_info:
                 message = "{}\n\n---\n\n{}".format(message, task_info.replace("\n", "\n> "))
 
-        for file in self._files_to_publish:
-            if not file.can_publish()[0]:
-                continue
+        if file.can_publish()[0]:
+
             try:
-                sub_result = file.do_publish(message, also_validate, allow_hooks=True)
+                sub_result = file.do_publish(
+                    publish_message=message,
+                    make_prod_ready=False,
+                    trigger_on_prod_ready=generate_products,
+                    trigger_makes_prod_ready=make_products_prod_ready,
+                    allow_hooks=True)
             except TypeError as e:
                 # handle case where allow_hooks is not a valid arguments
                 if "argument" not in str(e):
                     raise
-                sub_result = file.do_publish(message, also_validate)
+                sub_result = file.do_publish(
+                    publish_message=message,
+                    make_prod_ready=False,
+                    trigger_on_prod_ready=generate_products,
+                    trigger_makes_prod_ready=make_products_prod_ready
+                )
+
             if sub_result:
                 for key, value in sub_result.items():
                     if value is not None:
                         result[key] = value
-            file.touch()
+            if generate_products:
+                last_version = self._work.file.get_versions()[0]
+                self._work.products_generated_from.set(last_version)
+        file.touch()
 
         attachments = [self.thumbnail.get()]
         self.apply_status(
             message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
         )
         return result
+
+    def get_file_object(self):
+        return self._parent.file
 
 
 class VersionChoice(flow.values.ChoiceValue):
@@ -1544,7 +1470,7 @@ class VersionChoice(flow.values.ChoiceValue):
 
     STRICT_CHOICES = False
     ALLOW_NEW_VERSION = True
-    _DEFAULT_VALUE = "VALID"
+    _DEFAULT_VALUE = PROD_READY
 
     _parent = flow.Parent()
 
@@ -1559,8 +1485,8 @@ class VersionChoice(flow.values.ChoiceValue):
     def get_default_value(cls):
         if cls.ALLOW_NEW_VERSION:
             return "<New Version>"
-        if cls._DEFAULT_VALUE == "VALID":
-            return "<Valid Version>"
+        if cls._DEFAULT_VALUE == PROD_READY:
+            return "<Prod Ready Version>"
         return "<Last Version>"
 
     def get_versionable(self):
@@ -1618,12 +1544,12 @@ class VersionChoice(flow.values.ChoiceValue):
             value = ""
 
             if not self.ALLOW_NEW_VERSION:
-                if self._DEFAULT_VALUE == "VALID":
-                    versions = self.get_versionable().get_valid_versions()
+                if self._DEFAULT_VALUE == PROD_READY:
+                    versions = self.get_versionable().get_prod_ready_versions()
                     try:
                         value = versions[-1]
                     except IndexError:
-                        raise RuntimeError("There is no VALID version")
+                        raise RuntimeError(f"There is no {PROD_READY} version")
                 else:
                     versions = self._versions
                     try:
@@ -1642,26 +1568,34 @@ class Versionable(smks_flow.SmksObject):
     VersioningSystem to make backup, to lock the file and get information about
     it such as versions history.
     """
-
-    sum_up = flow.Computed(cached=False).ui(editor='label', label='')
+    _task = flow.Parent(3)
+    sum_up = flow.Computed(cached=False).ui(editor="label", label="")
 
     with flow.group('versioning'):
-        add_to_versioning_action = flow.Child(AddToVersioningAction).ui(label="Add to Versioning")
-        steal_work = flow.Child(StealWorkAction)
+        add_to_versioning_action = flow.Child(AddToVersioningAction).ui(label="Add to Versioning", hidden=True)
+        steal_work = flow.Child(StealWorkAction).ui(hidden=True)
         trash_work = flow.Child(TrashWorkAction).ui(hidden=True)
-        open_history = flow.Child(OpenHistoryAction)
-
-        publish = flow.Child(PublishWorkAction)
-        validate_last_version = flow.Child(ValidateLastVersionAction)
+        open_history = flow.Child(OpenHistoryAction).ui(hidden=True)
+        publish = flow.Child(PublishFileAction).ui(hidden=True)
+        make_last_version_prod_ready_action = flow.Child(MakeLastVersionProdReadyNoDialogAction).ui(hidden=True)
 
     with flow.group('Meta-Data'):
-        last_modification = flow.Param(0)
+        last_modification = flow.Param(0).ui(editable=False)
+        last_publish = flow.Param(0).ui(editable=False)
+        last_version = flow.Param("").ui(editable=False)
+        prod_ready_version = flow.Param("").ui(editable=False)
+        locked_by = flow.Param("").ui(editable=False)
+        last_version_message = flow.Param("").ui(editable=False)
+        prod_ready_message = flow.Param("").ui(editable=False)
+        versions = flow.Param([]).ui(editable=False)
 
     def __init__(self, parent, name):
         super(Versionable, self).__init__(parent, name)
+        if not self.versions.get() or HERO not in self.versions.get():
+            self.versions.set(self.get_versions())
 
     def __repr__(self):
-        return "%s:%s" % (self.__class__.__name__, self.path())
+        return f"{self.__class__.__name__}:{self.path()}"
 
     def versioning_system(self):
         """
@@ -1687,55 +1621,113 @@ class Versionable(smks_flow.SmksObject):
     def compute_child_value(self, child_value):
         if child_value is self.sum_up:
             sum_up = ""
-            vs_system = self.versioning_system()
             if not os.path.exists(self.path()):
                 sum_up = "<font color='#C42'>File not initialized.</font>"
-            if vs_system:
-                if not vs_system.is_versioned(self):
-                    sum_up = "<font color='#C42'>File not reversionned.</font>"
-                else:
-                    locker, is_you = vs_system.get_locker(self)
-                    if locker:
-                        if is_you:
-                            owner = ("#9CA", "You")
-                        else:
-                            owner = ("#F85", locker)
-                        sum_up = "<font color='%s'>%s lock this file.</font>" % owner
+            if not self.is_versioned(ask_versioning=False):
+                sum_up = "<font color='#C42'>File not versioned.</font>"
+            else:
+                locker, is_you = self.get_locker(ask_versioning=False)
+                if locker:
+                    if is_you:
+                        owner = ("#9CA", "You")
                     else:
-                        if self.can_publish()[0]:
-                            sum_up = "<font color='#FD9'>Modified.</font>"
-                        else:
-                            sum_up = "<font color='#9CA'>Available.</font>"
-                            if not vs_system.is_validated(self):
-                                sum_up += "<br/>\n<font color='#F85'>Last version not validated.</font>"
-                            else:
-                                sum_up += "<br/>\n<font color='#5F8'> Valid.</font>"
-            self.sum_up.set("<h4>%s</h4>" % sum_up)
+                        owner = ("#F85", locker)
+                    sum_up = f"<font color='{owner[0]}'>{owner[1]} lock this file.</font>"
+                else:
+                    if self.can_publish(ask_versioning=False)[0]:
+                        sum_up = "<font color='#FD9'>Modified.</font>"
+                    else:
+                        sum_up = "<font color='#9CA'>Published.</font>"
+
+            self.sum_up.set(f"<h4>{sum_up}</h4>")
         else:
             super(Versionable, self).compute_child_value(child_value)
 
     def can_edit(self):
         return self.root().project().versioning_system().can_edit(self)
 
-    def is_versioned(self):
-        try:
-            return self.root().project().versioning_system().is_versioned(self)
-        except AttributeError:
-            return False
+    def is_locked(self, ask_versioning=True):
+        """
+        Checks if file is locked by a user different than current user
+        Args:
+            ask_versioning:
+                If True, sends a request to the versioning system,
+                else, will check the locked_by param
+                (setting to False is quicker but less robust, usefull for ui display for example)
 
-    def get_valid_filename(self):
-        return self.root().project().versioning_system().get_valid_path(self)
+        Returns:
+            (bool): True if the file is locked, else False
+        """
+        if ask_versioning:
+            return self.get_locker(ask_versioning)[0]
+        else:
+            return bool(self.locked_by.get())
+
+    def get_locker(self, ask_versioning=True):
+        """
+        Return a tuple (locker login: str, can edit: bool) telling who is the current locker and if the current user
+        can edit
+        Args:
+            ask_versioning (bool):
+                If True, sends a request to the versioning system,
+                else, will check the locked_by param
+                (setting to False is quicker but less robust, usefull for ui display for example)
+
+        Returns:
+            (str, bool): username locking the file, is the current user the one locking
+        """
+        if ask_versioning:
+            return self.versioning_system().get_locker(self)
+        else:
+            return (self.locked_by.get(),
+                    self.locked_by.get() == self.root().session().cmds.Flow.current_user()["account_name"])
+
+    def is_versioned(self, ask_versioning=True):
+        """
+        Checks if the current file is versioned
+        Args:
+            ask_versioning:
+                If True, sends a request to the versioning system,
+                else, will check the last_publish param
+                (setting to False is quicker but less robust, usefull for ui display for example)
+
+        Returns:
+            (bool): is the file versioned
+        """
+        if ask_versioning:
+            try:
+                return self.root().project().versioning_system().is_versioned(self)
+            except AttributeError:
+                return False
+        else:
+            return bool(self.last_publish.get())
+
+    def can_trash_work(self, ask_versioning=True):
+        if ask_versioning:
+            vs_system = self.versioning_system()
+            return vs_system.can_trash_work(self)
+        else:
+            if self.locked_by.get() != self.root().session().cmds.Flow.current_user()["account_name"]:
+                return False, "The file is locked"
+            else:
+                return True, ""
+
+    def get_prod_ready_file_name(self):
+        return self.root().project().versioning_system().get_prod_ready_path(self)
 
     def add_to_versioning(self):
         self.root().project().versioning_system().add_to_versioning(self)
 
-    def get_versions(self):
-        vs_system = self.root().project().versioning_system()
-        if not vs_system.is_versioned(self):
-            return []
-        return vs_system.get_versions(self)
+    def get_versions(self, ask_versioning=True):
+        if ask_versioning:
+            vs_system = self.root().project().versioning_system()
+            if not vs_system.is_versioned(self):
+                return []
+            return vs_system.get_versions(self)
+        else:
+            return self.versions.get()
 
-    def compute_new_version(self, default_prefix='V'):
+    def compute_new_version(self, default_prefix=VERSION_PREFIX):
         import re
         versions = self.get_versions()
 
@@ -1750,16 +1742,27 @@ class Versionable(smks_flow.SmksObject):
                     return "{0}{1:03d}".format(default_prefix, version_number + 1)
         return "{}001".format(default_prefix)
 
-    def can_publish(self):
+    def can_publish(self, ask_versioning=True):
         """
-        :return: a boolean telling whether the versionable can be publish or not
-        and a string telling why
-        :rtype: tuple[bool, str]
+        Args:
+            ask_versioning:
+                If True, sends a request to the versioning system,
+                else, will compare last version and last modification date
+                (setting to False is quicker but less robust, usefull for ui display for example)
+
+        Returns:
+             (bool, str): a boolean telling whether the versionable can be published or not, and a message telling why
         """
-        vs_system = self.root().project().versioning_system()
-        if not vs_system.is_versioned(self):
-            return True, ""
-        return vs_system.can_publish(self)
+        if ask_versioning:
+            vs_system = self.root().project().versioning_system()
+            if not vs_system.is_versioned(self):
+                return True, ""
+            return vs_system.can_publish(self)
+        else:
+            if self.last_modification.get() - self.last_publish.get() > 0:
+                return True, ""
+            else:
+                return False, "No Work Available"
 
     def on_before_publish(self):
         """
@@ -1772,64 +1775,77 @@ class Versionable(smks_flow.SmksObject):
         """
         raise NotImplementedError()
 
-    def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
+    def do_publish(
+            self,
+            publish_message,
+            make_prod_ready=False,
+            trigger_on_prod_ready=True,
+            trigger_makes_prod_ready=False
+    ):
         """
         Publish the work (make a public version)
         :return: an action result which define what to do after publishing
         :rtype: dict
         """
         from smks_studio.utils.file import file_modification_date
-        self.last_modification.set(file_modification_date(self.path()))
+        last_modification = file_modification_date(self.path())
+        self.last_modification.set(last_modification)
+        self.last_publish.set(last_modification)
 
         vs_system = self.root().project().versioning_system()
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
-            if also_validate:
-                revision_name = vs_system.get_head_revision(self)
-                vs_system.validate_revision(self, revision_name)
-        else:
-            vs_system.publish(self, publish_message, also_validate)
+            if make_prod_ready:
+                revision_name = vs_system.get_hero_revision(self)
+                vs_system.make_revision_prod_ready(self, revision_name)
 
-        if also_validate and trigger_on_validate:
-            return self.trigger_on_validate()
+        else:
+            vs_system.publish(self, publish_message, make_prod_ready)
+
+        versions = self.get_versions()
+        last_version = versions[0]
+        self.last_version.set(last_version)
+        self.last_version_message.set(publish_message)
+        self.versions.set(versions)
+        self.locked_by.set("")
+        if make_prod_ready:
+            self.prod_ready_version.set(last_version)
+            self.prod_ready_message.set(publish_message)
+
+        if trigger_on_prod_ready:
+            return self.trigger_on_prod_ready(
+                make_prod_ready=trigger_makes_prod_ready
+            )
+
         return dict()
 
     def lock(self):
         from smks_studio.utils.file import file_modification_date
         self.last_modification.set(file_modification_date(self.path()))
+        self.locked_by.set(self.root().session().cmds.Flow.current_user()["account_name"])
         return self.root().project().versioning_system().lock(self)
 
-    def do_validate_version(self, version):
+    def make_version_prod_ready(self, version):
         vs_system = self.root().project().versioning_system()
-
         revision_name = vs_system.get_version_revision(self, version)
         if revision_name is None:
-            raise ValueError('Could not validate version %r (version not found).' % (version,))
-        vs_system.validate_revision(revision_name)
-        return self.trigger_on_validate()
+            raise ValueError(f"Could not make version {version} prod ready (version not found).")
+        vs_system.make_revision_prod_ready(self, revision_name)
+        version_entry = self.get_version_entry(version)
+        message = version_entry[3]
+        self.prod_ready_message.set(message)
+        return self.trigger_on_prod_ready()
 
-    def do_validate_last_version(self):
+    def make_last_version_prod_ready(self):
         vs_system = self.root().project().versioning_system()
-        revision_name = vs_system.get_head_revision(self)
-        vs_system.validate_revision(self, revision_name)
-        return self.trigger_on_validate()
+        self.make_version_prod_ready(HERO)
+        return self.trigger_on_prod_ready()
 
-    def do_add_version_to_version(self, new_version, target_version):
-        vs_system = self.root().project().versioning_system()
-
-        vs_system.add_version_to_version(self, new_version, target_version)
-        if new_version == vs_system.get_valid_version():
-            return self.trigger_on_validate()
-        return None
-
-    def do_validate(self, revision_name):
-        self.root().project().versioning_system().validate_revision(self, revision_name)
-        return self.trigger_on_validate()
-
-    def trigger_on_validate(self):
+    def trigger_on_prod_ready(self, make_prod_ready=False):
         from smks_studio.utils.file import file_modification_date
         self.last_modification.set(file_modification_date(self.path()))
+        on_prod_ready_params = {"make_prod_ready": make_prod_ready}
 
         refs = self._mng.refs()
         session = self.root().session()
@@ -1852,15 +1868,15 @@ class Versionable(smks_flow.SmksObject):
 
             self._mng.remove_ref(FakeObject)
         try:
-            self._mng.parent.on_validate
+            self._mng.parent.on_prod_ready
         except AttributeError:
-            on_validate_func = find_attr_in_parents(self._mng.parent, "on_validate")
-            if on_validate_func:
-                return on_validate_func(self)
+            on_prod_ready_func = find_attr_in_parents(self._mng.parent, "on_prod_ready")
+            if on_prod_ready_func:
+                return on_prod_ready_func(self, on_prod_ready_params)
             else:
                 return None
         else:
-            return self._mng.parent.on_validate(self)
+            return self._mng.parent.on_prod_ready(self, on_prod_ready_params)
 
     def get_version_path(self, version=None, revision=None, in_repo=True):
         return self.versioning_system().get_path(self, version=version, revision=revision, in_repo=in_repo)
@@ -1876,33 +1892,38 @@ class Versionable(smks_flow.SmksObject):
         vs_system = self.root().project().versioning_system()
         return vs_system.get_direct_read_path(self, revision_path, in_repo, ensure_version, version=version)
 
-    def get_valid_versions(self):
+    def get_prod_ready_versions(self):
         """
-        :return: list of versions matching VALID flag
+        :return: list of versions matching PROD_READY flag
         """
         vs_system = self.root().project().versioning_system()
-        valid_version = vs_system.get_valid_version()
-        valid_revision = vs_system.get_version_revision(self, valid_version)
+        prod_ready_version = vs_system.get_prod_ready_version()
+        prod_ready_revision = vs_system.get_version_revision(self, prod_ready_version)
 
-        if not valid_revision:
+        if not prod_ready_revision:
             return []
         
-        return [ver for ver in vs_system.get_revision_versions(self, valid_revision) if ver != valid_version]
+        return [ver for ver in vs_system.get_revision_versions(self, prod_ready_revision) if ver != prod_ready_version]
 
-    def get_valid_version_entry(self):
+    def get_prod_ready_version_entry(self):
         """
-        return valid revision info
+        return prod ready revision info
         :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
         """
         vs_system = self.root().project().versioning_system()
-        valid_version = vs_system.get_valid_version()
-        valid_revision = vs_system.get_version_revision(self, valid_version)
-        return vs_system.get_revision_entry(self, valid_revision)
+        prod_ready_version = vs_system.get_prod_ready_version()
+        prod_ready_revision = vs_system.get_version_revision(self, prod_ready_version)
+        return vs_system.get_revision_entry(self, prod_ready_revision)
 
     def get_version_entry(self, version):
         """
-        return revision info
-        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        Gets revision info
+        Args:
+            version (str): version name
+
+        Returns:
+            (int, int, str, str, list[str]): id, timestamp, author, message, versions
+
         """
         vs_system = self.root().project().versioning_system()
         revision = vs_system.get_version_revision(self, version)
@@ -1925,48 +1946,36 @@ class Versionable(smks_flow.SmksObject):
         if not os.path.exists(self.path()):
             return "<font color='#C42'>File not initialized.</font>"
 
-        text = ['Available']
+        text = ["Available"]
 
-        vs_system = self.root().project().versioning_system()
-        image = ""
-
-        if vs_system:
-            exception = ""
-            try:
-                is_versioned = vs_system.is_versioned(self)
-            except Exception as e:
-                is_versioned = False
-                exception = " : %s" % e
-
-            if not is_versioned:
-                image = resources.get('icons.flow', 'dead_file')
-                text[0] = "<font color='#C42'> Not reversioned%s</font>" % exception
+        locked_by = self.locked_by.get()
+        if locked_by:
+            if locked_by == self.root().session().cmds.Flow.current_user()["account_name"]:
+                owner = ("edit", "#9FB", "<b>You are working on</b>")
             else:
-                locker, is_you = vs_system.get_locker(self)
-                if locker:
-                    if is_you:
-                        owner = ("edit", "#9FB", "<b>You are working on</b>")
-                    else:
-                        owner = ("lock", "#F85", locker)
-                    image = resources.get('icons.flow', owner[0])
-                    text[0] = "<font color='%s'> %s</font>" % (owner[1], owner[2])
-                else:
-                    image = resources.get('icons.flow', 'unlock')
-                    if self.can_publish()[0]:
-                        text[0] = "<font color='#FE7'>Modified.</font>"
-                    else:
-                        text[0] = "<font color='#9BA'> Available</font>"
-                        if not vs_system.is_validated(self):
-                            text[0] += "<br/><font color='#F85'> Last version not validated.</font>"
-                        else:
-                            text[0] += "<br/><font color='#5F8'> Valid.</font>"
-        sum_up = '<table><tr>'
+                owner = ("lock", "#F85", locked_by)
+            image = resources.get("icons.flow", owner[0])
+            text[0] = f"<font color='{owner[1]}'> {owner[2]}</font>"
+        else:
+            image = resources.get("icons.flow", "unlock")
+            if self.can_publish(ask_versioning=False)[0]:
+                text[0] = "<font color='#FE7'>Modified.</font>"
+            else:
+                text[0] = "<font color='#5F8'> Published</font>"
+
+        sum_up = "<table><tr>"
 
         if image:
-            sum_up += '<td valign=\"middle\"><img src="%s" height="20"/></td>' % image
-        sum_up += "<td valign=\"middle\"> %s</font></td></tr>" % text[0]
+            sum_up += f"<td valign=\'middle\'><img src='{image}' height='20'/></td>"
+        sum_up += f"<td valign=\"middle\"> {text[0]}</font></td></tr>"
         for t in text[1:]:
-            sum_up += "<tr><td valign=\"middle\"> %s</font></td></tr>" % t
+            sum_up += f"<tr><td valign=\"middle\"> {t}</font></td></tr>"
 
         sum_up += "</table>"
         return sum_up
+
+    def get_task(self):
+        return self._task
+
+
+

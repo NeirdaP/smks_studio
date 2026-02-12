@@ -4,6 +4,7 @@ import logging
 import getpass
 import collections
 import json
+import ssl
 
 from six import string_types as basestring
 
@@ -12,7 +13,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksMap, SmksDynamicMap
 
 from smks_studio.utils.flow_utils import ActionMirror
-from ldap3 import Server, Connection, ALL, SUBTREE
+from ldap3 import Server, Connection, ALL, SUBTREE, Tls
 
 
 class AddProjectConnectAction(flow.ConnectAction):
@@ -613,7 +614,7 @@ class User(flow.Object):
             if self.is_current_user():
                 self._current_machine.set(os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME", ''))
             user_info = "<h3>%s</h3>" \
-                        "<h4>Machine: %s</h4>" % (self.get_full_name().get(), self._current_machine.get())
+                        "<h4>Machine: %s</h4>" % (self.get_full_name(), self._current_machine.get())
             sum_up = [
                 '<table><tr>',
                 '<td valign=\"middle\"><img src="%s" height="80"/></td>' % self.picture(),
@@ -709,7 +710,17 @@ class Users(flow.Map):
             return
 
         # Query active directory for user's info with ldap
-        server = Server("supamonks.lan", get_info=ALL)
+        # Ciphers workaround for python3.10+ldap3 taken from https://github.com/cannatag/ldap3/issues/993#issuecomment-1066633417
+        ciphers= 'ECDHE+AESGCM:ECDHE+CHACHA20:DHE+AESGCM:DHE+CHACHA20:ECDH+AESGCM:DH+AESGCM: \
+                    ECDH+AES:DH+AES:RSA+AESGCM:RSA+AES:!aNULL:!eNULL:!MD5:!DSS'    
+        tls_configuration = Tls(ciphers=ciphers, validate=ssl.CERT_NONE, version=ssl.PROTOCOL_TLSv1)
+        server = Server(
+            "supamonks.lan",
+            get_info=ALL,
+            use_ssl=True,
+            tls=tls_configuration,
+            port=636
+        )
         connection = Connection(
             server=server,
             user="supa-kabaret-ldap",
@@ -718,7 +729,7 @@ class Users(flow.Map):
         )
 
         result = connection.search(
-            "OU=Users,OU=Arcueil,DC=supamonks,DC=lan",
+            "OU=Users,OU=root,DC=supamonks,DC=lan",
             "(&(objectClass=user)(sAMAccountName={}))".format(account_name),
             SUBTREE,
             attributes=["displayName", "mail", "memberOf", "role"]

@@ -10,7 +10,8 @@ from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor
+from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor, MayaRenderShader, \
+    import_and_assign_render_shader
 
 
 class ConfoRenderAssemblyController(controller.KabaretAssemblyController):
@@ -360,8 +361,8 @@ class MayaConfoRenderWork(MayaWork):
 
         return settings
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     def pre_build_work(self):
         """
@@ -390,7 +391,7 @@ class MayaConfoRenderWork(MayaWork):
         input_task_outputs = input_task.outputs
 
         for opt in input_task_outputs.mapped_items():
-            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput)):
+            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked)):
                 self._task.add_render_input_from_product(opt)
 
         # Add Fxs
@@ -417,7 +418,7 @@ class MayaConfoRenderWork(MayaWork):
                 else:
                     extension = os.path.splitext(object_path)[1]
                     if not extension == ".abc":
-                        logging.getLogger("kabaret.smks_studio.blender").info(
+                        logging.getLogger("kabaret.smks_studio.maya").info(
                             "{} object not imported because '{}' not supported".format(object_path, extension))
                         continue
                     self.get_task().inputs.add_input_from_file(object_path)
@@ -435,110 +436,64 @@ class MayaConfoRenderWork(MayaWork):
                 product = ipt.product.get()
                 self.ingest_product_ref_input(worker, product, ipt)
 
-        else:
-            super()._ingest_input(worker, main_source_path, input, is_update)
-
     def ingest_product_ref_input(self, worker, product, input):
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorSetBaked, MayaActorGPUBaked, MayaActorAnimBaked
+        """
+        Ingests product ref inputs
+        MayaActorGPUBaked and MayaActorAnimBaked need specific treatments in this task,
+        as they also need their shaders to be assigned
+        """
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorGPUBaked, MayaActorAnimBaked
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         if isinstance(product, MayaActorGPUBaked):
-            self.ingest_actor_gpu_baked(product, worker)
+            self.ingest_actor_gpu_baked(product, input.version.get(), worker)
         elif isinstance(product, MayaActorAnimBaked):
             parent = self.make_parent_object_from_product_input(input)
-            self.ingest_actor_anim_baked(product, parent, worker)
+            self.ingest_actor_anim_baked(product, parent, input.version.get(), worker)
         else:
             maya_utils.ensure_reference(
                 product.get_direct_read_path(),
                 namespace=input.namespace.get()
             )
 
-    def ingest_actor_set_baked(self, product, worker):
-        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.cmds.namespace(add=product.namespace.get())
-        for set_alembic in product.set_alembics.mapped_items():
-            if isinstance(set_alembic, MayaSetActorAnimBaked):
-                parent = self.make_parent_object_from_set_alembic(set_alembic)
-                self.ingest_actor_anim_baked(set_alembic, parent, worker)
-            else:
-                self.ingest_actor_gpu_baked(set_alembic, worker)
-
-    def ingest_actor_anim_baked(self, product, parent, worker):
+    def ingest_actor_anim_baked(self, product, parent, version, worker):
         import os
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         namespace = product.namespace.get()
 
-        product_path = product.get_direct_read_path().replace("\\", "/")
         # Check if a corresponding render actor exists in inputs
 
         asset = product.asset_from.get()
-
-        if not isinstance(product.asset_from.get(), CameraAsset):
-            render_actor = asset.get_render_actor()
-            if not os.path.exists(render_actor.get_direct_read_path()):
-                raise RuntimeError("Asset {} has no RenderActor".format(
-                    asset.name())
-                )
-            # make sure the namespace exist in the scene,
-            # as giving a nested namespace to a reference does not work if it does not already exist
-
-            try:
-                maya_utils.cmds.namespace(add=namespace)
-            except RuntimeError:
-                # Namespace already exist
-                pass
-
-            new_nodes = maya_utils.ensure_reference(
-                render_actor.get_direct_read_path(),
-                namespace=namespace,
-                parent=parent
-            )
-
-            # Reset all transforms  of render actor before merging alembic,
-            # as all the transforms (including hierarchy) will be applied by the alembic
-            to_reset = maya_utils.cmds.ls(new_nodes, type="transform")
-
-            if not to_reset:
-                worker.warning("Cannot find any transforms in {}".format(render_actor.path_basename()))
-                return
-
-            maya_utils.cmds.makeIdentity(to_reset, t=True, r=True, s=True)
-
-            # Get all objects from the namespace recursively (also gets children namespaces)
-            maya_utils.cmds.namespace(setNamespace=namespace)
-            maya_utils.cmds.namespace(relativeNames=True)
-
-            objs = maya_utils.cmds.ls("*", recursive=True, type="mesh")
-            objs = [maya_utils.cmds.listRelatives(obj, p=True)[0]
-                    for obj in objs if maya_utils.cmds.listRelatives(obj, p=True)]
-            objs = ["{}:{}".format(namespace, obj) for obj in objs]
-
-            maya_utils.cmds.namespace(setNamespace=':')
-            maya_utils.cmds.namespace(relativeNames=False)
-
-            failures = maya_utils.merge_alembic(
-                product_path,
-                maya_utils.filter_objects(
-                    objs,
-                    object_types=["mesh"],
-                    all_descendants=False,
-                ),
-                force_copy_vertices=product.force_copy_vertices.get(),
-                worker=worker
-            )
-
-            for fail in failures:
-                worker.warning(str(fail))
-
-        else:
+        if isinstance(product.asset_from.get(), CameraAsset):
             maya_utils.ensure_reference(
-                product.get_direct_read_path(),
+                product.get_direct_read_path(version=version),
                 namespace=namespace,
                 parent=parent)
+            return
 
-    def ingest_actor_gpu_baked(self, product, worker):
+        render_shader = asset.get_render_actor()
+        if not os.path.exists(render_shader.get_direct_read_path()):
+            raise RuntimeError("Asset {} has no Render Shader".format(
+                asset.name())
+            )
+        # make sure the namespace exist in the scene,
+        # as giving a nested namespace to a reference does not work if it does not already exist
+
+        try:
+            maya_utils.cmds.namespace(add=namespace)
+        except RuntimeError:
+            # Namespace already exist
+            pass
+
+        maya_utils.ensure_reference(
+            product.get_direct_read_path(version=version),
+            namespace=namespace,
+            parent=parent
+        )
+        import_and_assign_render_shader(asset, namespace=f"{namespace}:shd")
+
+    def ingest_actor_gpu_baked(self, product, version, worker):
 
         # Here we will parent the actor renders under the groups created by the gpu alembic
         # To do so, we use namespaces to match actor renders to their corresponding groups in the gpu alembic
@@ -551,6 +506,7 @@ class MayaConfoRenderWork(MayaWork):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorGPUBaked
+        logger = logging.getLogger("kabaret.smks_studio")
         actor_roots_dict = {}
         for asset_ref in product.assets.mapped_items():
             proxy_actor = asset_ref.ref.get().get_proxy_actor()
@@ -563,6 +519,9 @@ class MayaConfoRenderWork(MayaWork):
             except RuntimeError:
                 # Namespace already exist
                 pass
+            if not os.path.exists(proxy_actor.get_direct_read_path()):
+                logger.warning("Proxy Actor of {} does not exist".format(asset_ref.ref.get().name()))
+                continue
             maya_utils.add_reference(proxy_actor.get_direct_read_path(), namespace=namespace)
             render_actor_roots = maya_utils.roots_of(
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
@@ -573,25 +532,32 @@ class MayaConfoRenderWork(MayaWork):
                 parent = self.make_parent_object_from_asset_ref(asset_ref)
             actor_roots_dict[namespace] = {"roots": set(render_actor_roots), "parent": parent}
 
-        maya_utils.import_alembic(product.get_direct_read_path())
+        maya_utils.import_alembic(product.get_direct_read_path(version=version))
 
         for namespace, namespace_dict in actor_roots_dict.items():
             namespace_content = maya_utils.roots_of(
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
             )
             namespace_content = set(namespace_content)
-            try:
-                namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
-            except IndexError:
-                raise RuntimeError(
-                    "An error occurred, please open the animation scene, "
-                    "publish/validate it and redo the exports\n"
-                    "If it persists, contact support.\n\n"
-                    "Extra Info: {}: {} objects. roots: {}".format(
-                        namespace, len(namespace_content), len(namespace_dict["roots"])
-                    )
-                )
-            maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root, r=True)
+            namespace_gpu_root = list(namespace_content - namespace_dict["roots"])
+            if not namespace_gpu_root:
+                logger.warning(f"Asset '{namespace}' has no content in ActorGPUBaked alembic")
+                continue
+            else:
+                namespace_gpu_root = namespace_gpu_root[0]
+
+            # Check if roots are empty, if it is, it means proxy actor is empty.
+            # We cant just let the cmds.parent happen even if given objects is None,
+            # as if None is given, it will parent selection instead and we don't want that
+
+            if not namespace_dict["roots"]:
+                logger.warning("Proxy Actor of {} is empty".format(product.get_asset()))
+                if namespace_dict["parent"]:
+                    maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+                continue
+
+            maya_utils.cmds.parent(list(namespace_dict["roots"]), namespace_gpu_root, r=True)
+
             if namespace_dict["parent"]:
                 maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
 
@@ -607,6 +573,16 @@ class MayaConfoRenderWork(MayaWork):
         group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
 
         return maya_utils.make_transforms("|".join(group))
+
+    def post_configure_scene(self, worker, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        super().post_configure_scene(worker, is_update)
+
+        # Hide SHADERS group
+        try:
+            maya_utils.cmds.hide("SHADERS")
+        except ValueError:
+            pass  # Group does not exist
 
 
 class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
@@ -691,8 +667,8 @@ class MayaLightingWork(MayaConfoRenderWork):
 
         return settings
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     def pre_build_work(self):
         from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
@@ -729,7 +705,7 @@ class MayaLightingWork(MayaConfoRenderWork):
 
         maya_utils.save_scene()
         if job.do_publish.get():
-            self.file.do_publish("", job.do_validate.get())
+            self.file.do_publish("", job.make_prod_ready.get())
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -738,16 +714,15 @@ class MayaLightingWork(MayaConfoRenderWork):
         aov_map = project.common_resources.aov_library
         render = project.common_resources.render_settings
 
+        # Import AOVs
         default_aov = aov_map.get_default()
         if default_aov:
-            aov_path = aov_map.get_default().get_direct_read_path()
-            if not os.path.exists(aov_path):
-                worker.warning("Cannot load AOV settings from {}".format(aov_path))
-            else:
-                maya_utils.import_aovs(aov_path)
+            self.get_context_node().import_aovs.import_and_apply(default_aov)
+
+        # Import render settings
         default_render_settings = render.get_default()
         if default_render_settings:
-            render_settings_path = render.get_default().get_direct_read_path()
+            render_settings_path = default_render_settings.get_direct_read_path()
             if not os.path.exists(render_settings_path):
                 worker.warning("Cannot load Render settings from {}".format(render_settings_path))
             else:
@@ -782,7 +757,7 @@ class MayaLightingWork(MayaConfoRenderWork):
         else:
             super()._ingest_input(worker, main_source_path, input, is_update)
 
-    def on_validate(self, file):
-        super(MayaLightingWork, self).on_validate(file)
+    def on_prod_ready(self, file, *args, **kwargs):
+        super(MayaLightingWork, self).on_prod_ready(file)
         return dict(next_action=self.dispatcher.submit.oid())
 

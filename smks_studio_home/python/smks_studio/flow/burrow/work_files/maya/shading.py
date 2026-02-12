@@ -86,7 +86,7 @@ class MayaShadingWork(MayaWork):
     asset = flow.Parent(4)
     _maya_context = flow.Child(MayaShadingContext) # type: MayaShadingContext
     dispatcher = flow.Child(MayaShadingRenderSubmitGroup)
-    submit = SmksRelative(default_type=flow.Action)
+    submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
 
     def get_child_relative_oid(self, relation):
         """Used for SmksRelative to forward the submit action"""
@@ -94,8 +94,8 @@ class MayaShadingWork(MayaWork):
             return self.dispatcher.submit.oid()
         return super().get_child_relative_oid(relation)
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     @classmethod
     def get_main_output_set_name_from_asset(cls, asset_name):
@@ -114,12 +114,8 @@ class MayaShadingWork(MayaWork):
 
         maya_engine = self.root().project().settings.rendering.maya_engine
         render_engine = maya_engine.get()
-        if render_engine == maya_engine.RENDERMAN:
-            from smks_studio.flow.common.dcc_scripts.maya import renderman
-            maya_utils.cmds.loadPlugin("RenderMan_for_Maya")
-            renderman.set_as_current_renderer()
 
-        elif render_engine == maya_engine.ARNOLD:
+        if render_engine == maya_engine.ARNOLD:
             from smks_studio.flow.common.dcc_scripts.maya import arnold
             maya_utils.cmds.loadPlugin("mtoa")
             arnold.set_as_current_renderer()
@@ -128,12 +124,12 @@ class MayaShadingWork(MayaWork):
         aov_map = project.common_resources.aov_library
         render = project.common_resources.render_settings
 
-        aov = aov_map.get_default()
-        if aov:
-            path = aov.get_direct_read_path()
-            if os.path.isfile(path):
-                maya_utils.import_aovs(aov.get_direct_read_path())
+        # Import AOVs
+        default_aov = aov_map.get_default()
+        if default_aov:
+            self.get_context_node().import_aovs.import_and_apply(default_aov)
 
+        # Import render settings
         render_settings = render.get_default()
         if render_settings:
             path = render_settings.get_direct_read_path()
@@ -228,13 +224,14 @@ class MayaShadingWork(MayaWork):
 
         return maya_utils.make_transforms("|".join(group))
 
-    def on_validate(self, file):
-        super(MayaShadingWork, self).on_validate(file)
+    def on_prod_ready(self, file, *args, **kwargs):
+        super(MayaShadingWork, self).on_prod_ready(file)
         try:
             import maya.cmds
         except ImportError:
             next_action = self.get_task().turns.get_default_turn().submit.oid()
         else:
+
             next_action = self._maya_context.create_turn.oid()
         return dict(next_action=next_action)
 

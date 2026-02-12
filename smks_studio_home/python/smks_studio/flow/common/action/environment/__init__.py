@@ -202,13 +202,6 @@ class PluginEnvironments(flow.Map):
             )
         except ImportError:
             object_type = None
-            if 'organ' in object_qualified_type_name:
-                try:
-                    object_type = self._mng.qualified_type_name_to_type(
-                        object_qualified_type_name.replace('organ', 'common')
-                    )  # Hack due to a refactor of Organ
-                except ImportError:
-                    pass
             if not object_type:
                 mapped_type = self.mapped_type()
                 object_type = mapped_type
@@ -687,7 +680,6 @@ class EditorEnvironments(flow.Object):
     NAMESPACE = ''
 
     environments = flow.Child(Environments).ui(expanded=True)
-    common_environment = VirtualChild(Environments.mapped_type()).ui(label='Common (not yet available)')
     _remove_env = flow.Child(RemoveEnvironmentsAction)
 
     def __init__(self, parent, name):
@@ -701,11 +693,6 @@ class EditorEnvironments(flow.Object):
 
     def get_default(self):
         default = self.environments.get_default()
-        if default:
-            try:
-                VirtualChild.override_child_type(self.common_environment, default.__class__)
-            except RuntimeError:
-                pass
         return default
 
     def set_default(self, env_name):

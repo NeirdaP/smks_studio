@@ -7,7 +7,6 @@ import logging
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_studio.flow.burrow.products.maya import MayaProduct
 
 from smks_studio.flow.burrow.products.maya.blast import MayaLayoutBlastProduct
 from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask
@@ -201,16 +200,17 @@ class LayoutTaskTracker(TaskTracker):
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
     TASK_SHORT_TYPE = "LYT"
-
+    AVAILABLE_PRODUCT_TYPES = {
+        MayaLayoutBlastProduct
+    }
     task_tracker = indexed_relation(flow.Child(LayoutTaskTracker), 1)
-    edit_shot = flow.Child(ShowKabaretEditShotAction)
-    split = flow.Child(SplitMirror)
+    edit_shot = flow.Child(ShowKabaretEditShotAction).ui(hidden=True)
+    split = flow.Child(SplitMirror).ui(hidden=True)
 
-    with flow.group("Pipe Stuff"):
-        split_group = flow.Child(SplitGroup)
+    split_group = flow.Child(SplitGroup)
 
     def available_product_types(self):
-        return [MayaLayoutBlastProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def available_work_types(self):
         return [MayaLayoutWork]
@@ -230,18 +230,3 @@ class LayoutTask(BaseAnimTask):
         return product
 
 
-class ConfoLayoutTask(LayoutTask):
-    """
-    This task is created in a shot when splitting layout from a sequence,
-    if destination of the split is set to Confo Layout
-    Nothing changes from the LayoutTask for now, but we create a different class to make the process clearer.
-    """
-    TASK_SHORT_TYPE = "CFL"
-
-
-class MayaLayoutProduct(MayaProduct):
-    TYPENAME = "LayoutProduct"
-
-    def _process_scene(self, job, worker):
-        super(MayaLayoutProduct, self)._process_scene(job, worker)
-        self.fix_actors_paths(job, worker)

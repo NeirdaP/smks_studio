@@ -5,7 +5,7 @@ class InitializeCommonResourceAction(flow.Action):
     """
     Initialize the common resources using the BASE_RESOURCES path from SUPALIB
     common resources are copied from BASE_RESOURCES using a shutil copy, added to versioning, published with the
-    'init_version' label and validated.
+    'init_version' label and made prod ready.
     """
     ICON = 'build'
 
@@ -49,4 +49,4 @@ class InitializeCommonResourceAction(flow.Action):
 
         self._common_resource_scene.add_to_versioning()
         self._common_resource_scene.do_publish('init version')
-        self._common_resource_scene.do_validate_last_version()
+        self._common_resource_scene.make_last_version_prod_ready()

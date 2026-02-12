@@ -1238,7 +1238,7 @@ class ConvertVideo(object):
                                                        audio_sampling_frequency, audio_bits_rate, double_audio,
                                                        crop_width, crop_height)
 
-        logging.getLogger('kabaret.organ.file').debug(repr(command_args))
+        logging.getLogger("kabaret.smks_studio.file").debug(repr(command_args))
 
         environ = dict((str(key), str(value)) for key, value in os.environ.items())
         subprocess.check_call(command_args, env=environ)
@@ -1328,7 +1328,7 @@ class ConvertVideo(object):
         logger = logging.getLogger('kabaret.smks_studio.file')
 
         logger.info("Downloading images...\nprogress:0")
-        cwd = os.path.join(tempfile.tempdir, "SMKS_BAB_CACHE")
+        cwd = os.path.join(tempfile.tempdir, "SMKS_VIDEO_CONVERT_CACHE")
         try:
             shutil.rmtree(cwd)
             os.makedirs(cwd)

@@ -8,10 +8,8 @@ from smks_kabaret.flow import SmksObject
 
 from smks_studio.flow.common.action.environment import EditorEnvironments, CustomEnvironments
 from smks_studio.flow.common.action.environment.maya_env import MayaEnvironments
-from smks_studio.flow.common.action.environment.blender_env import BlenderEnvironments
-from smks_studio.flow.common.action.environment.nuke_env import NukeEnvironments, MariEnvironments
+from smks_studio.flow.common.action.environment.nuke_env import NukeEnvironments
 from smks_studio.flow.common.action.environment.after_effects_env import AfterEffectsEnvironments, PhotoshopEnvironments
-from smks_studio.flow.common.action.environment.vrak_env import VrakEnvironments
 from smks_studio.flow.common.action.environment.substance_env import SubstanceEnvironments
 from smks_studio.flow.common.action.environment.houdini_env import HoudiniEnvironments
 
@@ -26,14 +24,12 @@ class EnvironmentsMap(flow.DynamicMap):
     _custom_names = flow.OrderedStringSetParam()
 
     PREDEFINED = {
-        'Blender': BlenderEnvironments,
         'Maya': MayaEnvironments,
         'Nuke': NukeEnvironments,
         'AfterEffects': AfterEffectsEnvironments,
         'Photoshop': PhotoshopEnvironments,
         'Substance': SubstanceEnvironments,
         'Houdini': HoudiniEnvironments,
-        'Vrak': VrakEnvironments,
     }
 
     def __init__(self, parent, name):

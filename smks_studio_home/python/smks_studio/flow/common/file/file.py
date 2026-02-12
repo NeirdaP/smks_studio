@@ -116,7 +116,7 @@ class DependencyItem(BrowserItem):
     positions = flow.Param([]).ui(editable=False)
     dirty = flow.Param(False).ui(editor='bool', editable=False)
 
-    corresponding_object = SmksConnection(flow.Object)
+    corresponding_object = SmksConnection(flow.Object).ui(editable=False)
 
     SEQ_MATCHER = None
 
@@ -435,7 +435,7 @@ class DependencyBrowser(StaticDependencyBrowser):
 
     lock = flow.Computed().ui(editor='bool')
     last_update = flow.Param(0).ui(editor='datetime').ui(editable=False, hidden=True)
-    update_dependencies = flow.Child(UpdateDependencies)
+    update_dependencies = flow.Child(UpdateDependencies).ui(hidden=True)
     set_display_mode = flow.Child(SetDisplayMode).ui(label="Display Mode...")
     
     def compute_child_value(self, child_value):
@@ -501,7 +501,7 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
         return LocalDependecyItem
 
     def set(self, dependencies):
-        logging.getLogger('kabaret.organ').debug("WARNING! LocalDependencyBrowser.set() should not be used")
+        logging.getLogger('kabaret.smks_studio').debug("WARNING! LocalDependencyBrowser.set() should not be used")
         return
 
     def mapped_names(self, page_num=0, page_size=None):
@@ -760,8 +760,8 @@ class Dependencies(flow.Object):
 
     lock = flow.BoolParam().ui(editable=False)
     list = flow.Child(DependencyBrowser)
-    update_dependencies = flow.Child(UpdateDependenciesList)
-    package_dependencies = flow.Child(PackageAction)
+    update_dependencies = flow.Child(UpdateDependenciesList).ui(hidden=True)
+    package_dependencies = flow.Child(PackageAction).ui(hidden=True)
     package_jobs = flow.Child(PackageJobs).ui(hidden=True)
 
     def _fill_ui(self, ui):
@@ -1075,7 +1075,7 @@ class InjectFileAction(SmksAction):
     _file = flow.Parent()
 
     source_file = flow.Param('').ui(editor='path', mode='r')
-    validate = flow.SessionParam(False).ui(editor='bool')
+    generate_products = flow.SessionParam(False).ui(editor='bool')
 
     OK = 'Inject !'
 
@@ -1097,12 +1097,14 @@ class InjectFileAction(SmksAction):
 
         if button == self.CANCEL:
             return
+        self._file.get_task().ensure_expected_folders_exist()
+
         src = self.source_file.get()
         if not os.path.isfile(src):
             self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
             return self.get_result(close=False)
 
-        self._file.inject(src, self.validate.get())
+        self._file.inject(src, self.generate_products.get())
 
 
 class LocalModeValue(flow.values.ChoiceValue):
@@ -1132,7 +1134,7 @@ class LocalModeValue(flow.values.ChoiceValue):
 class File(Versionable, FileMixin):
 
     ICON = 'file'
-
+    EXPECTED_FOLDERS = []
     IS_TEXT_FILE = False
 
     _parent = flow.Parent()
@@ -1150,9 +1152,9 @@ class File(Versionable, FileMixin):
     force_local = flow.Param(LocalModeValue.DEFAULT_VALUE, UserValue).ui(editable=False, hidden=True)
 
     with flow.group("File"):
-        explore = flow.Child(ExploreEditAction)
-        inject_file = flow.Child(InjectFileAction)
-        override_path = flow.Child(OverridePathAction)
+        explore = flow.Child(ExploreEditAction).ui(hidden=True)
+        inject_file = flow.Child(InjectFileAction).ui(hidden=True)
+        override_path = flow.Child(OverridePathAction).ui(hidden=True)
         dependencies = flow.Child(Dependencies)
 
     with flow.group('Local Mode'):
@@ -1183,12 +1185,12 @@ class File(Versionable, FileMixin):
 
     def get_description(self):
         """
-        Gets the publish message from the valid version
-        :return:
+        Gets the publish message from the prod ready version
+        Returns:
+            (str): Prod ready message
+
         """
-        version = self.get_history().get_valid_version_history_entry()
-        if version:
-            return version.message.get()
+        return self.prod_ready_message.get()
 
     def compute_child_value(self, child_value):
         if child_value is self.filename:
@@ -1262,12 +1264,17 @@ class File(Versionable, FileMixin):
                 return attribute
         return None
 
-    def inject(self, path, validate=False):
+    def inject(self, path, generate_products=False):
         import shutil
         if not self.is_versioned():
             self.add_to_versioning()
         shutil.copyfile(path, self.path())
-        self.do_publish("Copy from %s" % os.path.basename(path), validate)
+        self.do_publish(
+            f"Copy from {os.path.basename(path)}",
+            make_prod_ready=False,
+            trigger_on_prod_ready=generate_products,
+            trigger_makes_prod_ready=generate_products
+        )
         self.touch()
         self._mng.parent.touch()
 
@@ -1364,23 +1371,20 @@ class File(Versionable, FileMixin):
                 return True
         return False
 
-    def can_publish(self):
-        vs_system = self.root().project().versioning_system()
-        if self.is_local():
-            locker, is_you = vs_system.get_locker(self)
-            if not locker or is_you:
-                local_date = File.file_modification_date(self.local_file.get())
-                remote_date = File.file_modification_date(self.original_path())
-                if int(local_date) - int(remote_date) > 25:
-                    return True, ""
-                else:
-                    return False, "Your file version is outdated or not modified"
-        return super(File, self).can_publish()
-
-    def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
+    def do_publish(
+            self,
+            publish_message,
+            make_prod_ready=False,
+            trigger_on_prod_ready=True,
+            trigger_makes_prod_ready=False):
         if self.is_local():
             self.push_to_remote(remove_local=False)
-        return super(File, self).do_publish(publish_message, also_validate, trigger_on_validate=trigger_on_validate)
+        return super(File, self).do_publish(
+            publish_message=publish_message,
+            make_prod_ready=make_prod_ready,
+            trigger_on_prod_ready=trigger_on_prod_ready,
+            trigger_makes_prod_ready=trigger_makes_prod_ready
+        )
 
     def path(self):
         overridden = self._overridden_path.get()
@@ -1752,7 +1756,7 @@ class CreateFolderAction(SmksAction):
     
     def run(self, button):
         self.message.set('Creating Path %r' % (self._folder.path()))
-        self._folder.path_ensure_exists()
+        self._folder.ensure_path_exists()
         self._folder.add_to_versioning()
         self.message.set('Path created and added to versioning')
         self._folder.touch()
@@ -1776,13 +1780,13 @@ class CreateNewVersionAction(SmksAction):
     """
 
     _task = flow.Parent(2)
-    _folder = flow.Parent()
+    _folder = flow.Parent()  # type: Versionable
 
     OK = 'Create'
     DEFAULT_MESSAGE = "Create a new version"
 
     def allow_context(self, context):
-        return bool(self._folder.is_versioned())
+        return self._folder.is_versioned(ask_versioning=False)
 
     def run(self, button):
         from smks_studio.utils import clipboard
@@ -1800,14 +1804,16 @@ class CreateNewVersionAction(SmksAction):
 
 class Folder(Versionable, FolderMixin):
     
-    ICON = 'folder'
+    ICON = "folder"
 
     dirname = flow.Computed()
     _basename = flow.Param("")
     _overridden_path = flow.Param("")
 
-    create = flow.Child(CreateFolderAction)
-    create_new_version_action = flow.Child(CreateNewVersionAction).ui(label="Create New Version")
+    create = flow.Child(CreateFolderAction).ui(hidden=True)
+    create_new_version_action = flow.Child(CreateNewVersionAction).ui(
+        label="Create New Version", hidden=True
+    )
 
     explore = flow.Child(ExploreFolderEditAction)
 
@@ -1827,7 +1833,7 @@ class Folder(Versionable, FolderMixin):
         return self.path()
 
     def get_valid_dirname(self):
-        return self.get_valid_filename()
+        return self.get_prod_ready_file_name()
 
     def path_basename(self):
         _basename = self._basename.get()
@@ -1872,20 +1878,20 @@ class Folder(Versionable, FolderMixin):
         return path
 
     def create_new_versions(
-            self, versions, also_validate, in_repo=False, inherit_previous_version=False, message=''
+            self, versions, also_make_prod_ready, in_repo=False, inherit_previous_version=False, message=''
     ):
-        # TODO: remove also_validate option
+        # TODO: remove also_make_prod_ready option
         path = self.path()
         if not os.path.isdir(path):
             os.makedirs(path)
 
         vs_system = self.root().project().versioning_system()
-        head_version = vs_system.get_head_version()
-        valid_version = vs_system.get_valid_version()
+        head_version = vs_system.get_hero_version()
+        valid_version = vs_system.get_prod_ready_version()
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
-            if also_validate:
+            if also_make_prod_ready:
                 vs_system.add_version_to_version(self, valid_version, head_version)
         else:
             old_version_path = ''
@@ -1893,7 +1899,7 @@ class Folder(Versionable, FolderMixin):
                 old_version_path = vs_system.get_path(self, version=valid_version, in_repo=True)
 
             vs_system.publish(
-                self, message or "New Version", also_validate, version_name=versions[0]
+                self, message or "New Version", also_make_prod_ready, version_name=versions[0]
             )
 
             if inherit_previous_version and valid_version:
@@ -1924,12 +1930,12 @@ class Folder(Versionable, FolderMixin):
 
         return versioned_path
 
-    def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
+    def create_new_version(self, version, also_make_prod_ready, in_repo=False, inherit_previous_version=False, message=''):
         if not version:
             version = self.compute_new_version()
 
         return self.create_new_versions(
-            [version], also_validate, in_repo,
+            [version], also_make_prod_ready, in_repo,
             inherit_previous_version=inherit_previous_version, message=message
         )
 

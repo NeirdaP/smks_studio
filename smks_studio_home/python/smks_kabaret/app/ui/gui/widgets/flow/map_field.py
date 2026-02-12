@@ -226,21 +226,24 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
         self.oid = oid
         self._row = dict()
         style = self._row.get('_style', {})
-
+        self.style = style
         self.color = style.get("color")
         if not self.color:
             self.color = QtGui.QColor(*make_color(self.oid.rsplit('/', 1)[-1]))
             self.color = QtGui.QColor.fromHsl(self.color.hue(), 75, 100)
+        self.thumbnail = None
+        thumbnail = map_field.session.cmds.Flow.get_thumbnail_info(self.oid)
 
-        palette = self.palette()
-        palette.setColor(palette.ButtonText, palette.buttonText().color().lighter(120))
-        self.setPalette(palette)
+        if thumbnail and thumbnail.get("is_image") and thumbnail["path"]:
+            if os.path.isfile(thumbnail["path"]):
+                self.thumbnail = thumbnail["path"]
 
         self._map_field = map_field
 
         self.drag_position = None
         self.drag_action = None
-
+        self.icon_path = None
+        self.hovered = False
         self.update_row(row)
 
     def get_activate_oid(self, col):
@@ -278,25 +281,87 @@ class SmksMapInlineItem(QtWidgets.QPushButton):
 
         session = self._map_field.session
 
-        thumbnail = session.cmds.Flow.get_thumbnail_info(self.oid)
-
         style_css = dict({
             "text-align": "center",
             "background-color": "#%s" % hex(self.color.rgb())[2:],
         })
-
+        thumbnail = session.cmds.Flow.get_thumbnail_info(self.oid)
         if thumbnail and thumbnail.get("is_image") and thumbnail["path"]:
             path = thumbnail["path"]
             if os.path.isfile(path):
                 low_path = self._make_proxy(path)
                 style_css["border-image"] = "url(%r)" % low_path.replace('\\', '/')
-        else:
-            icon = style.get("icon")
-            if icon:
-                self.setIcon(self._map_field.field._get_icon(icon))
+
+        icon = style.get("icon")
+        if icon:
+            self.icon_path = resources.get("icons.flow", icon)
 
         style_css["color"] = "#%s" % hex(self.palette().buttonText().color().rgb())[2:]
         self.setStyleSheet("QPushButton {%s}" % ";".join("%s: %s" % (key, value) for key, value in style_css.items()))
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        self.hovered = True
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self.hovered = False
+
+    def paintEvent(self, event):
+        from smks_studio.utils import color as color_utils
+        text = self.text()
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+        text_rect = QtCore.QRect(self.rect())
+        text_rect.setTop(text_rect.y() + text_rect.height() * 0.75)
+
+        # Paint thumbnail and background
+        thumbnail_rect = QtCore.QRect(self.rect())
+        thumbnail_rect.setBottom(thumbnail_rect.y() + thumbnail_rect.height() * 0.75)
+        if self.thumbnail:
+            thumbnail_image = QtGui.QImage(self.thumbnail)
+        else:
+            thumbnail_image = QtGui.QImage(resources.get("icons.flow", "background_image"))
+
+        scaled_image = thumbnail_image.scaled(
+            thumbnail_rect.size(),
+            QtCore.Qt.KeepAspectRatio,
+            QtCore.Qt.SmoothTransformation
+        )
+
+        image_rect = QtCore.QRect(
+            (thumbnail_rect.width() - scaled_image.width()) / 2,
+            (thumbnail_rect.height() - scaled_image.height()) / 2,
+            scaled_image.width(),
+            scaled_image.height()
+        )
+        painter.fillRect(thumbnail_rect, QtGui.QColor(60, 60, 60))
+        painter.drawImage(image_rect, thumbnail_image)
+
+        painter.fillRect(text_rect, self.color)
+        painter.drawText(text_rect, QtCore.Qt.AlignCenter, text)
+
+        # Paint icon
+        if self.icon_path:
+            image_size = text_rect.height()/2
+            margin = image_size/2
+            image = QtGui.QImage(self.icon_path)
+            image_rect = QtCore.QRect(
+                text_rect.left() + margin,
+                text_rect.top() + margin,
+                image_size,
+                image_size
+            )
+            painter.drawImage(image_rect, image)
+
+        # Paint hovering
+        if self.hovered:
+            hovered_color = QtGui.QColor(color_utils.HIGHLIGHT_COLOR)
+            hovered_color.setAlpha(50)
+            painter.fillRect(self.rect(), hovered_color)
+            painter.setPen(QtGui.QColor(255, 255, 255))
+            painter.drawRect(self.rect())
+            self.setCursor(QtCore.Qt.PointingHandCursor)
 
     def start_drag(self):
         session = self._map_field.session
@@ -565,7 +630,7 @@ class SmksFilterLineEdit(MapFieldFilterLineEdit):
     def __init__(self, parent, map_tree):
         super(SmksFilterLineEdit, self).__init__(parent, map_tree)
         self._settings = QtCore.QSettings()
-        self._key = "map_filter/{}".format(".".join(self.map_tree.oid.split("/")[-2:]))
+        self._key = "{}/map_filter".format(self.map_tree.oid)
         saved_value = self._settings.value(self._key, None)
         if saved_value:
             self.setText(saved_value)

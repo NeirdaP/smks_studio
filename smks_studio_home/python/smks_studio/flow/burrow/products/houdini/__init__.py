@@ -7,9 +7,9 @@ from kabaret import flow
 class MakeHoudiniProductJob(HoudiniLocalJob):
     _product = flow.Parent(2)
 
-    do_publish = flow.BoolParam()
-    do_validate = flow.BoolParam()
-    publish_message = flow.Param()
+    do_publish = flow.BoolParam().ui(editable=False)
+    make_prod_ready = flow.BoolParam().ui(editable=False)
+    publish_message = flow.Param().ui(editable=False)
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
@@ -84,5 +84,5 @@ class HoudiniProduct(Product):
                 message = ""
             if not message:
                 message = "Initialize Product"
-            self.file.do_publish(message, job.do_validate.get())
+            self.file.do_publish(message, job.make_prod_ready.get())
             self.file.touch()

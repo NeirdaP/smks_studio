@@ -1,6 +1,6 @@
 """
 Dispatchers package, contains abstract class to implement dispatcher utils
-Used for Muster and Deadline
+Used for Deadline
 """
 import os
 import sys
@@ -19,10 +19,6 @@ class Dispatcher(SmksObject):
         SUCCESS = 0
         TO_CHECK = 1
         ERROR = 2
-
-    # Muster interpret '=', so we replace it to keep an actual '='
-    # historical value, keep "MUSTER" for compatibility
-    EQ_TOKEN = '__MUSTERENV_EQUAL__'
 
     _pools = flow.Param(['SUPA_ALL', 'SUPAFARM', 'NUKE'])
 
@@ -151,9 +147,9 @@ class Dispatcher(SmksObject):
         vs_system = self.root().project().versioning_system()
 
         if not version:
-            version = vs_system.get_head_version()
+            version = vs_system.get_hero_version()
 
-        if version == vs_system.get_valid_version() or version == vs_system.get_head_version():
+        if version == vs_system.get_prod_ready_version() or version == vs_system.get_hero_version():
             vs_system = self.root().project().versioning_system()
             revision = vs_system.get_version_revision(render_folder, version)
             actual_version = [
@@ -183,7 +179,7 @@ class Dispatcher(SmksObject):
         vs_system = self.root().project().versioning_system()
 
         if version:
-            if version == vs_system.get_valid_version() or version == vs_system.get_head_version():
+            if version == vs_system.get_prod_ready_version() or version == vs_system.get_hero_version():
                 vs_system = self.root().project().versioning_system()
                 revision = vs_system.get_version_revision(render_folder, version)
                 actual_version = [
@@ -200,46 +196,6 @@ class Dispatcher(SmksObject):
             actual_version, in_repo=True, message=message
         )
         return destination_folder, actual_version
-
-    def submit_vray_job(
-            self,
-            template_id, dept, project_tools_path,
-            scene_object, render_folders, version, maya_project_path,
-            render_eids, cam_names, vrak_render_layer,
-            first, last, step, image_extension, image_width, image_height, environment,
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
-    ):
-        """
-        Submit Maya Vray Rendering job
-        :param template_id:
-        :param dept:
-        :param project_tools_path:
-        :param scene_object:
-        :param vrak_object:
-        :param render_folders:
-        :param version:
-        :param maya_project_path:
-        :param render_eids:
-        :param cam_names:
-        :param vrak_render_layer:
-        :param first:
-        :param last:
-        :param step:
-        :param image_extension:
-        :param image_width:
-        :param image_height:
-        :param environment:
-        :param pools:
-        :param priority:
-        :param packet_size:
-        :param paused:
-        :param inherit_previous_render:
-        :param job_start_callback_oid:
-        :param job_end_callback_oid:
-        :return: list of jobs ids
-        """
-        raise NotImplementedError()
 
     def submit_nuke_job(
             self, template_id,
@@ -305,84 +261,6 @@ class Dispatcher(SmksObject):
         """
         raise NotImplementedError()
 
-    def submit_blender_render_job(
-            self, dept,
-            scene_object, render_folders, render_basename, version, engine, cam_name,
-            frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
-            environment, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_prefix='', job_name_suffix='',
-            job_start_callback_oid="", job_end_callback_oid=""
-    ):
-        """
-        Submit Blender rendering job
-        :param dept:
-        :param scene_object:
-        :param render_folders:
-        :param render_basename:
-        :param version:
-        :param engine:
-        :param cam_name:
-        :param frames:
-        :param fps:
-        :param image_width:
-        :param image_height:
-        :param format:
-        :param use_scene_settings:
-        :param settings_override:
-        :param environment:
-        :param layers:
-        :param pools:
-        :param priority:
-        :param packet_size:
-        :param paused:
-        :param job_folder_path:
-        :param job_name_prefix:
-        :param job_name_suffix:
-        :param job_end_callback_oid:
-        :param job_start_callback_oid:
-        :return: list of jobs ids
-        """
-        raise NotImplementedError()
-
-    def submit_renderman_render_job(
-            self, dept,
-            scene_object, render_folders, render_basename, version, engine, cam_name,
-            frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
-            environment, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_prefix='', job_name_suffix='',
-            job_start_callback_oid="", job_end_callback_oid=""
-    ):
-        """
-        Submit Renderman standalone rendering job
-        :param dept:
-        :param scene_object:
-        :param render_folders:
-        :param render_basename:
-        :param version:
-        :param engine:
-        :param cam_name:
-        :param frames:
-        :param fps:
-        :param image_width:
-        :param image_height:
-        :param format:
-        :param use_scene_settings:
-        :param settings_override:
-        :param environment:
-        :param layers:
-        :param pools:
-        :param priority:
-        :param packet_size:
-        :param paused:
-        :param job_folder_path:
-        :param job_name_prefix:
-        :param job_name_suffix:
-        :param job_end_callback_oid:
-        :param job_start_callback_oid:
-        :return: list of jobs ids
-        """
-        raise NotImplementedError()
-
     def submit_maya_render_job(
         self, renderer, dept, scene_object, render_folders, render_basename,
         version, cam_name, layers, frames, frame_rate, image_width, image_height,
@@ -392,7 +270,7 @@ class Dispatcher(SmksObject):
     ):
         """
         Submit Maya generic rendering job
-        :param renderer: renderer name: "Arnold", "Renderman", "YoloRender", ...
+        :param renderer: renderer name: "Arnold", "YoloRender", ...
         :param dept:
         :param scene_object:
         :param render_folders:
@@ -470,7 +348,7 @@ class Dispatcher(SmksObject):
 class Dispatcher_MIXIN(object):
     """
     Mixin for classes related to Dispatcher, it give a method to retrieve the dispatcher object
-    (Muster, Deadline, ...) and add an icon according to this dispatcher
+    (Deadline, ...) and add an icon according to this dispatcher
     """
 
     def __init__(self, *args, **kwargs):
@@ -484,7 +362,7 @@ class Dispatcher_MIXIN(object):
             try:
                 self._dispatcher = project.dispatcher()
             except (AttributeError, TypeError):
-                self._dispatcher = project.muster
+                self._dispatcher = project.deadline
         return self._dispatcher
 
     def _fill_ui(self, ui):

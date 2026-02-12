@@ -5,7 +5,6 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksMap
 from smks_studio.flow.burrow.project.hook import HookScriptsMap
-from smks_studio.flow.common.file.blender import BlenderRenderSet, BlenderCommonResource
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.file.json_file import JsonFile, JsonCommonResource
 from smks_studio.flow.common.file.maya import MayaBinaryScene, MayaScene
@@ -20,7 +19,7 @@ class TexturesLib(Folder):
     # remove this class
     """
 
-    files = flow.HashParam()
+    files = flow.HashParam().ui(editable=False)
 
     def add_file(self, source_path, subfolder):
         destination_dir = os.path.join(self.path(), subfolder)
@@ -99,9 +98,9 @@ class MayaAov(CommonResourceJsonFile):
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
     maya_file = flow.Child(MayaSceneAov)
-    is_default = flow.BoolParam().watched()
+    is_default = flow.BoolParam().watched().ui(editable=False)
 
-    change_to_default = flow.Child(SelectDefaultMap)
+    change_to_default = flow.Child(SelectDefaultMap).ui(hidden=True)
 
     def child_value_changed(self, child_value):
         if child_value.get():
@@ -118,9 +117,9 @@ class MayaAov(CommonResourceJsonFile):
 class MayaRenderSettings(CommonResourceJsonFile):
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
-    is_default = flow.BoolParam().watched()
+    is_default = flow.BoolParam().watched().ui(editable=False)
 
-    change_to_default = flow.Child(SelectDefaultMap)
+    change_to_default = flow.Child(SelectDefaultMap).ui(hidden=True)
 
     def child_value_changed(self, child_value):
         if child_value.get():
@@ -159,8 +158,6 @@ class MayaRenderSettingsMap(JsonMap):
         for i in self.mapped_items():
             if i.is_default.get():
                 return i
-        if self.mapped_items():
-            return self.mapped_items()[0]
 
 
 class DropMayaAov(flow.ConnectAction):
@@ -209,8 +206,6 @@ class MayaAovsMap(SmksMap, FolderMixin):
         for i in self.mapped_items():
             if i.is_default.get():
                 return i
-        if self.mapped_items():
-            return self.mapped_items()[0]
 
 
 class AovLibraryDummy(SmksObject):
@@ -232,8 +227,6 @@ class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
     with flow.group("Shading"):
-        shading_render_set = flow.Child(BlenderRenderSet).ui(hidden=True)
-        shading_render_set_character = flow.Child(BlenderRenderSet).ui(hidden=True)
         texturing_base_file = flow.Child(SubstanceCommonProject)
         substance_export_preset = flow.Child(SubstanceExportPreset)
 
@@ -254,10 +247,6 @@ class CommonResources(SmksObject, FolderMixin):
     def _injection_provider(self, slot_name, default_type):
         render_software = self.root().project().settings.rendering.render_software
         class_dict = {
-            render_software.BLENDER: {
-                "aov_library": BlenderCommonResource,
-                "render_settings": JsonCommonResource
-            },
             render_software.MAYA: {
                 "aov_library": MayaAovsMap,
                 "render_settings": MayaRenderSettingsMap
@@ -272,7 +261,7 @@ class CommonResources(SmksObject, FolderMixin):
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
 
-    def publish_all(self, message, also_validate=False):
+    def publish_all(self, message, make_prod_ready=False):
         from smks_studio.flow.common.file.file import Versionable
 
         for child in self._relations:
@@ -281,7 +270,7 @@ class CommonResources(SmksObject, FolderMixin):
             if issubclass(child.related_type, Versionable):
                 file = getattr(self, child.name)
                 if not file.is_versioned() or file.can_publish()[0]:
-                    file.do_publish(message, also_validate)
+                    file.do_publish(message, make_prod_ready)
                     file.touch()
 
     def get_anim_bank_folder_path(self, create=True):

@@ -15,7 +15,7 @@ from smks_studio.flow.common.action.maya_client_actions import (
     AddToBakeOutputAction, RemoveFromBakeOutputAction,
     AddToGPUControllerOutputAction, RemoveFromGPUControllerOutputAction,
     MayaWorkContext, ShapeRenamer, SanityChecksAction,
-    CreateTexturePreviewAction
+    CreateTexturePreviewAction, ImportAssignMayaDisplayShader
 )
 
 
@@ -67,14 +67,15 @@ class MayaRigContext(MayaWorkContext):
     with flow.group("Tools"):
         create_texture_previews = flow.Child(CreateTexturePreviewAction)
         shape_renamer = flow.Child(ShapeRenamer)
+        import_maya_display_shader = flow.Child(ImportAssignMayaDisplayShader)
 
 
 class MayaRigWork(MayaWork):
     asset = flow.Parent(4).ui(hidden=True)
     _maya_context = flow.Child(MayaRigContext)
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     @classmethod
     def get_main_output_set_name_from_asset(cls, asset_name):

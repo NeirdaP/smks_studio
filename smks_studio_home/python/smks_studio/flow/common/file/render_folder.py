@@ -1,5 +1,5 @@
 """
-Render Module, contains rendering folder and Muster submit actions
+Render Module, contains rendering folder and dispatcher submit actions
 """
 
 import os
@@ -12,12 +12,10 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.utils.file import get_image_sequences_from_dir
 
-# smks_studio.flow.organ imports
 from smks_studio.flow.common.file.reviewable import ReviewableFolder, ExportSequenceAction
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer, RVPlayer
-from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 from smks_studio.flow.common.action.nuke import NukePlayer
-from smks_studio.flow.common.file.versioning import ValidateLastVersionAction
+from smks_studio.flow.common.file.versioning import MakeLastVersionProdReadyNoDialogAction
 
 
 class FolderChoice(flow.values.ChoiceValue):
@@ -85,7 +83,7 @@ class RenderFolderPlayer(PDPlayer):
         if len(os.listdir(path)) > 1:
             return path
         vs_system = self.root().project().versioning_system()
-        rev_name = vs_system.get_head_revision(self._render_layer)
+        rev_name = vs_system.get_hero_revision(self._render_layer)
         head_path = vs_system.get_revision_path(self._render_layer, rev_name)
         if os.path.isdir(head_path) and len(os.listdir(head_path)) > 1:
             return head_path
@@ -96,54 +94,9 @@ class RenderFolderPlayer(PDPlayer):
         return self._render_layer.get_direct_read_path()
 
 
-class BlenderAction(flow.Action):
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return ["Cancel", "OK"]
-
-    def run(self, button):
-        logger = logging.getLogger('kabaret.smks_studio.blender')
-        logger.info("Yolo")
-
-
-class RenderFolderBlenderContext(BABBlenderContext):
-    export = flow.Child(BlenderAction)
-    a_param = flow.Param("")
-
-
-class RenderFolderBlenderEdit(BABBlenderEdit):
-    _layer = flow.Parent(2)
-    _shot_task = flow.Parent(4)
-
-    _blender_context = flow.Child(RenderFolderBlenderContext)
-
-    def get_settings_dict(self):
-        return self._shot_task.get_settings().as_dict()
-
-    def get_images(self, argv):
-        products = self._layer.products(update=True)
-        if not products:
-            return ""
-        for product_name in products:
-            if ".rgb" in product_name:
-                folder = products[product_name][1]
-                return folder
-        product_names = list(sorted(products.keys()))
-        product = products[product_names[0]]
-        settings = self.get_settings_dict()
-        return [(product[1], product[2], product[3], product[0], 0,
-                 {'color_space': settings.get('rendering_color_space')})]
-
-    def _get_edited_object(self):
-        return None
-
-
 class PlayerProgramChoice(flow.values.ChoiceValue):
-    BLENDER, DJV, NUKE, MR_VIEWER, RV = 'Blender', "DJV", "Nuke", "MrViewer", "RV"
-    CHOICES = [RV, DJV, MR_VIEWER, BLENDER, NUKE]
+    DJV, NUKE, MR_VIEWER, RV = "DJV", "Nuke", "MrViewer", "RV"
+    CHOICES = [RV, DJV, MR_VIEWER, NUKE]
 
     @classmethod
     def get_default(cls):
@@ -226,7 +179,6 @@ class OpenRenderWith(SmksAction):
     _nuke_player = flow.Child(RenderFolderNukePlayer)
     _mr_viewer = flow.Child(RenderFolderMRViewer)
     _djview = flow.Child(RenderFolderDJVPlayer)
-    _blender = flow.Child(RenderFolderBlenderEdit)
     _rv = flow.Child(RenderFolderRVPlayer)
 
     player = flow.Param(PlayerProgramChoice.get_default(), PlayerProgramChoice)
@@ -284,29 +236,10 @@ class OpenRenderWith(SmksAction):
             return self._nuke_player.run('')
         if self.player.get() == PlayerProgramChoice.DJV:
             return self._djview.run('')
-        if self.player.get() == PlayerProgramChoice.BLENDER:
-            return self._blender.run('')
         if self.player.get() == PlayerProgramChoice.MR_VIEWER:
             return self._mr_viewer.run('')
         if self.player.get() == PlayerProgramChoice.RV:
             return self._rv.run('')
-
-class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
-    """
-    Override of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
-    """
-
-    _folder = flow.Parent()
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self._folder.can_publish()[0]:
-            self._folder.do_publish("Publish from Validate", True)
-        else:
-            self._folder.do_validate_last_version()
-        self._folder.touch()
 
 
 class CreateNewRenderVersionAction(SmksAction):
@@ -356,7 +289,7 @@ class CreateNewRenderVersionAction(SmksAction):
             )
         else:
             vs_system.add_version_to_version(
-                render_source, version, vs_system.get_valid_version()
+                render_source, version, vs_system.get_prod_ready_version()
             )
 
         logging.getLogger("kabaret.smks_studio.file").info(
@@ -389,15 +322,15 @@ class RenderFolder(ReviewableFolder):
 
     render = flow.Parent(2)
 
-    create_new_version_action = flow.Child(CreateNewRenderVersionAction)
-    open_with = flow.Child(OpenRenderWith).ui(label="Open With...")
-    open = flow.Child(RenderFolderPlayer)
-    export = flow.Child(ExportFolderAction)
+    create_new_version_action = flow.Child(CreateNewRenderVersionAction).ui(hidden=True)
+    open_with = flow.Child(OpenRenderWith).ui(label="Open With...", hidden=True)
+    open = flow.Child(RenderFolderPlayer).ui(hidden=True)
+    export = flow.Child(ExportFolderAction).ui(hidden=True)
     basename = flow.Param('').ui(editable=False)
 
     with flow.group('versioning'):
-        # Override of the validate_last_version action of Versionable class
-        validate_last_version = flow.Child(ValidateLastVersionNoDialogAction)
+        # Override of the make_last_version_prod_ready action of Versionable class
+        make_last_version_prod_ready_action = flow.Child(MakeLastVersionProdReadyNoDialogAction)
 
     DEFAULT_PASS = ('rgb', 'rgba')
 

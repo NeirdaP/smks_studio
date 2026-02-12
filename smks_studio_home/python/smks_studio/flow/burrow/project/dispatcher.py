@@ -60,7 +60,7 @@ class DispatcherTaskMixin(object):
         else:
             status = task_statuses.to_check.get()
 
-        # Make a job to convert video on muster
+        # Make a job to convert video on dispatcher
         job_name = "Conversion of {}".format(ended_job["name"])
         job_env = get_current_kabaret_environment()
         smks_folder = self.root().session().get_actor("Flow").get_object(
@@ -112,16 +112,6 @@ class DispatcherTaskMixin(object):
             pools="conversions",
             paused=False
         )
-
-    def get_output_basename(self, job):
-        """
-        Implement this by returning the rendered frames base name as a string
-        You can retrieve the output file name from the job's parameters by getting the attribute you want:
-        e.g for muster:
-        >>> output_file = job.attributeGetString("BLENDEROUTPUTFILE")
-        :param job: dispatcher's job
-        """
-        raise NotImplementedError()
 
     def get_prod_tracker_render_id(self):
         """

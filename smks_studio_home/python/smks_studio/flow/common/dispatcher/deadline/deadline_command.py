@@ -3,6 +3,7 @@ import os.path
 import re
 import subprocess
 import sys
+import shutil
 
 JOB_ID_REGEX = r'JobID=(\w+)'
 JOB_ID_MATCHER = None
@@ -68,21 +69,26 @@ def submit_jobs(deadline_client_path, job_files):
     return JOB_ID_MATCHER.findall(out)
 
 
-def get_jobs_names(deadline_client_path, jobs_ids):
+def get_jobs_names(
+        deadline_client_path,
+        deadline_repository_path,
+        jobs_ids
+):
     global JOB_NAME_MATCHER
 
     if not JOB_NAME_MATCHER:
         JOB_NAME_MATCHER = re.compile(JOB_NAME_REGEX)
 
     arguments = [
-        os.path.join(deadline_client_path, "bin", "deadlinecommand"), "--GetJob",
+        "--GetJob",
         ','.join(jobs_ids), "True"
     ]
-
-    # for job_file, plugin_file in job_files:
-    #     arguments += ["-job", job_file, plugin_file]
-    out = subprocess.check_output(
-        arguments, stderr=subprocess.STDOUT, **default_subprocess_options()
+    print("AGAGA")
+    print(arguments)
+    out = run_deadline_command_for_repository(
+        deadline_client_path=deadline_client_path,
+        deadline_repository_path=deadline_repository_path,
+        arguments=arguments
     )
     out = out.decode()
     LOGGER.debug(out)
@@ -185,10 +191,20 @@ def get_job_attribute(deadline_client_path, jobs_id, attribute):
     return out
 
 
-def get_job_key_value(deadline_client_path, jobs_id, key):
+def get_job_key_value(
+        deadline_client_path,
+        jobs_id,
+        key
+):
     arguments = [
-        os.path.join(deadline_client_path, "bin", "deadlinecommand"), "-GetJobExtraInfoKeyValue",
-        jobs_id, key
+        os.path.join(
+            deadline_client_path,
+            "bin",
+            "deadlinecommand"
+        ),
+        "-GetJobExtraInfoKeyValue",
+        jobs_id,
+        key
     ]
 
     out = subprocess.check_output(
@@ -196,4 +212,57 @@ def get_job_key_value(deadline_client_path, jobs_id, key):
     )
     out = out.decode().strip()
     logging.getLogger("kabaret.smks_studio.deadline").debug(out)
+    return out
+
+
+def run_deadline_command_for_repository(
+        deadline_client_path,
+        deadline_repository_path,
+        arguments
+):
+    """
+    Run deadlinecommand using a specific repository by temporarily modifying deadline.ini.
+    """
+    program_data_path = os.environ.get("PROGRAMDATA")
+    if not program_data_path:
+        raise EnvironmentError("LOCALAPPDATA environment variable not found.")
+
+    out = ""
+    ini_path = os.path.join(program_data_path, "Thinkbox", "Deadline10", "deadline.ini")
+    backup_path = ini_path + ".bak"
+    deadline_command_exe = os.path.join(deadline_client_path, "bin", "deadlinecommand")
+
+    if not os.path.exists(ini_path):
+        raise FileNotFoundError(f"deadline.ini not found at {ini_path}")
+
+    # Backup original ini
+    shutil.copy2(ini_path, backup_path)
+
+    try:
+        # Read ini and replace NetworkRoot line
+        with open(ini_path, "r", encoding="utf-8") as f:
+            lines = f.readlines()
+            print(f"LINES: {lines}")
+        with open(ini_path, "w", encoding="utf-8") as f:
+            for line in lines:
+                if line.startswith("NetworkRoot="):
+                    line = f"NetworkRoot={deadline_repository_path}\n"
+                print(f"line: {line}")
+                f.write(line)
+
+        # Run the command
+        process_arguments = [deadline_command_exe]
+        process_arguments.extend(arguments)
+
+        out = subprocess.check_output(
+            process_arguments,
+            stderr=subprocess.STDOUT,
+            **default_subprocess_options()
+        )
+
+    finally:
+        # Restore original ini
+        shutil.copy2(backup_path, ini_path)
+        os.remove(backup_path)
+
     return out

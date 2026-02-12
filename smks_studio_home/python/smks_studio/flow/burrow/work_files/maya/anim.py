@@ -8,14 +8,13 @@ from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
-from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaWorkContext, \
     AddToAdditionalAnimOutputAction, RemoveFromAdditionalAnimOutputAction, ShowPlayBlastManager, \
     CreateTexturePreviewAction
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
-from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.flow.common.file.versioning import PublishWorkAction
 
 
 class AnimSupaSave(MayaSupaSaveClientAction):
@@ -169,56 +168,6 @@ class ImportStoryboardAction(flow.Action):
             maya_utils.tear_off_clean_camera(cam)
 
 
-class ImportPrevizAction(SmksAction):
-    _work = flow.Parent(2)
-    _shot = flow.Parent(6)
-
-    def allow_context(self, context):
-        return self._shot.is_sequence()
-
-    def run(self, button):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from .. import UbiPrevizMayaBaked
-
-        try:
-            previz_task = self._asset.get_task("Previz")
-        except flow.MappedNameError:
-            return
-
-        previz = previz_task.get_product_of_type(UbiPrevizMayaBaked)
-        if previz:
-            existing = cmds.ls("UBI_PREVIZ|Cache")
-            if existing:
-                cmds.delete(existing)
-                for reference in cmds.ls("UBI_CAM_*:*RN"):
-                    utils.remove_reference(reference)
-                try:
-                    cmds.delete("UBI_PREVIZ")
-                except Exception as e:
-                    print(e)
-
-            parent = cmds.ls("UBI_PREVIZ|Cache") or utils.make_transforms("UBI_PREVIZ|Cache")
-            node = bake.import_gpu_cache(previz.get_direct_read_path(), prefix='UbiPreviz')
-            cmds.parent(node, parent)
-            parent = cmds.ls("UBI_PREVIZ|Cameras") or utils.make_transforms("UBI_PREVIZ|Cameras")
-            shot_list = self._asset.get_sequence_shots()
-            for shot in shot_list:
-                if '_Sh' not in shot.name():
-                    continue
-                shot_camera_task = shot.get_task('Camera')
-                for input in shot_camera_task.inputs.mapped_items():
-                    input_path = input.get_direct_read_path()
-                    if not input_path.endswith('.ma') or not "Camera" in input_path:
-                        continue
-
-                    ns = 'UBI_CAM_{0}'.format(shot.name())
-                    cmds.namespace(set=':')
-                    utils.import_file(input_path, namespace=ns,
-                                      parent=parent[0] if isinstance(parent, list) else parent)
-
-
 class SynchronizeCasting(flow.Action):
     ICON = 'update_casting'
 
@@ -351,11 +300,6 @@ class BaseMayaContextTools(MayaWorkContext):
 
     with flow.group("Inputs"):
         actors_manager = flow.Child(ShowActorsManager)
-    # update_cameras = flow.Child(UpdateCamerasAction)
-    # update_sounds = flow.Child(UpdateSoundsAction)
-    # fix_refs_path = flow.Child(FixRefPathsAction)
-    # import_board = flow.Child(ImportStoryboardAction)
-    # import_previz = flow.Child(ImportPrevizAction)
 
     with flow.group("Pipe"):
         edit_shot = flow.Child(ShowMayaEditShotAction)
@@ -419,15 +363,17 @@ class BaseMayaAnimWork(MayaWork):
 
         utils.set_range(*self.get_scene_range())
 
-    def on_maya_save(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-    
     def initialize(self, force=False, **kwargs):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
+        """
+        Override of initialize to check if there is a camera in Casting,
+        and warn user about it before initializing
+        If there is no camera in casting, a confirm dialog shows up
+
+        """
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from qt_utils.message_box import show_confirm_dialogue
         from qtpy import QtWidgets
-        
+
         camera_in_casting = False
         for item in self._shot.casting.mapped_items():
             if isinstance(item.casted.get(), CameraAsset):
@@ -443,16 +389,6 @@ class BaseMayaAnimWork(MayaWork):
             if not button or button == QtWidgets.QMessageBox.No:
                 return
         super().initialize(force, **kwargs)
-
-        for ref in utils.cmds.ls(rf=True):
-            asset_input = self.get_input_from_ref(ref)
-            if not asset_input:
-                continue
-
-            enabled = utils.cmds.referenceQuery(ref, isLoaded=True)
-            asset_input.enabled.set(enabled)
-
-        self.update_actors_types_from_scene()
 
     def get_input_from_ref(self, ref):
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
@@ -499,8 +435,8 @@ class BaseMayaAnimWork(MayaWork):
             else:
                 return asset_input
 
-    def get_valid_versions(self):
-        return self.file.get_valid_versions()
+    def get_prod_ready_versions(self):
+        return self.file.get_prod_ready_versions()
 
     def get_maya_settings(self):
         settings = self._task.get_settings().maya.as_dict()
@@ -521,7 +457,6 @@ class BaseMayaAnimWork(MayaWork):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
 
         try:
             import maya.cmds as cmds
@@ -540,7 +475,7 @@ class BaseMayaAnimWork(MayaWork):
             existing = [namespace for namespace in cmds.namespaceInfo(listOnlyNamespaces=True) if '_id' in namespace]
 
             for i, ipt in enumerate(self._task.inputs.mapped_items()):
-                if isinstance(ipt, ProductRefInput):
+                if type(ipt) is ProductRefInput:
                     continue
                 try:
                     existing.remove(ipt.namespace.get())
@@ -548,14 +483,9 @@ class BaseMayaAnimWork(MayaWork):
                     pass
                 if kwargs.get("only_missing"):
                     if isinstance(ipt, AssetActorInput):
-                        if not isinstance(ipt.actor.get_actor(), SceneDescriptionActor):
-                            if len(maya_utils.list_objects_in_namespace(ipt.namespace.get())):
-                                continue
-
-                if not kwargs.get("apply_set_dress", True):
-                    if isinstance(ipt, AssetActorInput):
-                        if isinstance(ipt.actor.get_actor(), SceneDescriptionActor):
+                        if len(maya_utils.list_objects_in_namespace(ipt.namespace.get())):
                             continue
+
                 self._ingest_input(worker, source_path, ipt, True)
             trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
             for namespace in existing:
@@ -610,7 +540,8 @@ class BaseMayaAnimWork(MayaWork):
         handled = False
         reference = ''
 
-        if isinstance(input, ProductRefInput):
+        vs_system = self.root().project().versioning_system()
+        if type(input) is ProductRefInput:
             return
 
         if isinstance(input, AssetActorInput):
@@ -627,14 +558,14 @@ class BaseMayaAnimWork(MayaWork):
                         if not enabled:
                             maya_utils.unload_reference(ref_node)
                         existing_path = maya_utils.reference_path(ref_node)
-                        if input.asset.get().name() not in existing_path or 'VALID' not in existing_path:
+                        if (input.asset.get().name() not in existing_path or
+                                vs_system.get_prod_ready_version() not in existing_path):
                             input_path = make_smart_path(input_path)
                             try:
                                 maya_utils.change_reference(namespace, input_path, messager=worker.message)
                             except RuntimeError as e:
                                 worker.warning("Error on asset %s due to %s" % (namespace, e))
-                                # maya_utils.change_reference(namespace, missing_asset_path.path(),
-                                #                             messager=worker.message)
+
                         else:
                             worker.message("%s is already loaded" % ref_node)
                     else:
@@ -799,6 +730,17 @@ class BaseMayaAnimWork(MayaWork):
         for selection_set in maya_utils.cmds.ls(type="objectSet"):
             maya_utils.cmds.setAttr("{}.hiddenInOutliner".format(selection_set), True)
 
+        # Update actors types in inputs from actor types in scene
+        for ref in maya_utils.cmds.ls(rf=True):
+            asset_input = self.get_input_from_ref(ref)
+            if not asset_input:
+                continue
+
+            enabled = maya_utils.cmds.referenceQuery(ref, isLoaded=True)
+            asset_input.enabled.set(enabled)
+
+        self.update_actors_types_from_scene()
+
     def update_is_available(self):
         return True
 
@@ -852,7 +794,7 @@ class AnimTaskTypeChoice(SmksChoiceValue):
         return status_obj.is_connected()
 
 
-class AnimPublishAction(PublishAll):
+class AnimPublishAction(PublishWorkAction):
     """
     We override Publish action as we need to specify what status task to change as Anim has multiple task trackers
     """
@@ -867,5 +809,5 @@ class AnimPublishAction(PublishAll):
 
 class MayaAnimWork(BaseMayaAnimWork):
     _maya_context = flow.Child(MayaAnimContext)
-    publish = flow.Child(AnimPublishAction)
+    publish = flow.Child(AnimPublishAction).ui(hidden=True)
 

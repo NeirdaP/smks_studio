@@ -5,7 +5,7 @@ from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.work_files.houdini import HoudiniWork, HoudiniContext
 from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import MayaContext, AddToSelectionSetAction, RemoveFromSetAction
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, AddToSelectionSetAction, RemoveFromSetAction
 
 
 class GroomAssetTaskTracker(TaskTracker):
@@ -29,17 +29,19 @@ class HoudiniGroomAssetWork(HoudiniWork):
 
 class AddToGroomOutputAction(AddToSelectionSetAction):
     _context = flow.Parent()
+
     def get_selection_set_name(self):
         return self._context.get_task().get_asset().get_groom_output_set_name()
 
 
 class RemoveFromOutputAction(RemoveFromSetAction):
     _context = flow.Parent()
+
     def get_selection_set_name(self):
         return self._context.get_task().get_asset().get_groom_output_set_name()
 
 
-class MayaGroomAssetContext(MayaContext):
+class MayaGroomAssetContext(MayaWorkContext):
     add_to_groom_output = flow.Child(AddToGroomOutputAction)
     remove_from_groom_output = flow.Child(RemoveFromOutputAction)
 
@@ -56,6 +58,9 @@ class GroomAssetTask(AssetProductTask):
     TASK_SHORT_TYPE = "GRM"
     ICON = 'mustache'
     DEFAULT_ENV = "Groom"
+    AVAILABLE_PRODUCT_TYPES = {
+        HoudiniFxBlastProduct
+    }
     task_tracker = indexed_relation(flow.Child(GroomAssetTaskTracker), 1)
 
     def available_work_types(self):
@@ -65,7 +70,7 @@ class GroomAssetTask(AssetProductTask):
         return HoudiniGroomAssetWork
 
     def available_product_types(self):
-        return [HoudiniFxBlastProduct]
+        return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return None

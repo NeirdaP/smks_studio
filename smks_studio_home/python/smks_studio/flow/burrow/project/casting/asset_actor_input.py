@@ -5,7 +5,7 @@ import logging
 import os
 from kabaret import flow
 from smks_kabaret.flow import SmksConnection
-from smks_studio.flow.supa_nexus.dpa.file.input import BaseInput
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
 class ActorProductChoice(flow.values.ChoiceValue):
@@ -100,7 +100,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
         basename = os.path.basename(path)
         if not self._choices:
             self.compute_choices()
-
+        vs_system = self.root().project().versioning_system()
         for choice, product_type in self._choices.items():
 
             product = task.get_product_of_type(product_type)
@@ -110,22 +110,34 @@ class ActorProductChoice(flow.values.ChoiceValue):
                 return
             file = product.get_direct_read_path()
 
-            if os.path.basename(file).replace(".VALID", "") == basename.replace(".VALID", ""):
+            if (os.path.basename(file).replace(f".{vs_system.get_prod_ready_version()}", "") ==
+                    basename.replace(f".{vs_system.get_prod_ready_version()}", "")):
                 self.set(choice)
                 return
 
 
-class AssetActorInput(BaseInput):
+class AssetActorInput(ProductRefInput):
 
     ICON = "asset"
 
     _asset = flow.Parent(4)
 
-    asset = SmksConnection(flow.Object)
-    cast_id = flow.Param()
-    actor = flow.Param("", ActorProductChoice)  # type: ActorProductChoice
-    version = flow.Param("VALID")
-    overridable = flow.BoolParam(False)
+    asset = SmksConnection(flow.Object).ui(editable=False)
+    cast_id = flow.Param().ui(editable=False)
+    actor = flow.Param("", ActorProductChoice).watched()  # type: ActorProductChoice
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        if not self.product.get():
+            self.compute_product()
+
+    def child_value_changed(self, child_value):
+        if child_value is self.actor:
+            self.compute_product()
+
+    def compute_product(self):
+        self.product.set(self.actor.get_actor())
+
 
     def get_priority(self):
         if not self.asset.get():
@@ -157,22 +169,6 @@ class AssetActorInput(BaseInput):
         if actor:
             return actor.file
         return None
-
-    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
-        if not self.asset.get():
-            return ""
-        actor = self.actor.get_actor()
-        version = version or self.version.get()
-
-        if actor:
-            if not version or version == "VALID":
-                path = actor.file.get_direct_read_path(revision_path, in_repo)
-                if os.path.exists(path):
-                    return path
-                return actor.file.path()
-            else:
-                return actor.get_version_path(version)
-        return ""
 
     def path(self):
         if not self.asset.get():

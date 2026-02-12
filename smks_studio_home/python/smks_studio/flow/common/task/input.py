@@ -2,6 +2,7 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from kabaret import flow
+from smks_studio.flow.supa_nexus.dpa.file.work_file import InputsVersionsChoice
 
 
 class UpdateInputsFromCastingAction(SmksAction):
@@ -23,7 +24,6 @@ class UpdateInputsFromCastingAction(SmksAction):
 class CastingInputs(Inputs):
     _task = flow.Parent()  # type: ProductTask
 
-    # _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
     update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(
         label="Update From Casting"
     )
@@ -122,7 +122,7 @@ class CastingInputs(Inputs):
                     self.remove(existing_name)
                     return
 
-    def add_input_from_asset(self, asset, cast_id=None):
+    def add_input_from_asset(self, asset, cast_id=None, version=InputsVersionsChoice.DEFAULT):
         """
         :rtype: AssetActorInput
         """
@@ -142,7 +142,7 @@ class CastingInputs(Inputs):
                     )
                 ):
                     return input
-        return self._add_input_from_asset(asset, cast_id)
+        return self._add_input_from_asset(asset, cast_id, version)
 
     def add_input_from_casting_items(self, casting_items):
         """
@@ -170,7 +170,7 @@ class CastingInputs(Inputs):
                 inputs.append(self._add_input_from_asset(asset, cast_id))
         return inputs
 
-    def _add_input_from_asset(self, asset, cast_id=None):
+    def _add_input_from_asset(self, asset, cast_id=None, version=InputsVersionsChoice.DEFAULT):
         """
         :rtype: AssetActorInput or SetActorInput
         """
@@ -190,6 +190,7 @@ class CastingInputs(Inputs):
         input.namespace.set(input_name)
         input.cast_id.set(cast_id)
         input.asset.set(asset)
+        input.version.set(version)
 
         if input_type is SetActorInput:
             set_actor = asset.get_task_of_type(SetDressTask, create=True).get_product_of_type(MayaSetActor)

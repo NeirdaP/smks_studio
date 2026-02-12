@@ -5,7 +5,6 @@ import os
 import functools
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
 from smks_kabaret.flow import SmksMap
 from smks_studio.flow.common.action.nuke import NukeEdit
 from smks_studio.flow.common.file.file import File
@@ -39,7 +38,7 @@ class NukeScript(File):
 
     ICON = 'nuke'
 
-    nuke_edit = flow.Child(NukeEdit).ui(label='Open in Nuke')  # type: NukeEdit
+    nuke_edit = flow.Child(NukeEdit).ui(label='Open in Nuke', hidden=True)  # type: NukeEdit
 
     def path_extension(self):
         return 'nk'
@@ -86,12 +85,12 @@ class NukeScript(File):
         image_extension = settings.compo_render.extension.get()
         color_space = settings.image.get_render_colorspace()
 
-        vs_system.add_version_to_version(script_object, version, vs_system.get_valid_version())
+        vs_system.add_version_to_version(script_object, version, vs_system.get_prod_ready_version())
 
         script_basename = os.path.split(script_object.path())[-1].split('.', 1)[0].split('=', 1)[-1]
 
-        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
-        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
+        os.environ['SMKS_STUDIO_NUKE_RENDER_OUT_WIDTH'] = str(width)
+        os.environ['SMKS_STUDIO_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         os.environ['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
         os.environ['SMKS_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
 
