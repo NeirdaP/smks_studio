@@ -130,7 +130,10 @@ class ProdTrackerSettings(SmksObject):
     aquarium = flow.Child(AquariumClient)
     kitsu = flow.Child(KitsuClient)  # type: KitsuClient
 
-    sequence_name = flow.Param("_SEQ")
+    auto_send_blender_blast_to_prod_tracker = flow.BoolParam(True).ui(tooltip="This option permit to automaticaly send "
+                                                                              "Blender blast to the production tracker"
+                                                                              "during its validation ")
+
     layout_task_name = flow.Param("Layout")
     fx_task_name = flow.Param("FX 3D")
     lighting_task_name = flow.Param("Lighting")
