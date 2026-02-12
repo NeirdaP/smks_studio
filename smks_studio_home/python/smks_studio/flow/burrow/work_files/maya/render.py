@@ -136,7 +136,12 @@ class ExportJson(SmksAction):
 class ImportAovs(ImportFromJson):
 
     DEFAULT_MESSAGE = "Import Aovs in the current scene"
+    DEFAULT_RENDER_LAYER = "defaultRenderLayer"
     json_name = flow.Param([], AvailableAovs).ui(label="Aovs")
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        self.current_layer = self.DEFAULT_RENDER_LAYER
 
     def run(self, button):
         try:
@@ -146,7 +151,13 @@ class ImportAovs(ImportFromJson):
             traceback.print_exc()
 
     def pre_configure_scene(self, json_object):
+        import maya.app.renderSetup.model.renderSetup as renderSetup
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        # Switch render layer to default layer
+        self.current_layer = renderSetup.instance().getVisibleRenderLayer().name()
+
+        maya_utils.cmds.editRenderLayerGlobals(currentRenderLayer=self.DEFAULT_RENDER_LAYER)
 
         maya_engine = self.root().project().settings.rendering.maya_engine
 
@@ -176,6 +187,8 @@ class ImportAovs(ImportFromJson):
 
     def post_configure_scene(self, json_object):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        import maya.app.renderSetup.model.renderSetup as renderSetup
+
         maya_engine = self.root().project().settings.rendering.maya_engine
         if maya_engine.get() == maya_engine.ARNOLD:
             from smks_studio.flow.common.dcc_scripts.maya import arnold
@@ -230,6 +243,9 @@ class ImportAovs(ImportFromJson):
             # Unlock aovs
             for aov in arnold.get_aovs():
                 maya_utils.cmds.lockNode(aov.node, lock=False)
+        # switch back to original render layer
+        if not self.current_layer == self.DEFAULT_RENDER_LAYER:
+            renderSetup.instance().switchToLayer(renderSetup.instance().getRenderLayer(self.current_layer))
 
 
 class ExportAovs(ExportJson):
@@ -295,6 +311,28 @@ class ExportRenderLayers(ExportJson):
 class ImportRenderSettings(ImportFromJson):
     DEFAULT_MESSAGE = "Import render settings in the current scene"
     json_name = flow.Param([], AvailableRenderSettings).ui(label="Render Settings")
+    DEFAULT_RENDER_LAYER = "defaultRenderLayer"
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        self.current_layer = self.DEFAULT_RENDER_LAYER
+
+    def pre_configure_scene(self, json):
+        import maya.app.renderSetup.model.renderSetup as renderSetup
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        super().pre_configure_scene(json)
+
+        # Switch render layer to default layer
+        self.current_layer = renderSetup.instance().getVisibleRenderLayer().name()
+
+        maya_utils.cmds.editRenderLayerGlobals(currentRenderLayer=self.DEFAULT_RENDER_LAYER)
+
+    def post_configure_scene(self, json):
+        import maya.app.renderSetup.model.renderSetup as renderSetup
+
+        # switch back to original render layer
+        if not self.current_layer == self.DEFAULT_RENDER_LAYER:
+            renderSetup.instance().switchToLayer(renderSetup.instance().getRenderLayer(self.current_layer))
+
 
     def json_map(self):
         return self.root().project().common_resources.render_settings
